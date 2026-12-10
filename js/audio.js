@@ -55,5 +55,15 @@ const SFX = (() => {
     bump() { tone(300, .12, 'sine', .15, 600); },
     finish() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'square', .09, null, i * .08)); },
     tick() { tone(1500, .03, 'square', .04); },
+    coin() { tone(988, .08, 'square', .08); tone(1319, .25, 'square', .07, null, .07); },
+    gun() { noise(.05, .12, 3000); tone(140, .04, 'square', .05, 80); },
+    splat() { noise(.12, .12, 900); tone(300, .1, 'sine', .08, 120); },
+    harpoon() { tone(900, .3, 'sawtooth', .07, 180); noise(.2, .1, 1800); },
+    pop() { noise(.3, .35, 2400); tone(500, .3, 'sine', .1, 60); },
+    launch() { noise(.6, .4, 1600); tone(80, .6, 'sine', .35, 30); tone(300, .5, 'triangle', .08, 1400, .05); },
+    horn(style) {
+      if (style === 6) [659, 784, 880, 784, 659, 523].forEach((f, i) => tone(f, .16, 'triangle', .1, null, i * .16)); // ice cream van chime
+      else { tone(392, .35, 'square', .07); tone(494, .35, 'square', .06); }
+    },
   };
 })();

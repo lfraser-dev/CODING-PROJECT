@@ -6,6 +6,18 @@ const PH = { G: 26, K: 50, DAMP: 6.5, REST: .75, MAXF: 80, ENGINE: 9.5, VMAX: 55
 const HALF = [1.0, .5, 2.1];
 const WHEELS = [[-.95, -.25, 1.35, 1], [.95, -.25, 1.35, 1], [-.95, -.25, -1.35, 0], [.95, -.25, -1.35, 0]];
 const IINV = [1 / 1.8, 1 / 2.0, 1 / 1.1];
+// the monster truck sits on long legs and huge wheels
+const MONSTER_WHEELS = [[-1.15, -.5, 1.45, 1], [1.15, -.5, 1.45, 1], [-1.15, -.5, -1.4, 0], [1.15, -.5, -1.4, 0]];
+// spd: top speed, acc: pick-up, grip, wt: weight (heavier = harder to knock about), hp: how much damage it takes
+const CAR_STATS = [
+  { spd: 1,    acc: 1,    grip: 1,    wt: 1,    hp: 100, price: 0,   desc: 'All-rounder. Good at everything, great at nothing.' },
+  { spd: 1.05, acc: 1.06, grip: .9,   wt: 1.15, hp: 115, price: 0,   desc: 'Big engine, loose back end. Fast in a straight line.' },
+  { spd: .95,  acc: 1.08, grip: 1.06, wt: .85,  hp: 85,  price: 0,   desc: 'Light and grippy. Loves the air, hates getting hit.' },
+  { spd: .93,  acc: .9,   grip: .95,  wt: 1.35, hp: 140, price: 0,   desc: 'A brick. Slow, but shrugs off hits and shoves people.' },
+  { spd: .92,  acc: .96,  grip: 1,    wt: 1.55, hp: 165, price: 350, desc: 'Huge wheels, huge weight. Bounces over everything.' },
+  { spd: 1.13, acc: 1.14, grip: 1.18, wt: .78,  hp: 70,  price: 450, desc: 'Fastest thing here. Made of paper.' },
+  { spd: .9,   acc: .88,  grip: .92,  wt: 1.45, hp: 155, price: 250, desc: 'Plays a tune. Built like a tank. Nobody suspects it.' },
+];
 
 const SKILL = {
   easy:   { caution: .5, speed: .8, noise: .18 },
@@ -42,6 +54,7 @@ function makeCar(id, name, color, human, skill) {
 }
 
 function resetCar(car, x, z, h, world) {
+  car.wh = car.style === 4 ? MONSTER_WHEELS : WHEELS; car.rest = car.style === 4 ? 1.0 : PH.REST;
   const g = world.groundAt(x, z);
   Object.assign(car, {
     pos: [x, (isFinite(g) ? g : 0) + .9, z], vel: [0, 0, 0], q: qyaw(h), w: [0, 0, 0],
@@ -88,29 +101,41 @@ function stepCar(car, inp, world, dt, now) {
   car.steer += (sIn - car.steer) * Math.min(1, dt * (back ? 16 : 10));
   car.throttle = inp.throttle; car.handbrake = !!inp.handbrake;
   const steerA = -car.steer * (.6 - .38 * Math.min(1, sp / 42));
-  const surf = world.surfaceAt(car.pos[0], car.pos[2]);
+  let surf = world.surfaceAt(car.pos[0], car.pos[2]);
+  const st = CAR_STATS[car.style] || CAR_STATS[0], WH = car.wh || WHEELS, REST = car.rest || PH.REST;
+  // splashes stick to your tyres for a bit after you leave them
+  if (surf && (surf.type === 'mud' || surf.type === 'ice' || surf.type === 'glue' || surf.type === 'sand')) { car.coat = surf.type; car.coatT = 2.5; }
+  const coated = !surf && car.coatT > 0 ? car.coat : null;
+  if (surf && surf.type === 'lava') car.fireT = Math.max(car.fireT || 0, 3);
   // latGrip: sideways grip, lonGrip: grip for speeding up/braking
-  let latGrip = 1, lonGrip = 1, drive = 1, drag = 0, vmax = PH.VMAX, roll = .025;
+  let latGrip = st.grip, lonGrip = 1, drive = st.acc, drag = 0, vmax = PH.VMAX * st.spd, roll = .025;
+  const spiky = car.load && car.load.body === 'spikes';
   if (surf) {
-    if (surf.type === 'grass') { latGrip = lonGrip = .82; drag = .5; }
-    if (surf.type === 'ice') { latGrip = .1; lonGrip = .7; drive = 1.15; vmax = PH.VMAX * 1.25; roll = .004; }
-    if (surf.type === 'mud') { latGrip = .3; lonGrip = .75; drive = .9; }
-    if (surf.type === 'sand') { latGrip = .85; lonGrip = .9; drive = .4; drag = 1.7; }
+    if (surf.type === 'grass') { latGrip *= .82; lonGrip = .82; drag = .5; }
+    if (surf.type === 'ice') { latGrip = spiky ? .3 : .1; lonGrip = .7; drive *= 1.15; vmax *= 1.25; roll = .004; }
+    if (surf.type === 'mud') { latGrip = .3; lonGrip = .75; drive *= .9; }
+    if (surf.type === 'sand') { latGrip *= .85; lonGrip = .9; drive *= .4; drag = 1.7; }
+    if (surf.type === 'glue') { drive *= .3; drag = 2.6; }
+    if (surf.type === 'lava') { drive *= .55; drag = 1.2; }
   }
+  if (coated === 'mud' || coated === 'ice') latGrip *= .55;
+  if (coated === 'glue') { drive *= .65; drag = .8; }
+  if (coated === 'sand') drive *= .8;
   car.onIce = surf && surf.type === 'ice';
   const sv = world.surfaceVel ? world.surfaceVel(car.pos[0], car.pos[2]) : null;
   car.boostT = Math.max(0, car.boostT - dt);
   let contacts = 0;
   for (let i = 0; i < 4; i++) {
-    const wh = WHEELS[i], r = qrot(car.q, [wh[0], wh[1], wh[2]]), A = v3.add(car.pos, r);
+    const wh = WH[i], r = qrot(car.q, [wh[0], wh[1], wh[2]]), A = v3.add(car.pos, r), popped = car.pop && car.pop[i];
     car.contact[i] = false;
     const g = world.groundAt(A[0], A[2]);
     if (!isFinite(g) || up[1] < .15) { car.comp[i] *= .8; continue; }
     const n = world.normalAt(A[0], A[2]), un = v3.dot(up, n);
     if (un < .2) { car.comp[i] *= .8; continue; }
     const d = (A[1] - g) * n[1] / un;     // distance along the suspension to the (sloped) ground
-    if (d > PH.REST || d < -.8) { car.comp[i] *= .8; continue; }
-    const c = PH.REST - d;
+    const rest = REST - (popped ? .2 : 0);   // a flat tyre: that corner sits low
+    if (d > rest || d < -.8) { car.comp[i] *= .8; continue; }
+    const c = rest - d;
     car.comp[i] = c; car.contact[i] = true; contacts++;
     let vp = v3.add(car.vel, v3.cross(car.w, r));
     const fs = Math.max(0, Math.min(PH.MAXF, PH.K * c - PH.DAMP * v3.dot(vp, up)));
@@ -120,12 +145,12 @@ function stepCar(car, inp, world, dt, now) {
     wf = v3.norm(v3.sub(wf, v3.mul(n, v3.dot(wf, n))));
     const ws = v3.cross(n, wf);
     const vf = v3.dot(vp, wf), vs = v3.dot(vp, ws);
-    let mu = (wh[3] ? PH.MU : PH.MU_REAR);
+    let mu = (wh[3] ? PH.MU : PH.MU_REAR) * (popped ? .45 : 1);
     let mLat = mu * latGrip * fs, mLon = mu * lonGrip * fs;
     if (car.handbrake && !wh[3]) mLat *= .38;
     let lat = -vs * PH.GRIPK, lon = 0;
     const th = inp.throttle;
-    if (th > 0) lon = vf < -1 ? PH.BRAKE : PH.ENGINE * th * drive * Math.max(0, 1 - vf / vmax);
+    if (th > 0) lon = vf < -1 ? PH.BRAKE : PH.ENGINE * th * drive * (popped ? .7 : 1) * Math.max(0, 1 - vf / vmax);
     else if (th < 0) lon = vf > 1 ? -PH.BRAKE : PH.ENGINE * th * .6 * Math.max(0, 1 + vf / 15);
     if (car.handbrake && !wh[3]) lon = -Math.sign(vf) * Math.min(PH.BRAKE, Math.abs(vf) * 20);
     lon -= vf * roll;
@@ -181,7 +206,7 @@ function stepCar(car, inp, world, dt, now) {
     if (!s) continue;
     const imp = contact(car, P, [s.nx, s.ny || 0, s.nz], s.pen, .25, .25);
     car.hit = Math.max(car.hit, imp);
-    if (s.bump) { car.vel = v3.add(car.vel, [s.nx * 24, 4, s.nz * 24]); s.bump.hitT = gameClock(); car.bumped = true; }
+    if (s.bump) { const k = s.bump.perm ? 12 : 24; car.vel = v3.add(car.vel, [s.nx * k, 4, s.nz * k]); s.bump.hitT = gameClock(); car.bumped = true; }
   }
   car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
 
@@ -190,8 +215,9 @@ function stepCar(car, inp, world, dt, now) {
   if (upNow[1] < .35) car.downT += dt; else car.downT = Math.max(0, car.downT - dt * 2);
 }
 
-// cars as three spheres each
+// cars as three spheres each. collideCars.hits lists every bump this step: [a, b, speed, normal a->b]
 function collideCars(cars) {
+  collideCars.hits = [];
   const pts = c => [-1.3, 0, 1.3].map(z => v3.add(c.pos, qrot(c.q, [0, 0, z])));
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j];
@@ -202,17 +228,19 @@ function collideCars(cars) {
       const d = v3.sub(q, p), l = v3.len(d);
       if (l >= R * 2 || l < 1e-5) continue;
       const n = v3.mul(d, 1 / l), pen = R * 2 - l;
-      const fa = a.remote ? 0 : b.remote ? 1 : .5, fb = 1 - fa;
+      const ima = a.im || 1, imb = b.im || 1;
+      const fa = a.remote ? 0 : b.remote ? 1 : ima / (ima + imb), fb = 1 - fa;
       a.pos = v3.sub(a.pos, v3.mul(n, pen * fa)); b.pos = v3.add(b.pos, v3.mul(n, pen * fb));
       const ra = v3.sub(p, a.pos), rb = v3.sub(q, b.pos);
       const va = v3.add(a.vel, v3.cross(a.w, ra)), vb = v3.add(b.vel, v3.cross(b.w, rb));
       const vn = v3.dot(v3.sub(vb, va), n);
       if (vn >= 0) continue;
-      const k = 2 + v3.dot(n, v3.cross(Iw(a, v3.cross(ra, n)), ra)) + v3.dot(n, v3.cross(Iw(b, v3.cross(rb, n)), rb));
+      const k = ima + imb + v3.dot(n, v3.cross(Iw(a, v3.cross(ra, n)), ra)) * ima + v3.dot(n, v3.cross(Iw(b, v3.cross(rb, n)), rb)) * imb;
       const jj = -(1.35) * vn / k;
-      if (!a.remote) applyImpulse(a, ra, v3.mul(n, b.remote ? -jj * 1.4 : -jj));
-      if (!b.remote) applyImpulse(b, rb, v3.mul(n, a.remote ? jj * 1.4 : jj));
+      if (!a.remote) applyImpulse(a, ra, v3.mul(n, (b.remote ? -jj * 1.4 : -jj) * ima));
+      if (!b.remote) applyImpulse(b, rb, v3.mul(n, (a.remote ? jj * 1.4 : jj) * imb));
       a.hit = Math.max(a.hit, -vn); b.hit = Math.max(b.hit, -vn); a.bonked = b.bonked = -vn;
+      collideCars.hits.push([a, b, -vn, n]);
     }
   }
 }
@@ -300,16 +328,56 @@ function aiDrive(car, world, t, dt) {
 
 // ---------------- drawing ----------------
 function shade(hex, f) { const c = hexRGB(hex); return [Math.min(1, c[0] * f), Math.min(1, c[1] * f), Math.min(1, c[2] * f)]; }
-const CAR_STYLES = ['Sport', 'Muscle', 'Buggy', 'Van'];
+const CAR_STYLES = ['Sport', 'Muscle', 'Buggy', 'Van', 'Monster Truck', 'Formula', 'Ice Cream Van'];
 
 function drawWheel(base, car, i, r, wide) {
-  const wh = WHEELS[i], y = wh[1] - (PH.REST - car.comp[i]) + PH.WR;
+  const WH = car.wh || WHEELS, wh = WH[i], popped = car.pop && car.pop[i];
+  if (popped) r *= .74;
+  const y = wh[1] - ((car.rest || PH.REST) - (popped ? .2 : 0) - car.comp[i]) + r;
   const steer = wh[3] ? -car.steer * (.5 - .3 * Math.min(1, speedOf(car) / 40)) : 0;
   const m = M4.chain(base, M4.T(wh[0] * 1.08, y, wh[2]), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
-  GL.draw('cyl', M4.mul(m, M4.S(r * 2, wide, r * 2)), '#15171c');
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.25, wide + .03, r * 1.25)), '#2a2e36');
+  if (!popped) GL.draw('cyl', M4.mul(m, M4.S(r * 2, wide, r * 2)), '#15171c');
+  else for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.25), M4.T(r * 1.05, 0, 0), M4.S(.25, wide * .9, .35)), '#15171c'); // shredded rubber
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.25, wide + .03, r * 1.25)), popped ? '#7a808a' : '#2a2e36');
   GL.draw('cyl', M4.mul(m, M4.S(r * 1.05, wide + .05, r * 1.05)), '#c4ccd8', 1, 0, 4);
   for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.2566), M4.T(r * .3, 0, 0), M4.S(r * .6, wide + .08, .12)), '#8a93a3', 1, 0, 4);
+}
+
+// what you've bolted on: you can see someone's loadout before they use it
+const ROOF = [[.88, -.65], [.98, -.5], [1.56, -.25], [1.34, -.9], [1.4, .15], [1.0, -1.05], [1.32, -1.9]];
+function drawLoadout(car, base, P, B, C, style) {
+  const L = car.load; if (!L) return;
+  const dark = '#2a2d33', steel = '#c9d1dc', [ry, rz] = ROOF[style] || ROOF[0];
+  if (L.heavy === 'cannon') { // a little roof turret, it swings round to whoever it's aiming at
+    const tg = car.gunTarget >= 0 && G.cars[car.gunTarget];
+    let yaw = G.lookBack && car.human ? Math.PI : 0;
+    if (tg) { const d = qrot(qconj(car.q), v3.sub(tg.pos, car.pos)); yaw = Math.atan2(d[0], d[2]); }
+    car.turret = (car.turret ?? yaw) + wrapA(yaw - (car.turret ?? yaw)) * .15;
+    const T = M4.chain(base, M4.T(0, ry, rz), M4.RY(car.turret));
+    GL.draw('cyl', M4.mul(T, M4.S(.9, .3, .9)), dark, 1, 0, 4);
+    GL.draw('sphere', M4.mul(T, M4.TRS(0, .3, 0, 0, .8, .55, .8)), '#4a5160', 1, 0, 4);
+    GL.draw('cyl', M4.chain(T, M4.T(0, .35, .55 - (car.recoil || 0) * .3), M4.RX(Math.PI / 2), M4.S(.26, 1.1, .26)), '#15171c', 1, 0, 4);
+  } else if (L.heavy === 'mines') {
+    B(P(0, .25, -2.35, 1.1, .45, .35), '#4a5160'); for (const s of [-1, 1]) B(P(s * .3, .25, -2.53, .25, .25, .05), '#ff3b2f', 4, (G.clock * 3 | 0) % 2);
+  } else if (L.heavy === 'smoke') {
+    for (const s of [-1, 1]) C(M4.chain(base, M4.T(s * .55, ry - .05, rz - .2), M4.S(.35, .6, .35)), '#9aa0a8', 4);
+  } else if (L.heavy === 'strip') {
+    B(P(0, .15, -2.38, 1.6, .18, .2), dark); for (let k = 0; k < 6; k++) GL.draw('cone', M4.mul(base, M4.TRS(-.65 + k * .26, .32, -2.38, 0, .12, .2, .12)), steel, 1, 0, 4);
+  }
+  const WH = car.wh || WHEELS;
+  if (L.body === 'spikes') for (let i = 0; i < 4; i++) { // spikes sticking out of the hubs
+    const wh = WH[i], s = Math.sign(wh[0]), y = wh[1] - ((car.rest || PH.REST) - car.comp[i]) + .45;
+    const m = M4.chain(base, M4.T(wh[0] * 1.08 + s * .35, y, wh[2]), M4.RX(car.wspin[i]), M4.RZ(-s * Math.PI / 2));
+    GL.draw('cone', M4.mul(m, M4.S(.22, .55, .22)), steel, 1, 0, 4);
+  } else if (L.body === 'armour') {
+    for (const s of [-1, 1]) for (const z of [-1.1, 0, 1.1]) B(P(s * 1.13, .1, z, .08, .5, 1), '#6c727c');
+  } else if (L.body === 'ram') {
+    const z = style === 4 ? 2.6 : style === 5 ? 2.5 : 2.4;
+    B(P(0, -.1, z, 2.2, .18, .2), steel); for (const s of [-1, 0, 1]) B(P(s * .7, -.1, z - .2, .15, .15, .4), steel);
+    GL.draw('wedge', M4.mul(base, M4.TRS(0, .05, z + .15, Math.PI, 2.1, .5, .35)), '#4a5160', 1, 0, 4);
+  } else if (L.body === 'jacks') {
+    for (let i = 0; i < 4; i++) { const wh = WH[i]; B(P(wh[0] * .7, .05, wh[2] * .9, .18, .5, .18), '#ffd23a'); }
+  }
 }
 
 // smooth car shells (built once): [z, centreY, halfHeight, halfWidth, topTaper]
@@ -333,6 +401,20 @@ const CAR_SHAPES = [
       [2.2, 0, .4, 1.0, .9], [2.28, -.02, .3, .92, .9]],
     glass: null,
   },
+  { // Monster Truck: a pickup up on stilts
+    body: [[-2.3, .55, .3, 1.02, .95], [-2.2, .58, .36, 1.1, .95], [-.6, .6, .36, 1.1, .95], [-.45, .75, .5, 1.1, .95], [.75, .78, .5, 1.1, .95], [.95, .62, .36, 1.1, .95],
+      [2.1, .55, .32, 1.08, .94], [2.35, .5, .24, 1.0, .9]],
+    glass: [[-.45, 1.25, .04, .92, .85], [-.35, 1.32, .2, .95, .8], [.55, 1.3, .2, .95, .8], [.8, 1.2, .05, .95, .85]],
+  },
+  { // Formula: a long thin nose, open cockpit
+    body: [[-2.15, .02, .2, .55, .8], [-1.9, .06, .3, .62, .82], [-.9, .08, .32, .72, .82], [-.3, .06, .3, .62, .8], [.6, .02, .22, .38, .8], [1.6, -.06, .14, .26, .8], [2.3, -.1, .08, .2, .8]],
+    glass: null,
+  },
+  { // Ice Cream Van
+    body: [[-2.25, .55, .9, 1.04, .95], [-2.15, .58, .98, 1.08, .96], [.7, .58, .98, 1.08, .96], [1.15, .32, .72, 1.08, .94], [1.85, .1, .5, 1.05, .92],
+      [2.2, 0, .4, 1.0, .9], [2.28, -.02, .3, .92, .9]],
+    glass: null,
+  },
 ];
 let CAR_MESH = null;
 function carMeshes() {
@@ -344,13 +426,20 @@ function drawCar(car, world) {
   if (!car.alive) return;
   const base = M4.fromQuat(car.q, car.pos[0], car.pos[1], car.pos[2]);
   const P = (x, y, z, sx, sy, sz, rx = 0, ry = 0) => rx ? M4.chain(base, M4.T(x, y, z), M4.RX(rx), M4.S(sx, sy, sz)) : M4.mul(base, M4.TRS(x, y, z, ry, sx, sy, sz));
-  const paint = car.color, dk = shade(car.color, .5), glass = '#101a28', chrome = '#d7dde6', black = '#14171d';
+  const paint = car.paint || car.color, dk = shade(paint, .5), glass = '#101a28', chrome = '#d7dde6', black = '#14171d';
   const B = (m, col, mat = 4, emis = 0) => GL.draw('box', m, col, 1, emis, mat);
   const C = (m, col, mat = 4, emis = 0) => GL.draw('cyl', m, col, 1, emis, mat);
   const style = car.style || 0, mesh = carMeshes()[style];
-  GL.draw(mesh.body, base, paint, 1, 0, GL.MAT.GLOSS);
-  if (mesh.glass) GL.draw(mesh.glass, base, glass, 1, 0, GL.MAT.GLOSS);
-  B(P(0, -.36, 0, 1.7, .12, 3.6), black, 0);                                   // underbody
+  const gold = paint === '#ffd23b';
+  GL.draw(mesh.body, base, paint, 1, gold ? .25 : 0, GL.MAT.GLOSS);
+  if (mesh.glass) GL.draw(mesh.glass, base, '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
+  if (style !== 5) B(P(0, -.36, 0, 1.7, .12, 3.6), black, 0);                    // underbody
+  drawCrew(car, base);
+  // damage: scorch marks, and bumpers that fall off
+  const parts = car.parts || 0;
+  if (parts >= 1) for (const [x, y, z, sx, sz] of [[.9, .2, .8, .05, .9], [-.95, .15, -.9, .05, 1.1], [0, .45, 1.3, .8, .5]]) B(P(x, y, z, sx || .05, .5, sz), '#15161a', 0);
+  if (parts < 2 && style !== 5) B(P(0, -.18, (style === 4 ? 2.45 : 2.33), 1.95, .22, .16), parts >= 1 ? '#4a4f59' : '#2a2d33', 4);
+  if (parts < 3 && style !== 5) B(P(0, -.18, (style === 4 ? -2.45 : -2.33), 1.95, .22, .16), '#2a2d33', 4);
   // lights: lenses plus a soft glow
   const brake = car.throttle < 0;
   const lights = (zf, zr, y, xs, w = .42) => {
@@ -406,9 +495,45 @@ function drawCar(car, world) {
       for (let i = 0; i < 4; i++) drawWheel(base, car, i, .52, .62);
       break;
     }
+    case 4: { // Monster Truck
+      B(P(0, .2, 0, 1.6, .25, 3.2), black, 0);                                   // chassis
+      for (const s of [-1, 1]) { B(P(s * .6, -.05, 1.4, .2, .7, .2), '#c9d1dc'); B(P(s * .6, -.05, -1.4, .2, .7, .2), '#c9d1dc'); }
+      B(P(0, 1.08, -1.6, 1.9, .1, 1.1), dk, 4);                                   // bed cover
+      for (let k = 0; k < 4; k++) B(P(-.6 + k * .4, 1.42, .2, .26, .14, .16), '#fff8d6', 4, 1); // roof lights
+      for (const s of [-1, 1]) B(M4.chain(base, M4.T(s * 1.12, .7, 0), M4.S(.06, .4, 3.8)), '#ff6a1f', 4);
+      lights(2.3, -2.3, .55, .65, .34);
+      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .8, .85);
+      break;
+    }
+    case 5: { // Formula
+      B(P(0, .1, 2.25, 2.3, .06, .5), dk, 4); for (const s of [-1, 1]) B(P(s * 1.12, .2, 2.25, .06, .3, .6), paint, 4); // front wing
+      B(P(0, .95, -2.1, 2.2, .08, .55), dk, 4); for (const s of [-1, 1]) B(P(s * 1.05, .75, -2.1, .06, .5, .65), paint, 4); B(P(0, .6, -2, .2, .6, .2), black); // rear wing
+      for (const s of [-1, 1]) B(P(s * .78, .05, -.3, .5, .32, 1.6), paint, 4);  // side pods
+      B(P(0, .42, -.95, .5, .5, .9), black, 4);                                   // air box
+      B(P(0, .4, .2, .6, .05, .1), '#9fc4e8', 4);
+      for (const s of [-1, 1]) { B(P(s * .62, .05, 1.35, .55, .05, .08), '#9aa3b2'); B(P(s * .62, .05, -1.35, .55, .05, .08), '#9aa3b2'); }
+      B(P(0, -.12, -2.25, .4, .12, .1), '#ff2a2a', 4, car.throttle < 0 ? 1 : .4);
+      for (let i = 0; i < 4; i++) drawWheel(base, car, i, i < 2 ? .42 : .48, i < 2 ? .5 : .62);
+      break;
+    }
+    case 6: { // Ice Cream Van
+      for (const s of [-1, 1]) for (let k = 0; k < 6; k++) B(P(s * 1.09, .1 + (k % 2) * .14, -1.9 + k * .52, .03, .12, .48), k % 2 ? '#ff9ec7' : '#9ee7ff', 4);
+      B(P(1.09, .95, -.6, .03, .6, 1.3), '#1b2230', 4); B(P(1.11, .62, -.6, .1, .06, 1.4), '#ffffff', 4);   // serving hatch
+      GL.draw('box', M4.chain(base, M4.T(0, 1.05, 1.15), M4.RX(-.55), M4.S(1.9, .6, .06)), '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
+      C(P(0, 1.65, -.6, .35, .3, .35), '#7a5232', 4);
+      GL.draw('cone', M4.chain(base, M4.T(0, 2.05, -.6), M4.RX(Math.PI), M4.S(.9, 1.1, .9)), '#e0b070', 1, 0, 4);
+      GL.draw('sphere', M4.mul(base, M4.TRS(0, 2.55, -.6, 0, 1.15, .9, 1.15)), '#ffb3d1', 1, 0, 4);
+      GL.draw('sphere', M4.mul(base, M4.TRS(.1, 3.0, -.55, 0, .3, .3, .3)), '#ff3b4f', 1, .2, 4);
+      B(P(0, -.25, 2.25, 2.0, .25, .14), chrome, 4);
+      mirrors(1.05, .75, 1.05);
+      lights(2.25, -2.25, .1, .7, .36);
+      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .46, .5);
+      break;
+    }
     default: { // Van
-      for (const s of [-1, 1]) { B(P(s * 1.075, .82, .3, .03, .5, 1.0), glass, 4); B(P(s * 1.075, .82, -1.0, .03, .5, 1.6), glass, 4); }
-      B(M4.chain(base, M4.T(0, .95, 1.35), M4.RX(-.55), M4.S(1.9, .7, .06)), glass, 4);
+      const Gw = m => GL.draw('box', m, '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
+      for (const s of [-1, 1]) { Gw(P(s * 1.075, .82, .3, .03, .5, 1.0)); B(P(s * 1.075, .82, -1.0, .03, .5, 1.6), glass, 4); }
+      Gw(M4.chain(base, M4.T(0, .95, 1.35), M4.RX(-.55), M4.S(1.9, .7, .06)));
       B(P(0, .82, -2.24, 1.6, .5, .04), glass, 4);
       side(-.4, .35, 1.07);
       B(P(0, 1.33, -.4, 1.7, .06, 2.6), '#2a2e36', 0);
@@ -420,6 +545,7 @@ function drawCar(car, world) {
       break;
     }
   }
+  drawLoadout(car, base, P, B, C, style);
   if (car.boostT > 0) for (const s of [-1, 1]) {
     const f = M4.chain(base, M4.T(s * .5, -.05, -2.5 - Math.random() * .4), M4.RX(-Math.PI / 2), M4.S(.55, 1.6 + Math.random() * .8, .55));
     GL.draw('cone', f, '#ff8a1f', .9, 1, 0, false);

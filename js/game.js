@@ -1,5 +1,5 @@
 'use strict';
-// ROAD WORKS: game flow (menu -> race -> draft -> place -> race ...), online rooms, cameras, HUD, effects and input.
+// TOTALLY LEGAL RACING SIMULATOR: game flow (menu -> race -> draft -> place -> race ...), online rooms, cameras, HUD, effects and input.
 //
 // Everything that changes the shared game goes through act(cmd). Solo: applied straight away.
 // Online: the host applies it and sends it to everyone; a client asks the host, who checks it and sends it on.
@@ -12,7 +12,7 @@ const COLORS = ['#2f8cff', '#ff4d5e', '#3ddc84', '#ffc533'];
 const BOTS = ['Bolt', 'Nitro', 'Rusty', 'Zippy', 'Dash', 'Turbo', 'Sprocket', 'Vroomba', 'Gravel', 'Skid'];
 const KIND_COL = { deadly: '#ff3346', knock: '#b36bff', block: '#9aa3b2', help: '#3ddc84', bomb: '#ff8a1f' };
 const RACE_TIME = 100, PICK_TIME = 12, PLACE_TIME = 20, STEP = 1 / 240, ROT_STEP = Math.PI / 12;
-const SKY = { top: hexRGB('#3478d1'), hor: hexRGB('#cfe6ff'), sun: [1.05, .98, .88] };
+const DECK_SIZE = 6;
 
 const G = {
   phase: 'menu', mapIdx: 0, skill: 'normal', target: 10, style: 0, spectate: false,
@@ -22,6 +22,7 @@ const G = {
   cursor: null, rot: 0, mouse: [0, 0], particles: [], skids: [],
   cam: { eye: [0, 80, -80], look: [0, 0, 0], yaw: 0, fov: 50 }, pc: null,
   keys: new Set(), follow: null, endT: 0, msgT: 0, sendT: 0, shake: 0, camMode: 0, mirror: true, lookBack: false,
+  stats: { dmg: 0, kills: 0 }, preview: null,
 };
 window.G = G;
 const authority = () => G.mode !== 'client';
@@ -29,12 +30,13 @@ const authority = () => G.mode !== 'client';
 // ---------------- setup ----------------
 function init() {
   try { GL.init($('game')); }
-  catch (e) { const d = document.createElement('div'); d.id = 'err'; d.textContent = 'ROAD WORKS needs WebGL2. ' + e.message; document.body.appendChild(d); return; }
+  catch (e) { const d = document.createElement('div'); d.id = 'err'; d.textContent = 'This game needs WebGL2. ' + e.message; document.body.appendChild(d); return; }
   try { G.name = localStorage.getItem('rw-name') || ''; } catch (e) { /* no storage */ }
   $('nameIn').value = G.name;
   buildMenu();
   loadMap(G.mapIdx);
   bindInput();
+  Shop.bind();
   if (QS.has('auto')) startSolo(true);
   $('buildTag').textContent = 'build ' + (window.BUILD || '?');
   checkForUpdate();
@@ -71,10 +73,8 @@ function buildMenu() {
   mk('mapBtns', TRACKS.map((m, i) => [m.name, i]), () => G.mapIdx, v => { G.mapIdx = v; loadMap(v); });
   mk('skillBtns', [['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']], () => G.skill, v => G.skill = v);
   mk('ptsBtns', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
-  mk('carBtns', CAR_STYLES.map((n, i) => [n, i]), () => G.style, v => G.style = v);
   mk('mapBtns2', TRACKS.map((m, i) => [m.name, i]), () => G.mapIdx, v => { G.mapIdx = v; loadMap(v); });
   mk('ptsBtns2', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
-  mk('carBtns2', CAR_STYLES.map((n, i) => [n, i]), () => G.style, v => { G.style = v; const me = G.lobby.find(p => p.id === G.myId); if (me) me.style = v; if (G.mode === 'client') Net.send({ t: 'hello', name: myName(), style: v, build: window.BUILD }); });
   $('mapDesc').textContent = TRACKS[G.mapIdx].desc;
 }
 
@@ -91,26 +91,35 @@ function startSolo(spectate) {
   SFX.init();
   G.mode = 'solo'; G.myId = 'me'; G.spectate = spectate;
   const names = BOTS.slice().sort(() => Math.random() - .5);
-  const styles = [0, 1, 2, 3].filter(k => k !== G.style).sort(() => Math.random() - .5);
   const spec = [0, 1, 2, 3].map(i => {
     const me = !spectate && i === 0;
-    return { name: me ? 'YOU' : names[i], color: COLORS[i], style: me ? G.style : styles.pop() ?? i, owner: me ? 'me' : 'ai' };
+    return { name: me ? 'YOU' : names[i], color: COLORS[i], owner: me ? 'me' : 'ai', ...(me ? Shop.cos() : botCos()) };
   });
   startMatch(spec, G.mapIdx, G.target, G.skill);
   act({ c: 'countdown', round: 1, order: shuffle([0, 1, 2, 3]) });
 }
 
+function botCos() {
+  const hats = Object.keys(HATS);
+  return { style: Math.random() * CAR_STYLES.length | 0, paint: null, hat: hats[Math.random() * hats.length | 0], skin: Math.random() * SKINS.length | 0, load: randomLoad() };
+}
+function cleanCos(c) {
+  c = c || {}; const L = c.load || {}, load = {};
+  for (const s of SLOTS) load[s] = LOADOUT[s][L[s]] ? L[s] : DEFAULT_LOAD[s];
+  return { style: CAR_STATS[c.style | 0] ? c.style | 0 : 0, paint: PAINTS.includes(c.paint) ? c.paint : null, hat: HATS[c.hat] ? c.hat : 'helmet', skin: Math.max(0, Math.min(SKINS.length - 1, c.skin | 0)), load };
+}
 function startMatch(spec, map, target, skill) {
   G.mapIdx = map; G.target = target; G.skill = skill;
   loadMap(map);
   G.cars = spec.map((s, i) => {
-    const car = makeCar(i, s.name, s.color, s.owner === G.myId, skill);
-    car.style = s.style; car.owner = s.owner;
+    const car = makeCar(i, s.name, s.color, s.owner === G.myId, skill), c = cleanCos(s);
+    car.style = c.style; car.owner = s.owner; car.paint = c.paint; car.hat = c.hat; car.skin = SKINS[c.skin]; car.load = c.load;
+    car.hat2 = ['cap', 'none', 'party', 'cowboy', 'helmet'][(i * 7 + c.skin) % 5];
     if (s.owner !== 'ai') car.ai = null;
     setLocality(car);
     return car;
   });
-  G.round = 1; G.finishers = []; G.dry = 0;
+  G.round = 1; G.finishers = []; G.dry = 0; G.stats = { dmg: 0, kills: 0, coins: 0 };
   $('feed').innerHTML = '';
   ['menu', 'win', 'online'].forEach(id => show(id, false));
   feed('🏁 Round 1 is a clean run. Finish to earn a card!');
@@ -157,7 +166,7 @@ function apply(c) {
       return;
     }
     case 'skip': { const pl = G.placers.find(p => p.car === car); if (pl && !pl.done) { pl.done = true; feed(`${dot(car.color)} ${esc(car.name)} couldn't fit their piece`); } return; }
-    case 'dead': if (car && car.alive && !car.finished) kill(car, c.why); return;
+    case 'dead': if (car && car.alive && !car.finished) kill(car, c.why, c.by); return;
     case 'fin': if (car && car.alive && !car.finished) finish(car, c.time); return;
     case 'tnt': { const p = G.world.pieces.find(q => q.id === c.piece); if (p && !p.done) explodeTnt(p); return; }
     case 'remove': G.world.removePieces(G.world.pieces.filter(p => c.ids.includes(p.id))); feed(`🚧 Nobody's finished in a while, so the road crew cleared ${c.ids.length} pieces`); return;
@@ -172,7 +181,7 @@ function dealDeck() {
   const types = Object.keys(PIECES), deck = [], count = {};
   const total = types.reduce((s, t) => s + PIECES[t].weight, 0);
   let deadly = 0;
-  while (deck.length < 9) {
+  while (deck.length < DECK_SIZE) {
     let r = Math.random() * total, t = types[0];
     for (const k of types) { r -= PIECES[k].weight; if (r <= 0) { t = k; break; } }
     if (t === 'bomb' && G.world.pieces.length < 3) continue;
@@ -224,7 +233,7 @@ function aiChooseCard() {
   let best = free[0], bs = -1;
   for (const [d, i] of free) {
     const k = PIECES[d.type].kind;
-    let s = Math.random() * 2.2 + ({ deadly: 1.3, knock: 1.6, block: 1.2, help: 1.1, bomb: n > 8 ? 2.4 : .3 })[k];
+    let s = Math.random() * 2.2 + ({ deadly: 1.3, knock: 1.6, block: 1.2, help: 1.1, bomb: n > 8 ? 2.4 : .3 })[k] - (PIECES[d.type].offroad && d.type !== 'ramp' ? .8 : 0);
     if (G.dry && k === 'bomb') s += 2;
     if (G.dry && k === 'deadly') s -= 1.5;
     if (s > bs) { bs = s; best = [d, i]; }
@@ -257,7 +266,7 @@ function goPlace() {
   G.pc = { x: T.w * CELL / 2, z: T.h * CELL / 2, dist: fitDist() * .85 };
   show('placebar', true);
   $('placeT1').innerHTML = me ? `Place your ${PIECES[me.type].icon} ${PIECES[me.type].name}` : 'The others are building…';
-  $('placeT2').innerHTML = me ? 'Click to place anywhere · <kbd>R</kbd> / right-click / <kbd>Q</kbd> <kbd>E</kbd> to turn · <kbd>W A S D</kbd> move · scroll to zoom<br><b style="color:#58a8ff">blue</b> = OK, <b style="color:#ff5566">red</b> = not here'
+  $('placeT2').innerHTML = me ? (PIECES[me.type].offroad ? '<b style="color:#3ddc84">This one can hang off the edge: only its back end needs to be on the road. Point it across a corner!</b><br>' : '') + 'Click to place anywhere · <kbd>R</kbd> / right-click / <kbd>Q</kbd> <kbd>E</kbd> to turn · <kbd>W A S D</kbd> move · scroll to zoom<br><b style="color:#58a8ff">blue</b> = OK, <b style="color:#ff5566">red</b> = not here'
     : 'Watch where they put things. <kbd>W A S D</kbd> move · scroll to zoom';
 }
 function roadYaw(x, z) { const i = G.world.track.info(x, z); return i ? i.p.ang : 0; }
@@ -356,8 +365,8 @@ function goCountdown(round, order) {
   G.phase = 'countdown'; G.phaseT = 0; G.hz = 0; G.acc = 0; G.round = round; G.endT = 0;
   ['placebar', 'tip', 'draft', 'results'].forEach(id => show(id, false));
   const T = G.world.track;
-  order.forEach((id, i) => { const car = G.cars[id], g = T.grid[i]; resetCar(car, g.x, g.z, g.h, G.world); car.lastMark = [null, null, null, null]; car.net = null; car.netInit = false; });
-  G.world.resetForRace();
+  order.forEach((id, i) => { const car = G.cars[id], g = T.grid[i]; resetCar(car, g.x, g.z, g.h, G.world); Weap.arm(car); car.lastMark = [null, null, null, null]; car.net = null; car.netInit = false; });
+  G.world.resetForRace(); Weap.reset(); Rags.list = [];
   G.finishers = []; G.skids = [];
   G.follow = human() || G.cars[0];
   G.cam.yaw = heading(G.follow);
@@ -373,15 +382,19 @@ function humanInput() {
   const k = G.keys, inp = {
     throttle: (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0),
     steer: (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0),
-    handbrake: k.has('Space') || k.has('ShiftLeft'),
+    handbrake: k.has('ShiftLeft') || k.has('ShiftRight'),
+    gun: k.has('Space'), heavy: k.has('KeyE'), ability: k.has('KeyQ'), back: G.lookBack,
   };
   const g = gamepad();
-  if (g) { // left stick steers, RT/LT (or A/B) drive, X / RB handbrake
+  if (g) { // left stick steers, RT/LT (or A/B) drive, X handbrake, RB shoot, LB heavy, d-pad up / right stick hop
     const ax = g.axes[0] || 0, b = i => g.buttons[i] ? g.buttons[i].value : 0;
     if (Math.abs(ax) > .15) inp.steer = Math.sign(ax) * Math.pow((Math.abs(ax) - .15) / .85, 1.4);
     const th = b(7) - b(6) + b(0) - b(1);
     if (Math.abs(th) > .05) inp.throttle = Math.max(-1, Math.min(1, th));
-    if (b(2) > .5 || b(5) > .5) inp.handbrake = true;
+    if (b(2) > .5) inp.handbrake = true;
+    if (b(5) > .5) inp.gun = true;
+    if (b(4) > .5) inp.heavy = true;
+    if (b(12) > .5 || b(11) > .5) inp.ability = true;
   }
   return inp;
 }
@@ -405,18 +418,28 @@ function updateRace(dt) {
     G.world.track.time = t;
     for (const car of G.cars) {
       if (!car.alive || car.remote) continue;
-      let inp;
+      let inp, w = null;
       if (counting) inp = { throttle: 0, steer: 0, handbrake: true };
       else if (car.finished) inp = { throttle: -.3, steer: 0 };
-      else if (car.human) inp = humanInput();
-      else if (car.ai) inp = aiDrive(car, G.world, t, STEP);
+      else if (car.human) { inp = humanInput(); w = inp; }
+      else if (car.ai) { inp = aiDrive(car, G.world, t, STEP); w = Weap.ai(car, t, STEP); }
       else inp = { throttle: 0, steer: 0 };
+      if (car.dazeT > 0 || (car.smokeT > 0 && !car.human)) inp.steer = Math.max(-1, Math.min(1, inp.steer + Math.sin(t * 9 + car.id) * (car.human ? .35 : .8)));
+      car.smokeT = Math.max(0, (car.smokeT || 0) - STEP);
       stepCar(car, inp, G.world, STEP, t);
-      if (!counting && !car.finished) G.world.interact(car, t, STEP, onFx);
+      if (!counting && !car.finished) { G.world.interact(car, t, STEP, onFx); Weap.step(car, w || {}, t, STEP); }
     }
     collideCars(G.cars);
+    if (!counting) bodyHits(t);
     if (!counting) for (const car of G.cars) {
       if (!car.alive || car.finished || car.remote) continue;
+      for (const h of G.world.hazardHits(car, t)) {
+        if (h.boom) boom(...h.boom, '#ffb02a', 25);
+        if (car === G.follow) { G.shake = Math.max(G.shake, .4); if (h.pop) SFX.pop(); else SFX.crash(.7); }
+        Weap.applyHit(car, { d: h.dmg, v: h.dv, pop: h.pop, why: h.why, spin: h.dv ? 2 : 0 });
+        if (!car.alive) break;
+      }
+      if (!car.alive) continue;
       const why = G.world.deadlyAt(car.x, car.z, car.y, t);
       if (why) act({ c: 'dead', car: car.id, why });
       else if (car.y < G.world.track.minY - 30) act({ c: 'dead', car: car.id, why: 'FELL OFF' });
@@ -426,7 +449,9 @@ function updateRace(dt) {
   }
   if (G.acc > STEP * 4) G.acc = 0;
   for (const car of G.cars) if (car.remote && car.alive) followNet(car, dt);
-  G.world.updateHazards(G.hz, dt, onFx);
+  G.world.updateHazards(G.hz, dt, onFx, G.cars);
+  for (const c of G.cars) if (c.alive) updateWobble(c, dt);
+  updateHud();
   carEffects(dt);
   sendStates(dt);
 
@@ -467,6 +492,41 @@ function updateRace(dt) {
   }
 }
 
+// spike tyres and ram bars: the machine driving the attacker decides
+function bodyHits(t) {
+  for (const [a, b, sp, n] of collideCars.hits || []) for (const [x, y, dir] of [[a, b, 1], [b, a, -1]]) {
+    if (!x.local || !x.alive || !y.alive || x.finished || sp < 3) continue;
+    const key = y.id, cd = x.pairCd || (x.pairCd = {});
+    if ((cd[key] || 0) > t) continue;
+    const nn = v3.mul(n, dir), fw = qrot(x.q, [0, 0, 1]);
+    if (x.load.body === 'spikes' && sp > 3) { cd[key] = t + 1.2; Weap.hit(y, { d: 4, pop: [Math.random() * 4 | 0], why: 'SPIKE TYRED', by: x.id }); }
+    else if (x.load.body === 'ram' && v3.dot(fw, nn) > .55 && speedOf(x) > 9) {
+      cd[key] = t + .8;
+      Weap.hit(y, { d: 10 + sp * 1.4, v: [nn[0] * (10 + sp), 6, nn[2] * (10 + sp)], spin: 3, daze: .5, why: 'RAMMED', by: x.id });
+      if (x === G.follow) { G.shake = Math.max(G.shake, .5); SFX.crash(1); }
+    } else if (sp > 9) { cd[key] = t + .5; Weap.hit(y, { d: (sp - 8) * .9, why: 'T-BONED', by: x.id }); }
+  }
+}
+
+// ---- weapons HUD ----
+function updateHud() {
+  const me = human();
+  const on = !!(me && me.alive && !me.finished && (G.phase === 'race' || G.phase === 'countdown'));
+  show('hp', on); show('slots', on);
+  $('smokeFx').style.opacity = me && me.alive && me.smokeT > 0 ? .8 : 0;
+  if (!on) return;
+  const r = Math.max(0, me.hp / me.maxHp);
+  $('hpFill').style.width = (r * 100) + '%'; $('hp').classList.toggle('low', r < .3);
+  const key = { body: 'Q', heavy: 'E', gun: 'Space' };
+  const html = SLOTS.map(s => {
+    const w = LOADOUT[s][me.load[s]], cdMax = s === 'gun' ? (w.cd || 0) : s === 'heavy' ? w.cd : (w.cd || 0);
+    const f = cdMax ? me.wcd[s] / cdMax : 0;
+    const heat = s === 'gun' && me.load.gun === 'minigun' ? `<div class="ht" style="width:${me.heat * 100}%;background:${me.over > 0 ? '#ff3346' : '#ff6a1f'}"></div>` : '';
+    return `<div class="sl" title="${w.name}">${w.icon}<kbd>${s === 'body' && me.load.body !== 'jacks' ? 'auto' : key[s]}</kbd><div class="cd" style="height:${f * 100}%"></div>${heat}</div>`;
+  }).join('');
+  if (html !== G.slotHtml) { $('slots').innerHTML = html; G.slotHtml = html; }
+}
+
 // ---- network car states ----
 function sendStates(dt) {
   if (G.mode === 'solo') return;
@@ -476,7 +536,9 @@ function sendStates(dt) {
   const r = v => Math.round(v * 100) / 100, a = [];
   for (const c of G.cars) {
     if (!c.local || !c.alive) continue;
-    a.push({ id: c.id, p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0 });
+    const f = (c.pop ? c.pop.reduce((m, v, i) => m | (v ? 1 << i : 0), 0) : 0) | (c.firing ? 16 : 0) | (c.fireT > 0 ? 32 : 0);
+    a.push({ id: c.id, p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0,
+      h: Math.round(c.hp), f, g: c.gunTarget, pt: c.parts });
   }
   if (a.length) Net.share({ t: 'sts', a });
 }
@@ -499,6 +561,10 @@ function followNet(car, dt) {
   car.q = nq.map(v => v / l);
   car.vel = n.v.slice(); car.steer = n.st; car.throttle = n.th; car.comp = n.c.slice(); car.boostT = n.b ? .1 : 0;
   car.contact = car.comp.map(c => c > .05); car.slip = [0, 0, 0, 0];
+  if (typeof n.h === 'number') car.hp = n.h;
+  if (typeof n.f === 'number') { car.pop = [0, 1, 2, 3].map(i => (n.f >> i) & 1); car.firing = !!(n.f & 16); car.fireT = n.f & 32 ? .2 : 0; }
+  if (typeof n.g === 'number') car.gunTarget = n.g;
+  if (typeof n.pt === 'number' && n.pt > (car.parts || 0)) car.parts = n.pt;
   const fwd = qrot(car.q, [0, 0, 1]), vf = v3.dot(car.vel, fwd);
   for (let i = 0; i < 4; i++) car.wspin[i] += vf * dt / PH.WR;
   car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
@@ -508,6 +574,13 @@ function onFx(kind, p, car, at) {
   if (kind === 'cannon') { SFX.cannon(); puff(...at); }
   else if (kind === 'knock') { SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
   else if (kind === 'spring') SFX.spring();
+  else if (kind === 'launch') { SFX.launch(); puff(car.x, car.y, car.z); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
+  else if (kind === 'turret') {
+    const to = v3.add(car.pos, [(Math.random() - .5) * 2, (Math.random() - .3), (Math.random() - .5) * 2]);
+    Weap.W.tracers.push({ a: at, b: to, life: .08, col: '#ff8a6a', w: .12 });
+    if (Math.hypot(car.x - G.eye[0], car.z - G.eye[2]) < 80) SFX.gun();
+    if (car.local && Math.random() < .7) Weap.applyHit(car, { d: 3.5, v: v3.mul(v3.norm(v3.sub(car.pos, at)), 1.2), why: 'TURRETED' });
+  }
   else if (kind === 'tnt') { p.exploded = false; act({ c: 'tnt', piece: p.id }); }
 }
 function explodeTnt(p) {
@@ -517,11 +590,9 @@ function explodeTnt(p) {
   for (const c of G.cars) {
     if (!c.alive || c.finished || c.remote) continue;
     const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz) || 1;
-    if (d < 5.5) act({ c: 'dead', car: c.id, why: 'BLOWN UP' });
-    else if (d < 18) {
+    if (d < 18) {
       const k = 1 - d / 18;
-      c.vel = [c.vel[0] + dx / d * 30 * k, c.vel[1] + 16 * k, c.vel[2] + dz / d * 30 * k];
-      c.w = [c.w[0] + (Math.random() - .5) * 8 * k, c.w[1] + (Math.random() - .5) * 8 * k, c.w[2] + (Math.random() - .5) * 8 * k];
+      Weap.applyHit(c, { d: d < 5.5 ? 75 : 40 * k, v: [dx / d * 30 * k, 16 * k + 4, dz / d * 30 * k], spin: 8 * k, fire: d < 8 ? 3 : 0, why: 'BLOWN UP' });
     }
   }
   if (authority()) for (const q of G.world.pieces) if (q.type === 'tnt' && !q.exploded && !q.done && Math.hypot(q.x - p.x, q.z - p.z) < 14) { q.fuse = .25; }
@@ -552,16 +623,22 @@ function carEffects(dt) {
   }
 }
 
-function kill(car, why) {
-  car.alive = false; car.dead = why;
+function kill(car, why, by) {
+  car.alive = false; car.dead = why; car.firing = false;
+  const killer = by !== undefined && by >= 0 && by !== car.id ? G.cars[by] : null;
   if (why === 'FELL OFF') SFX.fall();
-  else if (why !== 'OUT OF TIME') { boom(car.x, car.y + 1, car.z, car.color, 50); SFX.boom(); G.shake = Math.max(G.shake, car === G.follow ? .8 : .25); }
-  if (car.human) { big(`WRECKED<small>${why}</small>`); G.msgT = 2.2; }
+  else if (why !== 'OUT OF TIME') { boom(car.x, car.y + 1, car.z, car.color, 50); SFX.boom(); G.shake = Math.max(G.shake, car === G.follow ? .8 : .25); throwCrew(car); }
+  if (killer) {
+    feed(`${dot(killer.color)} ${esc(killer.name)} 💥 wrecked ${dot(car.color)} ${esc(car.name)}`);
+    if (killer.human) { G.stats.kills++; earn(20, 'wreck'); }
+  }
+  if (car.human) { big(`WRECKED<small>${killer ? 'by ' + esc(killer.name) + ' · ' : ''}${why}</small>`); G.msgT = 2.2; }
 }
+function earn(n, why) { n = Math.round(n); if (n <= 0) return; G.stats.coins = (G.stats.coins || 0) + n; Shop.add(n); if (why) feed(`💰 +${n} ${why}`); SFX.coin(); }
 function finish(car, time) {
   car.finished = true; car.finishT = time;
   G.finishers.push(car);
-  if (car.human) { big(`FINISHED!<small>${ordinal(G.finishers.length)} place · ${time.toFixed(1)}s</small>`); G.msgT = 2.5; SFX.finish(); }
+  if (car.human) { big(`FINISHED!<small>${ordinal(G.finishers.length)} place · ${time.toFixed(1)}s</small>`); G.msgT = 2.5; SFX.finish(); earn(25 + [20, 10, 5, 0][G.finishers.length - 1], 'finished'); }
   else SFX.tick();
 }
 function ordinal(n) { return n + (['th', 'st', 'nd', 'rd'][n] || 'th'); }
@@ -576,7 +653,7 @@ function renderStandings() {
   $('clock').style.color = left < 10 ? '#ff5566' : '#fff';
   $('roundtag').textContent = 'ROUND ' + G.round + ' · FIRST TO ' + G.target + (G.mode !== 'solo' ? ' · ONLINE ' + (G.code || '') : '');
 }
-function setHud(on) { ['standings', 'clock', 'roundtag', 'keys'].forEach(id => show(id, on)); show('speed', on && !!human()); if (!on) big(''); }
+function setHud(on) { ['standings', 'clock', 'roundtag', 'keys'].forEach(id => show(id, on)); show('speed', on && !!human()); if (!on) { big(''); show('hp', false); show('slots', false); } }
 function big(html) { $('big').innerHTML = html; show('big', !!html); }
 
 // ---------------- results ----------------
@@ -600,7 +677,9 @@ function goResults(finIds) {
   const before = new Map(G.cars.map(c => [c, c.score]));
   for (const [c, g] of gained) c.score += g.reduce((s, x) => s + x[1], 0);
   $('resTitle').textContent = 'ROUND ' + G.round + ' RESULTS';
-  $('resNote').textContent = note;
+  const me = human();
+  if (me) { const d = Math.floor(G.stats.dmg / 8); if (d) earn(d, ''); G.stats.dmg = 0; earn(me.alive || me.finished ? 5 : 2, ''); }
+  $('resNote').innerHTML = esc(note) + (me ? `<br><span class="coins" style="font-size:15px">💰 ${Shop.data.coins} coins (+${G.stats.coins || 0} this match)</span>` : '');
   $('resCont').textContent = G.mode === 'client' ? 'Waiting for the host…' : G.mode === 'host' ? 'Next round starts in a few seconds (or press Space)' : 'Click or press Space to carry on';
   $('resRows').innerHTML = G.cars.slice().sort((a, b) => b.score - a.score).map(c => {
     const g = gained.get(c), status = fin.includes(c) ? '🏁 ' + ordinal(fin.indexOf(c) + 1) : '💀 ' + (c.dead || 'out').toLowerCase();
@@ -628,11 +707,13 @@ function goWin(car) {
   show('againBtn', G.mode === 'solo');
   show('win', true);
   SFX.finish();
+  if (car.human) earn(100, 'for winning the match!'); else if (human()) earn(15, 'for taking part');
 }
 function toMenu() {
   if (G.mode !== 'solo') { Net.close(); G.mode = 'solo'; G.myId = 'me'; }
   G.phase = 'menu';
-  ['draft', 'results', 'win', 'placebar', 'tip', 'online'].forEach(id => show(id, false));
+  ['draft', 'results', 'win', 'placebar', 'tip', 'online', 'garage'].forEach(id => show(id, false));
+  Weap.reset(); Rags.list = []; updateHud(); Shop.updateCoins();
   setHud(false); SFX.engine(0, 0);
   loadMap(G.mapIdx);
   show('menu', true);
@@ -650,7 +731,7 @@ async function hostRoom() {
   try {
     const id = await Net.host(code, { onMsg: hostOnMsg, onLeave: hostOnLeave });
     G.mode = 'host'; G.myId = id; G.code = code;
-    G.lobby = [{ id, name: myName(), style: G.style }];
+    G.lobby = [{ id, name: myName(), cos: Shop.cos() }];
     show('onButtons', false); show('lobbyBox', true); show('startOnline', true); show('hostOpts', true);
     $('roomCode').textContent = code;
     onlineStatus('Share the code with your friends. Empty seats get AI drivers.');
@@ -665,7 +746,7 @@ async function joinRoom() {
   try {
     const id = await Net.join(code, { onMsg: clientOnMsg, onLeave: () => { if (G.mode === 'client') { toMenu(); feed('The host left the game.'); } } });
     G.mode = 'client'; G.myId = id; G.code = code;
-    Net.send({ t: 'hello', name: myName(), style: G.style, build: window.BUILD });
+    Net.send({ t: 'hello', name: myName(), cos: Shop.cos(), build: window.BUILD });
     show('onButtons', false); show('lobbyBox', true); show('startOnline', false); show('hostOpts', false);
     $('roomCode').textContent = code;
     onlineStatus('Joined! Waiting for the host to start…');
@@ -677,7 +758,8 @@ function renderLobby(info) {
   const L = info ? info.players : G.lobby, map = info ? info.map : G.mapIdx, tgt = info ? info.target : G.target;
   $('lobbyList').innerHTML = [0, 1, 2, 3].map(i => {
     const p = L[i];
-    return `<div class="lp">${dot(COLORS[i])} ${p ? esc(p.name) + (p.id === G.myId ? ' (you)' : '') + ` <span>· ${CAR_STYLES[p.style] || ''}</span>` : '<span>AI driver</span>'}</div>`;
+    const c = p ? cleanCos(p.cos) : null;
+    return `<div class="lp">${dot(COLORS[i])} ${p ? esc(p.name) + (p.id === G.myId ? ' (you)' : '') + ` <span>· ${CAR_STYLES[c.style]} ${SLOTS.map(s => LOADOUT[s][c.load[s]].icon).join('')} ${HATS[c.hat].icon}</span>` : '<span>AI driver</span>'}</div>`;
   }).join('');
   $('lobbyInfo').textContent = `${TRACKS[map].name} · first to ${tgt}`;
 }
@@ -688,11 +770,12 @@ function hostOnMsg(from, m) {
     if (G.phase !== 'menu') { Net.sendTo(from, { t: 'busy' }); return; }
     if (G.lobby.length >= 4) { Net.sendTo(from, { t: 'full' }); return; }
     const ex = G.lobby.find(p => p.id === from);
-    if (ex) ex.style = m.style | 0; else G.lobby.push({ id: from, name: String(m.name || 'Player').slice(0, 14), style: m.style | 0 });
+    if (ex) ex.cos = cleanCos(m.cos); else G.lobby.push({ id: from, name: String(m.name || 'Player').slice(0, 14), cos: cleanCos(m.cos) });
     renderLobby(); Net.broadcast(lobbyMsg());
     return;
   }
   if (m.t === 'sts') { onStates(m); if (Net.kind === 'peer') Net.broadcast(m, from); return; }
+  if (m.t === 'w') { if (Array.isArray(m.e)) m.e.forEach(Weap.onEvent); if (Net.kind === 'peer') Net.broadcast(m, from); return; }
   if (m.t === 'req' && m.cmd) {
     const c = m.cmd, car = G.cars[c.car];
     const owns = car && car.owner === from;
@@ -720,14 +803,19 @@ function clientOnMsg(from, m) {
   if (m.t === 'start') { startMatch(m.cars, m.map, m.target, m.skill); return; }
   if (m.t === 'cmd') { apply(m.cmd); return; }
   if (m.t === 'sts') onStates(m);
+  if (m.t === 'w' && Array.isArray(m.e)) m.e.forEach(Weap.onEvent);
+}
+// the garage was closed while in a room: tell the others what we're driving now
+function onCosChanged() {
+  if (G.mode === 'client') Net.send({ t: 'hello', name: myName(), cos: Shop.cos(), build: window.BUILD });
+  if (G.mode === 'host') { const me = G.lobby.find(p => p.id === G.myId); if (me) me.cos = Shop.cos(); hostLobbyChanged(); }
 }
 function startOnline() {
   if (G.mode !== 'host') return;
-  const names = BOTS.slice().sort(() => Math.random() - .5), used = G.lobby.map(p => p.style);
-  const free = [0, 1, 2, 3].filter(s => !used.includes(s));
+  const names = BOTS.slice().sort(() => Math.random() - .5);
   const spec = [0, 1, 2, 3].map(i => {
     const p = G.lobby[i];
-    return p ? { name: p.name, color: COLORS[i], style: p.style, owner: p.id } : { name: names[i] + ' (AI)', color: COLORS[i], style: free.pop() ?? i, owner: 'ai' };
+    return p ? { name: p.name, color: COLORS[i], owner: p.id, ...cleanCos(p.cos) } : { name: names[i] + ' (AI)', color: COLORS[i], owner: 'ai', ...botCos() };
   });
   Net.broadcast({ t: 'start', cars: spec, map: G.mapIdx, target: G.target, skill: G.skill });
   startMatch(spec, G.mapIdx, G.target, G.skill);
@@ -756,7 +844,11 @@ function updateParticles(dt) {
 function updateCamera(dt, aspect) {
   const T = G.world.track, cx = T.w * CELL / 2, cz = T.h * CELL / 2, midY = T.midY;
   let want, focus, radius;
-  if (G.phase === 'menu' || G.phase === 'win' || G.phase === 'draft' || G.phase === 'results') {
+  if (G.phase === 'garage' && G.preview) {
+    const c = G.preview, a = G.clock * .22, R = 9.5, rx = Math.cos(a), rz = -Math.sin(a), off = innerWidth > 700 ? 3.4 : 0;
+    want = { eye: [c.x + Math.sin(a) * R, c.y + 3.4, c.z + Math.cos(a) * R], look: [c.x - rx * off, c.y + .9, c.z - rz * off], fov: 45 };
+    focus = [c.x, c.y, c.z]; radius = 30;
+  } else if (G.phase === 'menu' || G.phase === 'win' || G.phase === 'draft' || G.phase === 'results') {
     const a = G.clock * .05, R = Math.max(T.w, T.h) * CELL * .62;
     want = { eye: [cx + Math.sin(a) * R, midY + R * .62, cz + Math.cos(a) * R], look: [cx, midY - 10, cz], fov: 50 };
     focus = [cx, midY, cz]; radius = Math.max(T.w, T.h) * CELL * .62;
@@ -786,7 +878,7 @@ function updateCamera(dt, aspect) {
   const racing = G.phase === 'race' || G.phase === 'countdown';
   const snap = racing && (G.camMode === 2 || G.lookBack !== G.wasBack);
   G.wasBack = G.lookBack;
-  const k = snap ? 1 : racing ? 1 - Math.exp(-dt * 12) : G.phase === 'place' ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 4);
+  const k = snap ? 1 : racing ? 1 - Math.exp(-dt * 12) : G.phase === 'place' || G.phase === 'garage' ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 4);
   for (let i = 0; i < 3; i++) { G.cam.eye[i] += (want.eye[i] - G.cam.eye[i]) * k; G.cam.look[i] += (want.look[i] - G.cam.look[i]) * k; }
   G.cam.fov += (want.fov - G.cam.fov) * k;
   G.shake = Math.max(0, G.shake - dt * 1.5);
@@ -803,6 +895,7 @@ function screenToWorld(mx, my) {
     const x = a[0] + d[0] * t, y = a[1] + d[1] * t, z = a[2] + d[2] * t;
     const g = G.world.groundAt(x, z);
     if (isFinite(g) && y <= g) return [x, z];
+    if (!isFinite(g) && t % 4 === 0 && y <= G.world.track.baseY(x, z) - .5) return [x, z];
     if (y < G.world.track.minY - 20) return null;
   }
   return null;
@@ -872,6 +965,7 @@ function tick(dt) {
   }
   if (G.phase !== 'race' && G.phase !== 'countdown') G.world.track.time = G.clock;
   updateParticles(dt);
+  Weap.frame(dt); updateRags(dt, G.world);
 }
 function render(dt) {
   const aspect = GL.resize();
@@ -886,13 +980,15 @@ function render(dt) {
     views.push({ vp: M4.mul(M4.mul(M4.S(-1, 1, 1), M4.persp(50 * Math.PI / 180, asp, .5, 1500)), M4.lookAt(e, look, [0, 1, 0])), cam: e, rect: [.36, .835, .28, .13], flip: true });
   }
   show('mirror', showMirror); document.body.classList.toggle('mirror', showMirror);
-  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: SKY.top, skyHor: SKY.hor, sun: SKY.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, views });
+  const th = G.world.track.theme;
+  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, views });
   const sp = racing && G.follow ? speedOf(G.follow) : 0;
   const sl = $('speedlines'); sl.style.opacity = Math.max(0, Math.min(.85, (sp - 30) / 18)).toFixed(2); sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
   const t = racing || G.phase === 'results' ? G.hz : G.clock;
   drawWorld(t);
   if (G.phase === 'place') drawPlacement(t);
-  if (racing || G.phase === 'results') { for (const c of G.cars) drawCar(c, G.world); drawSkids(); }
+  if (racing || G.phase === 'results') { for (const c of G.cars) drawCar(c, G.world); drawSkids(); Weap.draw(); drawRags(); }
+  if (G.phase === 'garage' && G.preview) { const c = G.preview; c.steer = Math.sin(G.clock * .9) * .6; updateWobble(c, dt); drawCar(c, G.world); }
   for (const p of G.particles) {
     if (p.grow) GL.draw('lowsphere', M4.TRS(p.x, p.y, p.z, 0, p.s, p.s * .8, p.s), p.col, Math.min(1, p.life / p.max * 1.5) * .28, .5, 0, false);
     else GL.draw('box', M4.TRS(p.x, p.y, p.z, p.life * 7, p.s, p.s, p.s), p.col, Math.min(1, p.life / p.max * 2), p.emis || .2, 0, false);
@@ -912,7 +1008,9 @@ function bindInput() {
     if (e.code === 'KeyV') { G.camMode = (G.camMode + 1) % 3; feed(['📷 Chase camera', '📷 Far camera', '📷 Bonnet camera'][G.camMode]); }
     if (e.code === 'KeyM') { G.mirror = !G.mirror; feed(G.mirror ? '🪞 Mirror on' : '🪞 Mirror off'); }
     if (e.code === 'Space' || e.code === 'Enter') continueFromResults();
-    if (e.code === 'Escape' && G.phase !== 'menu') toMenu();
+    if (e.code === 'KeyH' && !e.repeat && (G.phase === 'race' || G.phase === 'countdown')) { const me = human(); if (me) SFX.horn(me.style); }
+    if (e.code === 'Escape' && G.phase === 'garage') Shop.close();
+    else if (e.code === 'Escape' && G.phase !== 'menu') toMenu();
   });
   addEventListener('keyup', e => G.keys.delete(e.code));
   setInterval(() => { const g = gamepad(); G.lookBack = G.keys.has('KeyC') || !!(g && g.buttons[3] && g.buttons[3].pressed); }, 30);
@@ -937,6 +1035,8 @@ function bindInput() {
   $('playBtn').onclick = () => startSolo(false);
   $('watchBtn').onclick = () => startSolo(true);
   $('onlineBtn').onclick = () => showOnline();
+  $('garageBtn').onclick = () => { SFX.init(); Shop.open('menu'); };
+  $('garageBtn2').onclick = () => { SFX.init(); Shop.open('online'); };
   $('hostBtn').onclick = () => hostRoom();
   $('joinBtn').onclick = () => joinRoom();
   $('startOnline').onclick = () => startOnline();
