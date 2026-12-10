@@ -1,49 +1,49 @@
 'use strict';
 // A track is a smooth centre line (x, z, height, half-width). The road is a continuous ribbon
 // around it with grass verges, banked corners, jumps (some of them big drops) and special sections:
-// tunnels, icy tunnels, ice, sand, wall-ride banks and the spinning tube.
+// tunnels, icy halfpipes, wall-ride banks, the rocking spinning tube and log rollers you drive on top of.
 // A coarse grid (4-unit cells) is kept for the AI's route map and fast lookups.
 
 const CELL = 4;
-const SHOULDER = 6, KICK = 18, KICK_H = 3.2, GAP = 12;
+const SHOULDER = 6, KICK = 20, KICK_H = 4.2, GAP = 12;
 
 // jumps: [where 0..1, how far the road drops after the gap]
-// sections: [type, from 0..1, to 0..1]  type = tunnel | icetunnel | ice | sand | wallride | spin
+// sections: [type, from 0..1, to 0..1]  type = tunnel | ice (icy halfpipe) | wallride | spin (rocking tube) | roller (giant log you drive on top of)
 const TRACKS = [
   {
-    name: 'Skyway', desc: 'Tunnel, spinning tube, icy tunnel. Three jumps.',
+    name: 'Skyway', desc: 'Tunnel, spinning tube, icy halfpipe, log roller. Three jumps.',
     pts: [[0,0,0,15],[0,90,2,15],[20,180,8,15],[80,240,12,16],[170,250,12,16],[240,210,8,15],[260,140,4,15],[300,80,0,16],
       [370,60,0,16],[440,90,6,15],[470,160,10,15],[450,240,14,15],[400,300,16,16],[320,330,16,16],[230,340,14,15],[150,360,12,15]],
     jumps: [[.35, 0], [.62, 7], [.89, 0]],
-    sections: [['tunnel', .12, .19], ['wallride', .27, .33], ['spin', .5, 0], ['icetunnel', .7, .78]],
+    sections: [['tunnel', .12, .19], ['wallride', .27, .33], ['spin', .5, 0], ['ice', .7, .78], ['roller', .82, 0]],
   },
   {
-    name: 'Twin Peaks', desc: 'Two huge climbs, a sand trap, a wall ride and a drop.',
+    name: 'Twin Peaks', desc: 'Two huge climbs, a log roller, a wall ride and a drop.',
     pts: [[0,0,0,16],[0,90,6,16],[-25,170,16,14],[10,240,26,14],[80,270,32,15],[160,250,30,15],[200,180,20,16],[205,100,10,17],
       [240,40,6,16],[310,20,8,15],[370,60,16,14],[390,140,26,14],[360,220,32,15],[380,300,24,16],[450,330,14,16],[520,320,8,16]],
     jumps: [[.38, 0], [.68, 9], [.9, 0]],
-    sections: [['sand', .18, .27], ['wallride', .45, .5], ['spin', .56, 0], ['ice', .8, .86]],
+    sections: [['roller', .2, 0], ['wallride', .45, .5], ['spin', .56, 0], ['ice', .8, .86]],
   },
   {
     name: 'The Big Drop', desc: 'Starts way up high. Three cliff drops, one of them enormous.',
     pts: [[0,0,120,18],[0,80,118,18],[30,150,108,20],[90,190,100,22],[160,190,94,22],[210,150,86,18],[220,80,80,16],[260,20,74,16],
       [330,10,70,18],[390,50,68,18],[400,130,62,18],[370,200,56,18],[300,240,50,18],[230,270,46,18],[170,320,40,20],[200,390,34,20],[280,410,30,20]],
     jumps: [[.2, 14], [.46, 30], [.7, 12], [.9, 0]],
-    sections: [['icetunnel', .3, .38], ['sand', .58, .64], ['spin', .8, 0]],
+    sections: [['ice', .3, .38], ['roller', .6, 0], ['spin', .8, 0]],
   },
   {
-    name: 'Ice Caves', desc: 'Ice everywhere, a long icy tunnel and a spinning tube.',
+    name: 'Ice Caves', desc: 'Long icy halfpipes, a spinning tube and a log roller.',
     pts: [[0,0,0,15],[0,80,0,15],[40,150,-4,15],[110,170,-8,15],[170,130,-10,14],[180,60,-12,14],[230,0,-14,15],[310,-10,-14,15],
       [360,40,-10,15],[360,120,-6,15],[320,190,-4,15],[350,260,-2,16],[430,270,0,16],[490,230,2,16]],
     jumps: [[.35, 0], [.6, 5], [.9, 0]],
-    sections: [['ice', .08, .26], ['icetunnel', .4, .54], ['spin', .66, 0], ['ice', .74, .85]],
+    sections: [['ice', .08, .26], ['ice', .4, .54], ['spin', .66, 0], ['roller', .76, 0], ['ice', .84, .9]],
   },
   {
-    name: 'Sandstorm Canyon', desc: 'Sand traps, a narrow bridge, a wall ride and a drop.',
+    name: 'Canyon Rush', desc: 'Tunnels, a narrow bridge, a log roller, a wall ride and a drop.',
     pts: [[0,0,10,16],[0,90,10,16],[50,160,14,16],[130,170,18,12],[200,140,22,8],[250,80,22,8],[300,30,18,14],[370,20,14,16],
       [430,70,10,16],[440,150,8,16],[400,220,6,15],[330,250,4,15],[270,300,2,16],[290,370,0,16],[360,400,0,16]],
     jumps: [[.25, 0], [.47, 10], [.66, 0]],
-    sections: [['sand', .05, .18], ['wallride', .33, .38], ['spin', .56, 0], ['sand', .72, .8], ['tunnel', .85, .93]],
+    sections: [['tunnel', .06, .15], ['roller', .22, 0], ['wallride', .33, .38], ['spin', .56, 0], ['ice', .72, .8], ['tunnel', .85, .93]],
   },
 ];
 
@@ -70,7 +70,7 @@ function buildTrack(def) {
     const k = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
     S.push({ s, x: raw[j][0] + (raw[j + 1][0] - raw[j][0]) * k, z: raw[j][1] + (raw[j + 1][1] - raw[j][1]) * k,
       y: raw[j][2] + (raw[j + 1][2] - raw[j][2]) * k, w: raw[j][3] + (raw[j + 1][3] - raw[j][3]) * k,
-      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, bankMul: 1 });
+      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, pipe: 0, bankMul: 1 });
   }
   const N = S.length;
   for (let i = 0; i < N; i++) {
@@ -91,21 +91,22 @@ function buildTrack(def) {
 
   // 3. sections
   T0: for (const [type, f0, f1] of def.sections || []) {
-    if (type === 'spin') {
+    if (type === 'spin' || type === 'roller') {
       const c = idx(f0), len = 34; let best = -1, bt = Infinity;
       for (let i = Math.max(40, c - 60); i <= Math.min(N - 60, c + 60); i++) {
         if (nearJump(S[i].s, KICK + 50, GAP + 30) || nearJump(S[i + len].s, KICK + 50, GAP + 30)) continue;
+        let busy = false; for (let k = i - 12; k <= i + len + 12; k++) if (S[k] && (S[k].spin >= 0 || S[k].roller >= 0)) busy = true;
+        if (busy) continue;
         const t = turnOver(i, i + len) + Math.abs(i - c) * .001; if (t < bt) { bt = t; best = i; }
       }
       if (best < 0) continue T0;
-      for (let i = best; i <= best + len; i++) S[i].spin = 0;
+      for (let i = best; i <= best + len; i++) S[i][type] = 0;
       continue;
     }
     for (let i = idx(f0); i <= idx(f1); i++) {
       const p = S[i];
-      if (type === 'ice' || type === 'icetunnel') p.surf = 'ice';
-      if (type === 'sand') p.surf = 'sand';
-      if (type === 'tunnel' || type === 'icetunnel') p.tunnel = type === 'icetunnel' ? 2 : 1;
+      if (type === 'ice') { p.surf = 'ice'; p.pipe = 1; }
+      if (type === 'tunnel') p.tunnel = 1;
       if (type === 'wallride') p.bankMul = 3.2;
     }
   }
@@ -126,7 +127,13 @@ function buildTrack(def) {
     if (Math.abs(p.s - s0) < 30) { p.bank *= Math.min(1, Math.abs(p.s - s0) / 30); p.tunnel = 0; }
     if (p.s > s0 - KICK - 4 && p.s < s0 + GAP + drop * .35 + 4) p.tunnel = 0;
   }
-  for (const p of S) { p.E = p.w + SHOULDER; p.rail = p.s < L - 30; if (p.spin >= 0) p.bank = 0; }
+  for (const p of S) { p.E = p.w + SHOULDER; p.rail = p.s < L - 30; if (p.spin >= 0 || p.roller >= 0) p.bank = 0; if (p.gap || p.kick) p.pipe = 0; }
+  // halfpipe walls grow and shrink smoothly at each end
+  const raw01 = S.map(p => p.pipe);
+  for (let i = 0; i < N; i++) if (raw01[i]) {
+    let d = 0; while (d < 12 && raw01[i - d - 1] && raw01[i + d + 1]) d++;
+    S[i].pipe = Math.min(1, (d + 1) / 12); S[i].bank *= 1 - S[i].pipe;
+  }
 
   // 6. shift so the grid starts at 0,0
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -146,6 +153,23 @@ function buildTrack(def) {
     T.spins.push(sp);
   }
   T.spinPhi = t => .3 * Math.sin(t * 1.1);
+  // log rollers: a giant drum lying along the road, spinning; you drive along its top
+  T.rollers = [];
+  for (let i = 0; i < N; i++) if (S[i].roller >= 0 && (i === 0 || S[i - 1].roller < 0)) {
+    let e = i; while (e + 1 < N && S[e + 1].roller >= 0) e++;
+    const a = S[i], b = S[e], R = 22;
+    const ax = a.x, ay = a.y - R, az = a.z, bx = b.x, by = b.y - R, bz = b.z, l = Math.hypot(bx - ax, by - ay, bz - az) || 1;
+    const ro = { i0: i, i1: e, R, ax, ay, az, bx, by, bz, len: l, tx: (bx - ax) / l, ty: (by - ay) / l, tz: (bz - az) / l,
+      cx: (ax + bx) / 2, cy: (ay + by) / 2, cz: (az + bz) / 2, w: (T.rollers.length % 2 ? 1 : -1) * .28 };
+    for (let k = i; k <= e; k++) S[k].roller = T.rollers.length;
+    T.rollers.push(ro);
+  }
+  // height of the road surface across a sample (banking, halfpipe walls)
+  T.prof = (p, lat, bank) => {
+    let y = -lat * bank;
+    if (p.pipe) { const a = Math.max(0, Math.abs(lat) - p.w * .35); y += p.pipe * 6.5 * Math.pow(a / (p.E - p.w * .35), 2); }
+    return y;
+  };
 
   // 7. nearest sample for every cell (seed for fast local searches)
   const si = [];
@@ -173,12 +197,17 @@ function buildTrack(def) {
     const f = Math.min(1, Math.abs(along) / 2), yc = p.y + (q.y - p.y) * f;
     const bank = p.spin >= 0 ? -Math.sin(T.spinPhi(T.time)) : p.bank + (q.bank - p.bank) * f;
     const ends = (b === 0 && along < -1) || (b === N - 1 && along > 1);
-    const gap = p.gap || (q.gap && f > .5);
-    return { b, p, s: p.s + along, lat, al, along, y: yc - lat * bank, inside: !ends && !gap && al < p.E, road: !ends && !gap && al < p.w, gap };
+    let gap = p.gap || (q.gap && f > .5), y = yc + T.prof(p, lat, bank);
+    if (p.roller >= 0) {
+      const ro = T.rollers[p.roller], u = Math.max(0, Math.min(1, ((x - ro.ax) * ro.tx + (z - ro.az) * ro.tz) / Math.max(1, ro.len * Math.hypot(ro.tx, ro.tz))));
+      if (al > ro.R * .52) gap = true;
+      else y = ro.ay + (ro.by - ro.ay) * u + Math.sqrt(ro.R * ro.R - al * al);
+    }
+    return { b, p, s: p.s + along, lat, al, along, y, inside: !ends && !gap && al < p.E, road: !ends && !gap && al < p.w, gap };
   };
   T.height = (x, z) => { const i = T.info(x, z); return i ? i.y : 0; };
   T.sampleAt = s => S[Math.max(0, Math.min(N - 1, Math.round(s / 2)))];
-  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0;
+  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0;
 
   // 8. coarse cell types for the AI route map
   const type = [];

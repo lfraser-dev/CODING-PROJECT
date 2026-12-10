@@ -21,7 +21,7 @@ const G = {
   deck: [], pickers: [], pickIdx: 0, placers: [], finishers: [], dry: 0,
   cursor: null, rot: 0, mouse: [0, 0], particles: [], skids: [],
   cam: { eye: [0, 80, -80], look: [0, 0, 0], yaw: 0, fov: 50 }, pc: null,
-  keys: new Set(), follow: null, endT: 0, msgT: 0, sendT: 0, shake: 0,
+  keys: new Set(), follow: null, endT: 0, msgT: 0, sendT: 0, shake: 0, camMode: 0, mirror: true, lookBack: false,
 };
 window.G = G;
 const authority = () => G.mode !== 'client';
@@ -345,13 +345,26 @@ function goCountdown(round, order) {
   G.lastBeep = 4; G.raceT = 0; G.botT = 0;
   setHud(true); big('');
 }
+function gamepad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const g of pads) if (g && g.connected) return g;
+  return null;
+}
 function humanInput() {
-  const k = G.keys;
-  return {
+  const k = G.keys, inp = {
     throttle: (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0),
     steer: (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0),
     handbrake: k.has('Space') || k.has('ShiftLeft'),
   };
+  const g = gamepad();
+  if (g) { // left stick steers, RT/LT (or A/B) drive, X / RB handbrake
+    const ax = g.axes[0] || 0, b = i => g.buttons[i] ? g.buttons[i].value : 0;
+    if (Math.abs(ax) > .15) inp.steer = Math.sign(ax) * Math.pow((Math.abs(ax) - .15) / .85, 1.4);
+    const th = b(7) - b(6) + b(0) - b(1);
+    if (Math.abs(th) > .05) inp.throttle = Math.max(-1, Math.min(1, th));
+    if (b(2) > .5 || b(5) > .5) inp.handbrake = true;
+  }
+  return inp;
 }
 function updateRace(dt) {
   const counting = G.phase === 'countdown';
@@ -733,17 +746,26 @@ function updateCamera(dt, aspect) {
     focus = [p.x, G.pcY, p.z]; radius = Math.min(Math.max(T.w, T.h) * CELL * .62, p.dist * 1.1);
   } else {
     const f = G.follow, sp = speedOf(f);
-    const dir = sp > 5 ? Math.atan2(f.vel[0], f.vel[2]) : heading(f);
-    G.cam.yaw += wrapA(dir - G.cam.yaw) * (1 - Math.exp(-dt * 3.2));
+    const dir = sp > 5 && f.contacts ? Math.atan2(f.vel[0], f.vel[2]) : heading(f);
+    G.cam.yaw += wrapA(dir - G.cam.yaw) * (1 - Math.exp(-dt * (f.contacts ? 3.4 : 1.6)));
     const fi = T.info(f.x, f.z), inT = fi && fi.p.tunnel;
-    const sx = Math.sin(G.cam.yaw), sz = Math.cos(G.cam.yaw), dist = 9.5 + sp * .08, hgt = inT ? 3 : 3.6 + sp * .025;
-    const eye = [f.pos[0] - sx * dist, f.pos[1] + hgt, f.pos[2] - sz * dist];
-    const g = G.world.groundAt(eye[0], eye[2]); if (isFinite(g)) eye[1] = Math.max(eye[1], g + 1.5);
-    want = { eye, look: [f.pos[0] + sx * 5, f.pos[1] + 1.2, f.pos[2] + sz * 5], fov: 60 + Math.min(18, sp * .38) };
+    const back = G.lookBack && f.human ? -1 : 1, mode = G.camMode;
+    const sx = Math.sin(G.cam.yaw) * back, sz = Math.cos(G.cam.yaw) * back;
+    const dist = (mode === 1 ? 15 : 9.5) + sp * .08, hgt = inT ? 3 : (mode === 1 ? 6 : 3.6) + sp * .025;
+    let eye = [f.pos[0] - sx * dist, f.pos[1] + hgt, f.pos[2] - sz * dist], look = [f.pos[0] + sx * 5, f.pos[1] + 1.2, f.pos[2] + sz * 5];
+    if (mode === 2) { // bonnet cam
+      const fw = qrot(f.q, [0, 0, back]), up = qrot(f.q, [0, 1, 0]);
+      eye = [f.pos[0] + fw[0] * 1.4 + up[0] * 1.15, f.pos[1] + fw[1] * 1.4 + up[1] * 1.15, f.pos[2] + fw[2] * 1.4 + up[2] * 1.15];
+      look = [eye[0] + fw[0] * 10, eye[1] + fw[1] * 10 - .4, eye[2] + fw[2] * 10];
+    }
+    const g = G.world.groundAt(eye[0], eye[2]); if (isFinite(g)) eye[1] = Math.max(eye[1], g + (mode === 2 ? .6 : 1.5));
+    want = { eye, look, fov: (mode === 2 ? 70 : 60) + Math.min(18, sp * .38) };
     focus = [f.pos[0] + sx * 25, f.pos[1], f.pos[2] + sz * 25]; radius = 70;
   }
   const racing = G.phase === 'race' || G.phase === 'countdown';
-  const k = racing ? 1 - Math.exp(-dt * 12) : G.phase === 'place' ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 4);
+  const snap = racing && (G.camMode === 2 || G.lookBack !== G.wasBack);
+  G.wasBack = G.lookBack;
+  const k = snap ? 1 : racing ? 1 - Math.exp(-dt * 12) : G.phase === 'place' ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 4);
   for (let i = 0; i < 3; i++) { G.cam.eye[i] += (want.eye[i] - G.cam.eye[i]) * k; G.cam.look[i] += (want.look[i] - G.cam.look[i]) * k; }
   G.cam.fov += (want.fov - G.cam.fov) * k;
   G.shake = Math.max(0, G.shake - dt * 1.5);
@@ -834,7 +856,18 @@ function render(dt) {
   const aspect = GL.resize();
   updateCamera(dt, aspect);
   const racing = G.phase === 'race' || G.phase === 'countdown';
-  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: SKY.top, skyHor: SKY.hor, sun: SKY.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200 });
+  const views = [];
+  const me = human(), showMirror = racing && G.mirror && me && me.alive && G.follow === me && !G.lookBack;
+  if (showMirror) {
+    const fw = qrot(me.q, [0, 0, 1]), e = [me.pos[0] + fw[0] * .4, me.pos[1] + 1.9, me.pos[2] + fw[2] * .4];
+    const look = [me.pos[0] - fw[0] * 30, me.pos[1] + .8, me.pos[2] - fw[2] * 30];
+    const asp = (.28 * innerWidth) / (.13 * innerHeight);
+    views.push({ vp: M4.mul(M4.mul(M4.S(-1, 1, 1), M4.persp(50 * Math.PI / 180, asp, .5, 1500)), M4.lookAt(e, look, [0, 1, 0])), cam: e, rect: [.36, .835, .28, .13], flip: true });
+  }
+  show('mirror', showMirror); document.body.classList.toggle('mirror', showMirror);
+  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: SKY.top, skyHor: SKY.hor, sun: SKY.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, views });
+  const sp = racing && G.follow ? speedOf(G.follow) : 0;
+  const sl = $('speedlines'); sl.style.opacity = Math.max(0, Math.min(.85, (sp - 30) / 18)).toFixed(2); sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
   const t = racing || G.phase === 'results' ? G.hz : G.clock;
   drawWorld(t);
   if (G.phase === 'place') drawPlacement(t);
@@ -855,10 +888,13 @@ function bindInput() {
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     if (G.phase === 'place' && (e.code === 'KeyR' || e.code === 'KeyE')) { G.rot++; SFX.hover(); }
     if (G.phase === 'place' && e.code === 'KeyQ') { G.rot--; SFX.hover(); }
+    if (e.code === 'KeyV') { G.camMode = (G.camMode + 1) % 3; feed(['📷 Chase camera', '📷 Far camera', '📷 Bonnet camera'][G.camMode]); }
+    if (e.code === 'KeyM') { G.mirror = !G.mirror; feed(G.mirror ? '🪞 Mirror on' : '🪞 Mirror off'); }
     if (e.code === 'Space' || e.code === 'Enter') continueFromResults();
     if (e.code === 'Escape' && G.phase !== 'menu') toMenu();
   });
   addEventListener('keyup', e => G.keys.delete(e.code));
+  setInterval(() => { const g = gamepad(); G.lookBack = G.keys.has('KeyC') || !!(g && g.buttons[3] && g.buttons[3].pressed); }, 30);
   addEventListener('blur', () => G.keys.clear());
   const cv = $('game');
   addEventListener('mousemove', e => { G.mouse = [e.clientX, e.clientY]; if (G.phase === 'place') G.cursor = screenToWorld(e.clientX, e.clientY); });

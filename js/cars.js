@@ -81,19 +81,24 @@ const SIDEPTS = [[-HALF[0], 0, 0], [HALF[0], 0, 0], [0, 0, HALF[2]], [0, 0, -HAL
 // one physics step. inp = {throttle -1..1, steer -1..1 (+ = right), handbrake}
 function stepCar(car, inp, world, dt, now) {
   const up = qrot(car.q, [0, 1, 0]), fw = qrot(car.q, [0, 0, 1]);
-  let F = [0, -PH.G, 0], Tq = [0, 0, 0];
+  let F = [0, 0, 0], Tq = [0, 0, 0];
   const sp = v3.len(car.vel);
-  car.steer += (inp.steer - car.steer) * Math.min(1, dt * 9);
+  // steering: quick to turn in, quicker to centre, less lock at speed
+  const sIn = inp.steer, back = !sIn || Math.sign(sIn) !== Math.sign(car.steer);
+  car.steer += (sIn - car.steer) * Math.min(1, dt * (back ? 16 : 10));
   car.throttle = inp.throttle; car.handbrake = !!inp.handbrake;
-  const steerA = -car.steer * (.62 - .4 * Math.min(1, sp / 40));
+  const steerA = -car.steer * (.6 - .38 * Math.min(1, sp / 42));
   const surf = world.surfaceAt(car.pos[0], car.pos[2]);
-  let grip = 1, drive = 1, drag = 0;
+  // latGrip: sideways grip, lonGrip: grip for speeding up/braking
+  let latGrip = 1, lonGrip = 1, drive = 1, drag = 0, vmax = PH.VMAX, roll = .025;
   if (surf) {
-    if (surf.type === 'grass') { grip = .82; drag = .5; }
-    if (surf.type === 'ice') { grip = .09; drive = .5; }
-    if (surf.type === 'mud') { grip = .32; drive = .8; }
-    if (surf.type === 'sand') { grip = .85; drive = .4; drag = 1.7; }
+    if (surf.type === 'grass') { latGrip = lonGrip = .82; drag = .5; }
+    if (surf.type === 'ice') { latGrip = .1; lonGrip = .7; drive = 1.15; vmax = PH.VMAX * 1.25; roll = .004; }
+    if (surf.type === 'mud') { latGrip = .3; lonGrip = .75; drive = .9; }
+    if (surf.type === 'sand') { latGrip = .85; lonGrip = .9; drive = .4; drag = 1.7; }
   }
+  car.onIce = surf && surf.type === 'ice';
+  const sv = world.surfaceVel ? world.surfaceVel(car.pos[0], car.pos[2]) : null;
   car.boostT = Math.max(0, car.boostT - dt);
   let contacts = 0;
   for (let i = 0; i < 4; i++) {
@@ -105,25 +110,27 @@ function stepCar(car, inp, world, dt, now) {
     if (d > PH.REST || d < -.8) { car.comp[i] *= .8; continue; }
     const c = PH.REST - d;
     car.comp[i] = c; car.contact[i] = true; contacts++;
-    const vp = v3.add(car.vel, v3.cross(car.w, r));
+    let vp = v3.add(car.vel, v3.cross(car.w, r));
     const fs = Math.max(0, Math.min(PH.MAXF, PH.K * c - PH.DAMP * v3.dot(vp, up)));
+    if (sv) vp = v3.sub(vp, sv); // tyres grip the moving drum
     const n = world.normalAt(A[0], A[2]);
     let wf = fw;
     if (wh[3]) { const ca = Math.cos(steerA), sa = Math.sin(steerA), cu = v3.cross(up, fw); wf = v3.add(v3.mul(fw, ca), v3.mul(cu, sa)); }
     wf = v3.norm(v3.sub(wf, v3.mul(n, v3.dot(wf, n))));
     const ws = v3.cross(n, wf);
     const vf = v3.dot(vp, wf), vs = v3.dot(vp, ws);
-    let mu = (wh[3] ? PH.MU : PH.MU_REAR) * grip;
-    if (car.handbrake && !wh[3]) mu *= .38;
-    const maxF = mu * fs;
+    let mu = (wh[3] ? PH.MU : PH.MU_REAR);
+    let mLat = mu * latGrip * fs, mLon = mu * lonGrip * fs;
+    if (car.handbrake && !wh[3]) mLat *= .38;
     let lat = -vs * PH.GRIPK, lon = 0;
     const th = inp.throttle;
-    if (th > 0) lon = vf < -1 ? PH.BRAKE : PH.ENGINE * th * drive * Math.max(0, 1 - vf / PH.VMAX);
+    if (th > 0) lon = vf < -1 ? PH.BRAKE : PH.ENGINE * th * drive * Math.max(0, 1 - vf / vmax);
     else if (th < 0) lon = vf > 1 ? -PH.BRAKE : PH.ENGINE * th * .6 * Math.max(0, 1 + vf / 15);
     if (car.handbrake && !wh[3]) lon = -Math.sign(vf) * Math.min(PH.BRAKE, Math.abs(vf) * 20);
-    lon -= vf * .025;
-    const tot = Math.hypot(lat, lon);
-    if (tot > maxF && tot > 0) { lat *= maxF / tot; lon *= maxF / tot; }
+    lon -= vf * roll;
+    // friction ellipse
+    const e = Math.hypot(lat / Math.max(1e-3, mLat), lon / Math.max(1e-3, mLon));
+    if (e > 1) { lat /= e; lon /= e; }
     const Ft = v3.add(v3.mul(wf, lon), v3.mul(ws, lat));
     const Fs = v3.mul(up, fs);
     F = v3.add(F, v3.add(Ft, Fs));
@@ -133,22 +140,29 @@ function stepCar(car, inp, world, dt, now) {
     car.wspin[i] += vf * dt / PH.WR;
   }
   car.contacts = contacts;
+  car.airT = contacts ? 0 : (car.airT || 0) + dt;
+  F[1] -= PH.G * (contacts ? 1 : .72);   // floatier jumps
+  // stability: damp spinning when you're not asking to turn (unless drifting)
+  if (contacts >= 3 && !car.handbrake) {
+    const yawRate = v3.dot(car.w, up), fdir = Math.sign(v3.dot(car.vel, fw)) || 1, want = -car.steer * fdir * Math.min(1, sp / 8) * 1.6;
+    Tq = v3.add(Tq, v3.mul(up, (want - yawRate) * (Math.abs(inp.steer) ? .5 : 1.4)));
+  }
   if (surf && surf.type === 'boost' && contacts) { F = v3.add(F, [surf.dx * 70, 0, surf.dz * 70]); car.boostT = .7; }
   // air drag, ground drag, downforce
-  F = v3.sub(F, v3.mul(car.vel, sp * .0055 + drag));
+  F = v3.sub(F, v3.mul(car.vel, sp * (car.onIce ? .0035 : .0055) + drag));
   if (contacts) F = v3.sub(F, v3.mul(up, Math.min(sp * sp * .004, 9)));
   else {
     // a little air control, and a gentle self-righting
     const rt = qrot(car.q, [1, 0, 0]);
-    Tq = v3.add(Tq, v3.mul(rt, inp.throttle * 2.4));
-    Tq = v3.add(Tq, v3.mul(up, -inp.steer * 2.4));
-    Tq = v3.add(Tq, v3.mul(v3.cross(up, [0, 1, 0]), 2.2));
+    Tq = v3.add(Tq, v3.mul(rt, inp.throttle * 3.4));
+    Tq = v3.add(Tq, v3.mul(up, -inp.steer * 3.4));
+    Tq = v3.add(Tq, v3.mul(v3.cross(up, [0, 1, 0]), 3));
     // on your side or roof: rock it back over with the steering
     if (car.touch && up[1] < .6 && inp.steer) { Tq = v3.add(Tq, v3.mul(fw, inp.steer * 30)); car.vel[1] += (up[1] < 0 ? 9 : 4) * dt; }
   }
   car.vel = v3.add(car.vel, v3.mul(F, dt));
   car.w = v3.add(car.w, v3.mul(Iw(car, Tq), dt));
-  car.w = v3.mul(car.w, Math.exp(-(contacts ? 1.6 : .5) * dt));
+  car.w = v3.mul(car.w, Math.exp(-(contacts ? 1.6 : 1.1) * dt));
   car.pos = v3.add(car.pos, v3.mul(car.vel, dt));
   const [qx, qy, qz, qw] = car.q, [wx, wy, wz] = car.w, h = .5 * dt;
   let q = [qx + h * (wx * qw + wy * qz - wz * qy), qy + h * (wy * qw + wz * qx - wx * qz), qz + h * (wz * qw + wx * qy - wy * qx), qw + h * (-wx * qx - wy * qy - wz * qz)];
@@ -166,7 +180,7 @@ function stepCar(car, inp, world, dt, now) {
     if (!s) continue;
     const imp = contact(car, P, [s.nx, 0, s.nz], s.pen, .25, .25);
     car.hit = Math.max(car.hit, imp);
-    if (s.bump) { car.vel = v3.add(car.vel, [s.nx * 24, 4, s.nz * 24]); s.bump.hitT = now; car.bumped = true; }
+    if (s.bump) { car.vel = v3.add(car.vel, [s.nx * 24, 4, s.nz * 24]); s.bump.hitT = gameClock(); car.bumped = true; }
   }
   car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
 
@@ -240,6 +254,12 @@ function aiDrive(car, world, t, dt) {
   dx = tx - car.x; dz = tz - car.z;
   const diff = wrapA(Math.atan2(dx, dz) - h);
   let steer = -Math.max(-1, Math.min(1, diff * 2.6 / (1 + sp / 22))) + car.w[1] * .3 + Math.sin(t * 2.1 + ai.seed) * ai.noise;
+  const here = world.track.info(car.x, car.z);
+  if (here && here.p.roller >= 0) { // stay on top of the log
+    const ro = world.track.rollers[here.p.roller], hl = Math.hypot(ro.tx, ro.tz);
+    const latV = car.vel[0] * ro.tz / hl - car.vel[2] * ro.tx / hl;
+    steer = Math.max(-1, Math.min(1, here.lat * .22 + latV * .12 + (-diff * .5)));
+  }
   // how sharp is the road ahead?
   const far = pick(pts.length - 1), vh = sp > 3 ? Math.atan2(car.vel[0], car.vel[2]) : h;
   const bend = Math.abs(wrapA(Math.atan2(far[0] - car.x, far[1] - car.z) - vh));

@@ -15,9 +15,9 @@ const PIECES = {
   bumper:   { name: 'Bumper',       icon: '🔵', lw: 4,  ld: 4,  kind: 'knock',  weight: 7, desc: 'Launches cars away hard.', block: true },
   wall:     { name: 'Block',        icon: '🧱', lw: 4,  ld: 4,  kind: 'block',  weight: 7, desc: 'A solid block. Crash into it.', block: true },
   wall2:    { name: 'Long Wall',    icon: '🧱', lw: 12, ld: 4,  kind: 'block',  weight: 5, desc: 'Three blocks wide.', block: true },
-  mud:      { name: 'Mud',          icon: '🟤', lw: 12, ld: 10, kind: 'block',  weight: 7, desc: 'Slippy. Your back end will slide out.' },
-  sand:     { name: 'Sand',         icon: '🏜️', lw: 12, ld: 10, kind: 'block',  weight: 7, desc: 'Deep and slow. Bogs you down.' },
-  ice:      { name: 'Ice',          icon: '🧊', lw: 12, ld: 12, kind: 'block',  weight: 6, desc: 'Super slippy. Almost no grip at all.' },
+  mud:      { name: 'Mud Splash',   icon: '🟤', lw: 13, ld: 11, kind: 'block',  weight: 7, desc: 'A slippy splat. Your back end will slide out.', splash: true },
+  sand:     { name: 'Sand Splash',  icon: '🏜️', lw: 13, ld: 11, kind: 'block',  weight: 7, desc: 'A deep sandy splat. Bogs you right down.', splash: true },
+  ice:      { name: 'Ice Splash',   icon: '🧊', lw: 13, ld: 13, kind: 'block',  weight: 6, desc: 'A frozen splat. Super slippy, but fast.', splash: true },
   boost:    { name: 'Boost Pad',    icon: '⏩', lw: 8,  ld: 8,  kind: 'help',   weight: 8, desc: 'Fires you the way the arrows point.', dir: true },
   ramp:     { name: 'Ramp',         icon: '📐', lw: 8,  ld: 8,  kind: 'help',   weight: 7, desc: 'Big air. Aim it well.', dir: true },
   spring:   { name: 'Spring Pad',   icon: '🦘', lw: 6,  ld: 6,  kind: 'help',   weight: 5, desc: 'Bounces you sky high.' },
@@ -26,10 +26,11 @@ const PIECES = {
 const MAX_PIECES = 22;
 
 let _pid = 1;
+const gameClock = () => (window.G ? G.clock : performance.now() / 1000);
 function makePiece(type, x, z, yaw, owner, by = 0, o = {}) {
   const d = PIECES[type];
   const p = { id: o.id ?? _pid++, type, x, z, cx: x, cz: z, yaw, owner, by, lw: d.lw, ld: d.ld, tq: [0, 0, 0, 1],
-    ph: o.ph ?? Math.random() * 10, spinDir: o.spin ?? (Math.random() < .5 ? 1 : -1), born: performance.now() / 1000, hitT: -9, lastShot: null };
+    ph: o.ph ?? Math.random() * 10, spinDir: o.spin ?? (Math.random() < .5 ? 1 : -1), born: gameClock(), hitT: -9, lastShot: null };
   if (o.id !== undefined) _pid = Math.max(_pid, o.id + 1);
   p.cos = Math.cos(yaw); p.sin = Math.sin(yaw);
   p.reach = Math.hypot(p.lw, p.ld) / 2 + 2;
@@ -48,12 +49,18 @@ function fitToRoad(p, T) {
   return p;
 }
 function spinMatrix(sp, a) {
-  const s = Math.sin(a / 2), q = [sp.tx * s, 0, sp.tz * s, Math.cos(a / 2)];
+  const ty = sp.ty || 0, l = Math.hypot(sp.tx, ty, sp.tz), s = Math.sin(a / 2), q = [sp.tx / l * s, ty / l * s, sp.tz / l * s, Math.cos(a / 2)];
   return M4.chain(M4.T(sp.cx, sp.cy, sp.cz), M4.fromQuat(q, 0, 0, 0), M4.T(-sp.cx, -sp.cy, -sp.cz));
 }
 function toWorld(p, lx, lz) { return [p.x + lx * p.cos + lz * p.sin, p.z - lx * p.sin + lz * p.cos]; }
 function toLocal(p, x, z) { const dx = x - p.x, dz = z - p.z; return [dx * p.cos - dz * p.sin, dx * p.sin + dz * p.cos]; }
 function inRect(p, x, z, m = 0) { const [lx, lz] = toLocal(p, x, z); return Math.abs(lx) < p.lw / 2 + m && Math.abs(lz) < p.ld / 2 + m; }
+// splashes are wobbly blobs, not rectangles
+function splashEdge(p, a) { return 1 + .13 * Math.sin(3 * a + p.ph) + .08 * Math.sin(5 * a + p.ph * 2) + .05 * Math.sin(8 * a + p.ph * 3); }
+function inSplash(p, x, z) {
+  const [lx, lz] = toLocal(p, x, z), u = lx / (p.lw / 2), v = lz / (p.ld / 2);
+  return Math.hypot(u, v) < splashEdge(p, Math.atan2(v, u)) * .9;
+}
 function corners(p, m = 0) { const a = p.lw / 2 + m, b = p.ld / 2 + m; return [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => toWorld(p, u, v)); }
 // do two rotated rectangles overlap (with an extra gap m around the first)?
 function rectsOverlap(a, b, m = 0) {
@@ -224,13 +231,20 @@ class World {
   }
   surfaceAt(x, z) {
     for (const p of this.near(x, z)) {
-      if ((p.type === 'mud' || p.type === 'sand' || p.type === 'ice') && inRect(p, x, z)) return { type: p.type };
+      if ((p.type === 'mud' || p.type === 'sand' || p.type === 'ice') && inSplash(p, x, z)) return { type: p.type };
       if (p.type === 'boost' && inRect(p, x, z)) return { type: 'boost', dx: p.sin, dz: p.cos };
     }
     const inf = this.track.info(x, z);
     if (!inf) return null;
     if (inf.p.surf && inf.al < inf.p.E) return { type: inf.p.surf };
     return !inf.road ? { type: 'grass' } : null;
+  }
+  // the roller's surface moves sideways under you
+  surfaceVel(x, z) {
+    const i = this.track.info(x, z);
+    if (!i || i.gap || i.p.roller < 0) return null;
+    const ro = this.track.rollers[i.p.roller], hl = Math.hypot(ro.tx, ro.tz), v = ro.w * ro.R;
+    return [-ro.tz / hl * v, 0, ro.tx / hl * v];
   }
   // horizontal push-out for a point at (x, y, z), or null
   pointSolid(x, y, z) {
@@ -304,7 +318,7 @@ class World {
             const n = [dx / d, dy / d, dz / d];
             car.vel = [car.vel[0] + n[0] * 14 + b.vx * 1.1, car.vel[1] + 7 + Math.max(0, n[1]) * 6, car.vel[2] + n[2] * 14 + b.vz * 1.1];
             car.w = [car.w[0] + (Math.random() - .5) * 6, car.w[1] + (Math.random() - .5) * 6, car.w[2] + (Math.random() - .5) * 6];
-            car.cd[p.id] = t + .6; p.hitT = performance.now() / 1000; fx && fx('knock', p, car);
+            car.cd[p.id] = t + .6; p.hitT = gameClock(); fx && fx('knock', p, car);
           }
           break;
         }
@@ -334,7 +348,7 @@ class World {
         case 'spring':
           if (Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 && ry < 1.9 && t > cd) {
             car.vel = [car.vel[0] * 1.05, Math.max(car.vel[1], 24), car.vel[2] * 1.05];
-            car.cd[p.id] = t + .8; p.hitT = performance.now() / 1000; fx && fx('spring', p, car);
+            car.cd[p.id] = t + .8; p.hitT = gameClock(); fx && fx('spring', p, car);
           }
           break;
         case 'tnt':
@@ -373,6 +387,13 @@ class World {
       for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) if (T.at(c + dc, r + dr) === ',') { cost[r][c] += .35; break; }
     }
     for (const k of this.trees.keys()) { const c = ((k % 4096) + 4096) % 4096, r = Math.round((k - c) / 4096); if (r >= 0 && r < T.h && c >= 0 && c < T.w) cost[r][c] += 40; }
+    // herd the AI to the middle on (and just before) a log roller
+    for (let r = 0; r < T.h; r++) for (let c = 0; c < T.w; c++) {
+      if (!T.walkable(c, r)) continue;
+      const i = T.info((c + .5) * CELL, (r + .5) * CELL); if (!i) continue;
+      const near = T.rollers.find(ro => i.s > T.S[ro.i0].s - 40 && i.s < T.S[ro.i1].s + 6);
+      if (near) cost[r][c] += Math.pow(i.al / 8, 2) * 4;
+    }
     const ADD = { saw: [5, 3], spikes: [4, 2], crusher: [4, 2], tnt: [8, 4], pit: [0, 2], cannon: [0, 1.5], wrecking: [3, 1], windmill: [3, 1.5],
       fan: [1.2, 0], bumper: [0, 2], wall: [0, 1.2], wall2: [0, 1.2], mud: [2, 0], sand: [3, 0], ice: [2, 0], boost: [-.6, 0], ramp: [1.2, 0], spring: [-.2, 0] };
     for (const p of this.pieces) {
@@ -419,7 +440,7 @@ class World {
       d.p.push(...a, ...b, ...c2, ...a, ...c2, ...e);
       for (let i = 0; i < 6; i++) { d.n.push(nx, ny, nz); d.c.push(col[0], col[1], col[2]); }
     };
-    const pt = (p, lat, dy = 0) => [p.x + p.tz * lat, p.y - lat * p.bank + dy, p.z - p.tx * lat];
+    const pt = (p, lat, dy = 0) => [p.x + p.tz * lat, p.y + T.prof(p, lat, p.bank) + dy, p.z - p.tx * lat];
     const H = hexRGB, asphalt = H('#3a3f49'), white = H('#eceff2'), red = H('#e8323f'), dark = H('#16181d');
     const g1 = H('#5aa844'), g2 = H('#63b34b'), dirt = H('#6b4d33'), dirt2 = H('#4b3626'), lip = H('#4f9a3d');
     const yel = H('#f0b429'), blk = H('#2a2d33'), dash = H('#d9dde2');
@@ -427,9 +448,11 @@ class World {
     const blue = H('#2f8cff'), tube1 = H('#ffd23a'), tube2 = H('#2a2d33');
     for (let i = 0; i < N - 1; i++) {
       const a = S[i], b = S[i + 1];
-      if (a.gap || b.gap) continue;
+      if (a.gap || b.gap || (a.roller >= 0 && b.roller >= 0)) continue;
       const sp = a.spin >= 0 ? a.spin : b.spin >= 0 ? b.spin : -1;
-      const R = sp >= 0 ? spinRoad[sp] : road, Gd = sp >= 0 ? spinGround[sp] : ground;
+      const seam = sp >= 0 && (a.spin < 0 || b.spin < 0);
+      for (const pass of seam ? [0, 1] : [sp >= 0 ? 1 : 0]) {
+      const R = pass ? spinRoad[sp] : road, Gd = pass ? spinGround[sp] : ground;
       const M = Math.ceil(2 * Math.max(a.E, b.E));
       for (let k = 0; k < M; k++) {
         const f0 = k / M - .5, f1 = (k + 1) / M - .5;
@@ -438,7 +461,7 @@ class World {
         if (pits.some(p => inRect(p, mx, mz))) continue;
         const lat = (f0 + f1) * (a.E + b.E) / 2, al = Math.abs(lat), w = (a.w + b.w) / 2, s = a.s + 1, hk = hash2(i, k);
         let col;
-        if (al > w) col = a.surf === 'ice' ? snow : a.surf === 'sand' ? sandG : (hk < .5 ? g1 : g2);
+        if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : (hk < .5 ? g1 : g2);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
         else if (al > w - 1.4) col = sp >= 0 ? ((Math.floor(s / 4) % 2) ? tube1 : tube2) : a.bankMul > 1 ? ((Math.floor(s / 4) % 2) ? blue : white) : (Math.floor(s / 4) % 2) ? red : white;
         else if (a.surf === 'ice') col = hk < .6 ? ice1 : ice2;
@@ -448,13 +471,14 @@ class World {
         else if (Math.abs(s - 8) < 1) col = white;
         else if (a.kick) col = (Math.floor(s / 2) % 2) ? yel : blk;
         else col = asphalt;
+        if (a.pipe && al < w && Math.floor(s / 10) % 2 && al > w * .3 && al < w * .34) col = H('#ff3b4f');
         quad(al > w || a.surf ? Gd : R, A0, B0, B1, A1, col, [0, 1, 0]);
       }
       for (const sg of [-1, 1]) {
         const At = pt(a, sg * a.E), Bt = pt(b, sg * b.E), out = [sg * a.tz, 0, -sg * a.tx];
         const Am = [At[0], At[1] - .7, At[2]], Bm = [Bt[0], Bt[1] - .7, Bt[2]];
         const dep = 6 + hash2(i, sg) * 3;
-        quad(Gd, At, Bt, Bm, Am, a.surf === 'ice' ? snow : a.surf === 'sand' ? sandG : lip, out);
+        quad(Gd, At, Bt, Bm, Am, a.pipe ? snow : lip, out);
         quad(Gd, Am, Bm, [Bt[0], b.y - dep, Bt[2]], [At[0], a.y - dep, At[2]], dirt, out);
       }
       quad(Gd, pt(a, -a.E, -6.5), pt(b, -b.E, -6.5), pt(b, b.E, -6.5), pt(a, a.E, -6.5), dirt2, [0, -1, 0]);
@@ -463,8 +487,9 @@ class World {
       if (i === N - 2) cap(b, 1, Gd);
       if (S[i + 2] && S[i + 2].gap) cap(b, 1, Gd);
       if (i > 0 && S[i - 1].gap) cap(a, -1, Gd);
-      if (sp >= 0 && (i === T.spins[sp].i0)) cap(a, -1, Gd);
-      if (sp >= 0 && (i + 1 === T.spins[sp].i1)) cap(b, 1, Gd);
+      if (a.roller < 0 && b.roller >= 0) cap(b, 1, Gd);
+      if (a.roller >= 0 && b.roller < 0) cap(a, -1, Gd);
+      }
     }
     this.meshes.road = GL.upload(road, this.meshes.road);
     this.meshes.ground = GL.upload(ground, this.meshes.ground);
@@ -475,10 +500,10 @@ class World {
   buildDecor() {
     const T = this.track, S = T.S, N = S.length;
     const mk = () => ({ p: [], n: [], c: [] });
-    const d = mk(), glass = mk(), roof = mk(), spinDecor = T.spins.map(mk), tube = T.spins.map(mk);
+    const d = mk(), glass = mk(), roof = mk(), spinDecor = T.spins.map(mk), tube = T.spins.map(mk), drum = T.rollers.map(mk);
     const addTo = (dst, name, m, col) => GL.addPrim(dst, name, m, col);
     const add = (name, m, col) => GL.addPrim(d, name, m, col);
-    const edge = (p, lat) => [p.x + p.tz * lat, p.y - lat * p.bank, p.z - p.tx * lat];
+    const edge = (p, lat) => [p.x + p.tz * lat, p.y + T.prof(p, lat, p.bank), p.z - p.tx * lat];
     // a box stretched between two points (for rails, walls and roof panels)
     const span = (dst, A, B, y0, h, th, col) => {
       const len = Math.hypot(B[0] - A[0], B[2] - A[2]), yaw = Math.atan2(-(B[2] - A[2]), B[0] - A[0]);
@@ -486,8 +511,13 @@ class World {
     };
     for (let i = 0; i < N - 1; i++) {
       const a = S[i], b = S[i + 1];
-      if (a.gap || b.gap) continue;
+      if (a.gap || b.gap || a.roller >= 0) continue;
       const sp = a.spin >= 0 ? a.spin : -1, dst = sp >= 0 ? spinDecor[sp] : d;
+      if (a.pipe > .5 && i % 10 === 0) { // slalom gates down the icy halfpipe
+        const sg = (i / 10) % 2 ? 1 : -1, [x, y, z] = edge(a, sg * a.w * .32), col = sg > 0 ? '#ff3b4f' : '#2f8cff';
+        add('cyl', M4.TRS(x, y + 1.6, z, 0, .22, 3.2, .22), '#f2f2f2');
+        add('box', M4.TRS(x - a.tz * sg * .7, y + 2.7, z + a.tx * sg * .7, a.ang + Math.PI / 2, 1.4, .9, .06), col);
+      }
       for (const sg of [-1, 1]) {
         const A = edge(a, sg * (a.E - .15)), B = edge(b, sg * (b.E - .15));
         if (a.tunnel) {
@@ -495,21 +525,16 @@ class World {
           const Aw = edge(a, sg * (a.E + .3)), Bw = edge(b, sg * (b.E + .3));
           span(ice ? glass : d, Aw, Bw, 3.3, 7.6, .6, ice ? '#a8dcff' : '#8d939d');
           if (!ice && i % 2 === 0) span(d, Aw, Bw, 2.2, .25, .7, '#ffd23a');
-        } else if (a.rail) {
+        } else if (a.rail && !a.pipe) {
           span(dst, A, B, .8, .35, .3, (i >> 1) % 2 ? (sp >= 0 ? '#ffd23a' : '#ff4d5e') : '#f2f2f2');
           if (i % 2 === 0) addTo(dst, 'box', M4.TRS(A[0], A[1] + .4, A[2], 0, .22, .8, .22), '#9aa3b2');
         }
-        if (!a.tunnel && sp < 0 && hash2(i * 1.7, sg) < .06 && a.s > 20) {
+        if (!a.tunnel && !a.pipe && sp < 0 && hash2(i * 1.7, sg) < .06 && a.s > 20) {
           const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .8 + hash2(sg, i) * .6;
-          const snowy = a.surf === 'ice', sandy = a.surf === 'sand';
-          if (sandy) { // cactus
-            add('cyl', M4.TRS(x, y + 2 * s, z, 0, .9 * s, 4 * s, .9 * s), '#3f8f4a');
-            add('cyl', M4.TRS(x + .9 * s, y + 2.6 * s, z, 0, .55 * s, 1.6 * s, .55 * s), '#3f8f4a');
-          } else {
-            add('cyl', M4.TRS(x, y + 1.2 * s, z, 0, .6 * s, 2.4 * s, .6 * s), '#7a5232');
-            add('cone', M4.TRS(x, y + 3.6 * s, z, 0, 3.6 * s, 3.4 * s, 3.6 * s), snowy ? '#e8f3fa' : '#2f8a46');
-            add('cone', M4.TRS(x, y + 5.4 * s, z, 0, 2.6 * s, 2.8 * s, 2.6 * s), snowy ? '#ffffff' : '#38a052');
-          }
+          add('cyl', M4.TRS(x, y + 1.2 * s, z, 0, .6 * s, 2.4 * s, .6 * s), '#7a5232');
+          add('cone', M4.TRS(x, y + 3.4 * s, z, 0, 4 * s, 3.4 * s, 4 * s), '#2f8a46');
+          add('cone', M4.TRS(x, y + 5 * s, z, 0, 3 * s, 2.8 * s, 3 * s), '#38a052');
+          add('cone', M4.TRS(x, y + 6.4 * s, z, 0, 1.9 * s, 2.2 * s, 1.9 * s), '#45b35d');
           this.trees.set(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096, [x, z]);
         }
       }
@@ -542,6 +567,49 @@ class World {
         add('cone', M4.chain(M4.T(x, a.y - 7 - s * .9, z), M4.RX(Math.PI), M4.S(s * .9, s * 2, s * .9)), '#5a4330');
       }
     }
+    // log rollers: a striped drum (spins), end caps, and pylons holding the axle
+    T.rollers.forEach((ro, k) => {
+      const K = 28, seg = 2 * Math.PI * ro.R / K + .12, t = [ro.tx, ro.ty, ro.tz];
+      const hl = Math.hypot(ro.tx, ro.tz), n = [ro.tz / hl, 0, -ro.tx / hl], up = [t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]];
+      const upv = up[1] < 0 ? up.map(v => -v) : up;
+      for (let j = 0; j < K; j++) {
+        const ang = (j + .5) / K * Math.PI * 2, c = Math.cos(ang), sn = Math.sin(ang);
+        const rad = [n[0] * c + upv[0] * sn, n[1] * c + upv[1] * sn, n[2] * c + upv[2] * sn];
+        const tan = [-n[0] * sn + upv[0] * c, -n[1] * sn + upv[1] * c, -n[2] * sn + upv[2] * c];
+        const o = [ro.cx + rad[0] * (ro.R - .3), ro.cy + rad[1] * (ro.R - .3), ro.cz + rad[2] * (ro.R - .3)];
+        // make sure the panel's axes are right-handed
+        const cr = [tan[1] * rad[2] - tan[2] * rad[1], tan[2] * rad[0] - tan[0] * rad[2], tan[0] * rad[1] - tan[1] * rad[0]];
+        const sgn = cr[0] * t[0] + cr[1] * t[1] + cr[2] * t[2] > 0 ? 1 : -1, L = ro.len + .2;
+        const m = new Float32Array([tan[0] * seg, tan[1] * seg, tan[2] * seg, 0, rad[0] * .6, rad[1] * .6, rad[2] * .6, 0, t[0] * L * sgn, t[1] * L * sgn, t[2] * L * sgn, 0, o[0], o[1], o[2], 1]);
+        addTo(drum[k], 'box', m, j % 4 < 2 ? '#e94b3c' : '#f4efe6');
+        if (j % 7 === 0) for (let q = 0; q < 6; q++) { // grip ridges
+          const f = (q + .5) / 6 - .5, oo = [o[0] + rad[0] * .35 + t[0] * L * f, o[1] + rad[1] * .35 + t[1] * L * f, o[2] + rad[2] * .35 + t[2] * L * f];
+          addTo(drum[k], 'box', new Float32Array([tan[0] * seg, tan[1] * seg, tan[2] * seg, 0, rad[0] * .25, rad[1] * .25, rad[2] * .25, 0, t[0] * .6 * sgn, t[1] * .6 * sgn, t[2] * .6 * sgn, 0, ...oo, 1]), '#2a2d33');
+        }
+      }
+      for (const [ex, ey, ez] of [[ro.ax, ro.ay, ro.az], [ro.bx, ro.by, ro.bz]]) {
+        const yaw = Math.atan2(ro.tx, ro.tz);
+        addTo(drum[k], 'cyl', M4.chain(M4.T(ex, ey, ez), M4.RY(yaw), M4.RX(Math.PI / 2), M4.S(ro.R * 2 - .4, .5, ro.R * 2 - .4)), '#2a2d33');
+        addTo(drum[k], 'cyl', M4.chain(M4.T(ex, ey, ez), M4.RY(yaw), M4.RX(Math.PI / 2), M4.S(2, 1.2, 2)), '#ffd23a');
+        add('box', M4.TRS(ex, ey - 8, ez, yaw, 2.2, 16, 2.2), '#6c727c');
+        add('box', M4.TRS(ex, ey - .2, ez, yaw, 3, 1.2, 3), '#3a3f4a');
+      }
+    });
+    // rocking tube: solid plates under each end so you never see sky through the seam, plus heavy collars
+    T.spins.forEach(sp => {
+      for (const i of [sp.i0, sp.i1]) {
+        const p = S[i], Rr = p.E + 1.6;
+        add('box', M4.TRS(p.x, p.y - Rr / 2 - .4, p.z, p.ang, Rr * 2, Rr, 1.6), '#4b3626');
+        const n = [p.tz, 0, -p.tx], t = [p.tx, 0, p.tz], K = 28, seg = 2 * Math.PI * Rr / K + .15;
+        for (let k = 0; k < K; k++) {
+          const ang = (k + .5) / K * Math.PI * 2, c = Math.cos(ang), sn = Math.sin(ang);
+          const rad = [n[0] * c, sn, n[2] * c], tan = [-n[0] * sn, c, -n[2] * sn];
+          const o = [p.x + rad[0] * Rr, p.y + 1 + rad[1] * Rr, p.z + rad[2] * Rr];
+          add('box', new Float32Array([tan[0] * seg, tan[1] * seg, tan[2] * seg, 0, rad[0] * 1.4, rad[1] * 1.4, rad[2] * 1.4, 0, -t[0] * 2.4, 0, -t[2] * 2.4, 0, o[0], o[1], o[2], 1]), k % 2 ? '#3a3f4a' : '#ffd23a');
+        }
+      }
+    });
+    this.meshes.drum = drum.map(x => GL.upload(x));
     // start gantry and finish arch (posts outside the road)
     const gate = (p, banner) => {
       for (const sg of [-1, 1]) { const x = p.x + p.tz * sg * (p.E + 1.5), z = p.z - p.tx * sg * (p.E + 1.5); add('box', M4.TRS(x, p.y + 3, z, p.ang, 1.2, 14, 1.2), '#e9ecf1'); }
@@ -603,6 +671,7 @@ class World {
       GL.draw(m.spinDecor[k], R, [1, 1, 1], 1, 0, GL.MAT.PLAIN);
       GL.draw(m.tube[k], spinMatrix(sp, t * .9), [1, 1, 1], 1, .1, GL.MAT.GLOSS);
     });
+    this.track.rollers.forEach((ro, k) => GL.draw(m.drum[k], spinMatrix(ro, ro.w * t), [1, 1, 1], 1, 0, GL.MAT.GLOSS));
   }
 }
 
@@ -626,11 +695,19 @@ function drawPiece(p, t, alpha = 1, now = 0) {
   const D = (mesh, m, col, emis = 0, a = 1, mat = 0) => GL.draw(mesh, m, col, Math.min(alpha, a), emis, mat);
   const B = (...ms) => M4.chain(base, ...ms);
   const hw = p.lw / 2, hd = p.ld / 2;
+  // a bolted steel base plate, so every trap sits on the road the same tidy way
+  const plate = (w, d, col = '#2b2f38') => {
+    D('box', L(0, .1, 0, w, .2, d), col, 0, 1, 4);
+    D('box', L(0, .22, 0, w - .5, .05, d - .5), '#3a3f4a', 0, 1, 4);
+    for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) D('cyl', L(i * (w / 2 - .4), .27, j * (d / 2 - .4), .32, .1, .32), '#aab3c2', 0, 1, 4);
+  };
+  const beacon = (x, y, z, on) => { D('cyl', L(x, y, z, .5, .3, .5), '#1b1b1b'); D('sphere', L(x, y + .35, z, .55, .55, .55), on ? '#ff3b2f' : '#6a1a14', on ? 1 : .1, 1, 4); };
   switch (p.type) {
     case 'saw': {
-      D('box', L(0, .1, 0, p.lw, .2, 2.2), '#2b2f38');
-      D('box', L(0, .12, 0, p.lw - 1, .2, .7), '#0c0d10');
-      for (const s of [-1, 1]) D('box', L(s * (hw - .4), .5, 0, .8, 1, 2.4), PAL.yellow);
+      plate(p.lw, 2.6);
+      D('box', L(0, .28, 0, p.lw - 1.2, .1, .7), '#0c0d10');
+      stripes(D, L, p.lw - .4, 1.25, .45, .35, 14); stripes(D, L, p.lw - .4, -1.25, .45, .35, 14);
+      for (const s of [-1, 1]) { D('box', L(s * (hw - .5), .8, 0, 1, 1.4, 2.6), PAL.yellow, 0, 1, 4); beacon(s * (hw - .5), 1.5, 0, (now * 4 | 0) % 2 === (s > 0 ? 1 : 0)); }
       const m = B(M4.T(Haz.sawX(p, t), 2.6, 0), M4.RX(Math.PI / 2), M4.RY(t * 14));
       D('cyl', M4.mul(m, M4.S(5.2, .25, 5.2)), PAL.steel, 0, 1, 4);
       D('cyl', M4.mul(m, M4.S(1.4, .5, 1.4)), PAL.red, .3, 1, 4);
@@ -639,8 +716,8 @@ function drawPiece(p, t, alpha = 1, now = 0) {
     }
     case 'spikes': {
       const h = Haz.spikeH(p, t);
-      D('box', L(0, .1, 0, p.lw, .2, p.ld), PAL.dark);
-      stripes(D, L, p.lw, hd - .1, .25, .12, 8); stripes(D, L, p.lw, -hd + .1, .25, .12, 8);
+      plate(p.lw, p.ld);
+      stripes(D, L, p.lw, hd - .1, .3, .14, 10); stripes(D, L, p.lw, -hd + .1, .3, .14, 10);
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++)
         D('cone', L(i * 1.45, h * .8, j * 1.45, .8, h * 1.6 + .02, .8), h > .5 ? '#e6ebf2' : '#8a93a3', h > .5 ? .1 : 0, 1, 4);
       break;
@@ -649,7 +726,8 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       const y = Haz.crushY(p, t), warn = Haz.crushShake(p, t), sh = warn ? Math.sin(t * 90) * .15 : 0;
       for (const [i, j] of [[-1,-1],[1,-1],[-1,1],[1,1]]) D('box', L(i * (hw - .3), 4.3, j * (hd - .3), .6, 8.6, .6), PAL.metal, 0, 1, 4);
       D('box', L(0, 8.6, 0, p.lw + .2, .6, p.ld + .2), PAL.metal, 0, 1, 4);
-      D('box', L(0, 9.1, 0, .8, .4, .8), warn ? PAL.red : '#5a1018', warn ? 1 : 0);
+      beacon(hw - .3, 8.9, hd - .3, warn && (now * 8 | 0) % 2); beacon(-hw + .3, 8.9, -hd + .3, warn && (now * 8 | 0) % 2);
+      plate(p.lw + .4, p.ld + .4, '#232730');
       D('cyl', L(0, (y + 9.6) / 2, 0, 1.2, Math.max(.1, 8.6 - y - 1), 1.2), PAL.steel, 0, 1, 4);
       D('box', L(sh, y + 1, 0, p.lw - 1.2, 2, p.ld - 1.2), '#3a3f4a', 0, 1, 4);
       D('box', L(sh, y + .2, 0, p.lw - 1, .4, p.ld - 1), PAL.yellow);
@@ -658,7 +736,7 @@ function drawPiece(p, t, alpha = 1, now = 0) {
     }
     case 'cannon': {
       const kick = Math.max(0, 1 - (t - (p.fired ?? -9)) * 5) * .7;
-      D('box', L(0, .3, 0, 3.6, .6, 3.6), PAL.dark);
+      plate(4, 4); D('cyl', L(0, .45, 0, 3.2, .3, 3.2), '#3a3f4a', 0, 1, 4);
       for (const s of [-1, 1]) D('cyl', B(M4.T(s * 1.5, 1, -.3), M4.RZ(Math.PI / 2), M4.S(1.6, .4, 1.6)), '#6b4a2b');
       D('sphere', L(0, 1.6, -.4, 2.2, 1.9, 2.4), '#1f232b', 0, 1, 4);
       D('cyl', B(M4.T(0, 1.9, 1 - kick), M4.RX(Math.PI / 2), M4.S(1.2, 3, 1.2)), '#1a1d24', 0, 1, 4);
@@ -674,9 +752,12 @@ function drawPiece(p, t, alpha = 1, now = 0) {
     }
     case 'tnt': {
       if (p.exploded) { D('cyl', L(0, .05, 0, 6, .1, 6), '#1a1512'); break; }
+      D('box', L(0, .15, 0, 6, .3, 6), '#7a5232'); D('box', L(0, .35, 0, 5.6, .1, 5.6), '#8e6440');
+      for (const s of [-1, 1]) D('box', L(s * 2.95, .5, 0, .12, .6, 6), '#5c3c22');
       for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
         const c = i === 0 && j === 0, h = c ? 3.4 : 2.2, y = h / 2;
-        D('cyl', L(i * 1.35, y, j * 1.35, 1.9, h, 1.9), '#d6262e', 0, 1, 4);
+        D('cyl', L(i * 1.35, y + .3, j * 1.35, 1.9, h, 1.9), '#d6262e', 0, 1, 4);
+        D('cyl', L(i * 1.35, y + .3 + h / 2 + .03, j * 1.35, 1.5, .06, 1.5), '#f2e6c8');
         D('cyl', L(i * 1.35, y + h * .3, j * 1.35, 1.95, .18, 1.95), '#1b1b1b');
         D('cyl', L(i * 1.35, y - h * .3, j * 1.35, 1.95, .18, 1.95), '#1b1b1b');
       }
@@ -704,7 +785,7 @@ function drawPiece(p, t, alpha = 1, now = 0) {
     }
     case 'windmill': {
       const a = Haz.mill(p, t);
-      D('cyl', L(0, .2, 0, 3.6, .4, 3.6), PAL.dark);
+      plate(4.4, 4.4); beacon(0, 3.4, 0, (now * 3 | 0) % 2);
       D('cyl', L(0, 1.5, 0, 2, 3, 2), '#e9ecf1', 0, 1, 4);
       D('cyl', L(0, 3.1, 0, 2.6, .4, 2.6), PAL.red, .1, 1, 4);
       for (let k = 0; k < 3; k++) {
@@ -731,7 +812,8 @@ function drawPiece(p, t, alpha = 1, now = 0) {
     }
     case 'bumper': {
       const sq = Math.max(0, 1 - (now - p.hitT) * 4);
-      D('cyl', L(0, .15, 0, 4, .3, 4), PAL.dark);
+      plate(4.2, 4.2);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; D('sphere', L(Math.cos(a) * 1.9, .55, Math.sin(a) * 1.9, .35, .35, .35), '#ffe14d', (now * 6 + k | 0) % 2 ? 1 : .2); }
       D('cyl', L(0, 1, 0, 3.6 + sq * .9, 1.5, 3.6 + sq * .9), '#ff4fa3', .15 + sq * .8, 1, 4);
       D('cyl', L(0, 1.85, 0, 2.6, .3, 2.6), '#ffffff', sq);
       break;
@@ -746,30 +828,28 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       stripes(D, L, p.lw, hd + .02, 1.6, .5, n * 4); stripes(D, L, p.lw, -hd - .02, 1.6, .5, n * 4);
       break;
     }
-    case 'mud': {
-      D('cyl', L(0, .06, 0, p.lw, .12, p.ld), '#4a2f1b', 0, 1, 4);
-      for (let k = 0; k < 9; k++) {
-        const a = k * 2.4, r = (k % 3 + 1) * 1.4;
-        D('cyl', L(Math.cos(a) * r, .14, Math.sin(a) * r * .8, 1.6 + (k % 2), .05, 1.2 + (k % 3) * .4), '#6b4528', .1, 1, 4);
+    case 'mud': case 'sand': case 'ice': {
+      const C = { mud: ['#4a2f1b', '#6b4528', '#3a2414', 4], sand: ['#d9b26a', '#e8c98a', '#b8904c', 0], ice: ['#a9ddf7', '#e4f6ff', '#7cc4ea', 4] }[p.type];
+      const K = 18, hw2 = hw, hd2 = hd;
+      for (let k = 0; k < K; k++) { // wobbly rim made of overlapping blobs
+        const a = k / K * Math.PI * 2, e = splashEdge(p, a), x = Math.cos(a) * hw2 * e * .78, z = Math.sin(a) * hd2 * e * .78;
+        D('cyl', L(x, .06 + (k % 3) * .005, z, hw2 * .55, .1, hd2 * .55, a), k % 2 ? C[0] : C[2], 0, 1, C[3]);
       }
-      for (const [i, j, sc] of [[-4, -2.5, 1.2], [4.2, 2.6, 1.4], [-3, 3.2, 1], [3.5, -3.4, .9]]) D('sphere', L(i, .2, j, sc * 1.6, .5, sc * 1.3), '#5b3b22');
-      break;
-    }
-    case 'sand': {
-      D('cyl', L(0, .07, 0, p.lw, .14, p.ld), '#d9b26a');
-      for (let k = 0; k < 6; k++) D('box', L(0, .16, -hd + 1 + k * (p.ld - 2) / 5, p.lw * .85, .08, .35, Math.sin(k) * .08), '#c79a55');
-      for (const [i, j, sc] of [[-4, -3, 2.2], [4, 3, 2.6], [3, -3.5, 1.6], [-3.6, 3.4, 1.8]]) D('sphere', L(i, .1, j, sc, .7, sc * 1.2), '#e2c07f');
-      break;
-    }
-    case 'ice': {
-      D('cyl', L(0, .07, 0, p.lw, .14, p.ld), '#bfe9ff', .15, 1, 4);
-      for (let k = 0; k < 7; k++) { const a = k * 1.9; D('box', L(Math.cos(a) * 3, .16, Math.sin(a) * 3, 3 + k % 3, .03, .12, a), '#ffffff', .6); }
-      for (const [i, j] of [[-5, 0], [5, 0], [0, -5], [0, 5]]) D('cone', L(i, .7, j, 1, 1.4, 1), '#e6f8ff', .2, .85, 4);
+      D('cyl', L(0, .08, 0, p.lw * .82, .12, p.ld * .82), C[0], 0, 1, C[3]);
+      for (let k = 0; k < 7; k++) { // drips and droplets thrown out around it
+        const a = k * 2.39 + p.ph, e = splashEdge(p, a) * 1.12, r = .5 + (k % 3) * .35;
+        D('cyl', L(Math.cos(a) * hw2 * e, .07, Math.sin(a) * hd2 * e, r * 2, .08, r * 2), C[0], 0, 1, C[3]);
+      }
+      if (p.type === 'mud') for (let k = 0; k < 6; k++) D('sphere', L(Math.cos(k * 1.7) * 3, .14, Math.sin(k * 1.7) * 2.4, 1.6, .35, 1.3), C[1], 0, 1, 4);
+      if (p.type === 'sand') for (let k = 0; k < 5; k++) D('box', L(0, .16, -hd2 * .6 + k * hd2 * .3, p.lw * .55, .06, .3, Math.sin(k + p.ph) * .15), C[2]);
+      if (p.type === 'ice') { for (let k = 0; k < 6; k++) { const a = k * 1.05 + p.ph; D('box', L(Math.cos(a) * 2.5, .16, Math.sin(a) * 2.5, 3.2, .02, .1, a), '#ffffff', .7); }
+        D('cone', L(hw2 * .5, .5, -hd2 * .3, .9, 1, .9), C[1], .2, .9, 4); D('cone', L(-hw2 * .4, .4, hd2 * .4, .7, .8, .7), C[1], .2, .9, 4); }
       break;
     }
     case 'boost': {
       const g = .5 + .5 * Math.sin(now * 8);
-      D('box', L(0, .08, 0, p.lw - .4, .16, p.ld - .4), '#0c3c4a');
+      plate(p.lw, p.ld, '#123848');
+      for (const s of [-1, 1]) for (let k = 0; k < 4; k++) D('box', L(s * (hw - .35), .32, -hd + 1 + k * (p.ld - 2) / 3, .3, .1, .9), PAL.cyan, ((now * 8 | 0) - k) % 4 === 0 ? 1 : .25);
       for (let k = 0; k < 3; k++) {
         const z = -2.4 + k * 2.1 + ((now * 3) % 1) * .6;
         for (const s of [-1, 1]) D('box', L(s * 1.05, .2, z, 2.6, .08, .5, s * .7), PAL.cyan, .6 + g * .4);
@@ -786,7 +866,8 @@ function drawPiece(p, t, alpha = 1, now = 0) {
     }
     case 'spring': {
       const sq = Math.max(0, 1 - (now - p.hitT) * 3), h = 1.2 + sq * 1.6;
-      D('cyl', L(0, .15, 0, p.lw, .3, p.ld), PAL.dark);
+      plate(p.lw, p.ld);
+      stripes(D, L, p.lw, hd - .05, .3, .14, 8); stripes(D, L, p.lw, -hd + .05, .3, .14, 8);
       for (let k = 0; k < 4; k++) D('cyl', L(0, .4 + k * h / 4, 0, 3.4, .22, 3.4), PAL.steel, 0, 1, 4);
       D('cyl', L(0, .5 + h, 0, p.lw - .4, .35, p.ld - .4), '#3ddc84', .2 + sq * .6, 1, 4);
       break;

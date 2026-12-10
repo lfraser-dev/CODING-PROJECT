@@ -94,7 +94,7 @@ const GL = (() => {
   precision highp float;
   in vec3 vN; in vec3 vW; in vec3 vC; in vec4 vL;
   uniform vec3 uColor, uLight, uCam, uSkyTop, uSkyHor, uSun;
-  uniform float uAlpha, uEmis, uFogN, uFogF; uniform int uMat; uniform bool uShadowOn;
+  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY; uniform int uMat; uniform bool uShadowOn;
   uniform highp sampler2D uShadow;
   out vec4 o;
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -103,16 +103,23 @@ const GL = (() => {
   vec3 sky(vec3 d){
     float h = clamp(d.y*1.3+.08, 0., 1.);
     vec3 c = mix(uSkyHor, uSkyTop, pow(h, .6));
+    if (d.y < 0.) c = mix(uSkyHor, uSkyHor*vec3(.82,.88,.98), clamp(-d.y*2.,0.,1.));
+    if (d.y > .02) { // soft clouds painted on the dome
+      vec2 q = d.xz/(d.y+.25)*1.6;
+      float cl = vnoise(q*1.3)*.55 + vnoise(q*3.1)*.3 + vnoise(q*7.)*.15;
+      cl = smoothstep(.55, .85, cl) * smoothstep(.02, .25, d.y);
+      c = mix(c, vec3(1.), cl*.75);
+    }
     float s = max(dot(d, uLight), 0.);
-    return c + uSun*(pow(s, 900.)*6. + pow(s, 14.)*.22);
+    return c + uSun*(pow(s, 900.)*6. + pow(s, 14.)*.25 + pow(s, 3.)*.06);
   }
   float shadow(){
     if(!uShadowOn) return 1.;
     vec3 p = vL.xyz/vL.w*.5+.5;
     if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.) return 1.;
     float s=0., b=.0012; vec2 t=vec2(1./${SH}.);
-    for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) s += (p.z-b > texture(uShadow, p.xy+vec2(i,j)*t*1.2).r) ? 0. : 1.;
-    return s/9.;
+    for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) s += (p.z-b > texture(uShadow, p.xy+vec2(i,j)*t*.9).r) ? 0. : 1.;
+    return mix(.25, 1., s/25.);
   }
   void main(){
     vec3 V = vW - uCam; float dist = length(V); V/=dist;
@@ -122,15 +129,19 @@ const GL = (() => {
     float spec = 0.;
     if(uMat==1){ float g = vnoise(vW.xz*2.5)*.5 + vnoise(vW.xz*.35)*.5; base *= .86 + .22*g; spec=.08; }
     if(uMat==2){ float g = vnoise(vW.xz*.8)*.6 + vnoise(vW.xz*4.)*.4; base *= .8 + .35*g; }
-    if(uMat==4) spec = .5;
+    if(uMat==4) spec = .55;
     float sh = shadow();
     float d = max(dot(n, uLight), 0.)*sh;
     float hemi = .5+.5*n.y;
     vec3 amb = mix(vec3(.30,.27,.25), vec3(.50,.60,.78), hemi);
     vec3 c = base*(amb*.85 + uSun*d*1.05);
     if(spec>0.){ vec3 hv = normalize(uLight - V); c += uSun*pow(max(dot(n,hv),0.), 60.)*spec*sh; }
+    if(uMat==4){ float fr = pow(1.-max(dot(n,-V),0.), 3.); c += sky(reflect(V,n))*fr*.35; }
     c = mix(c, base*1.25, uEmis);
+    c = c*(1.06) / (1. + c*.06);                       // gentle highlight roll-off
+    float lum = dot(c, vec3(.299,.587,.114)); c = mix(vec3(lum), c, 1.12); // a touch more colour
     float f = smoothstep(uFogN, uFogF, dist);
+    f = max(f, smoothstep(uHazeY, uHazeY-60., vW.y)*.85);   // haze in the depths below the islands
     c = mix(c, sky(normalize(vec3(V.x, max(V.y, .02), V.z))), f);
     o = vec4(c, uAlpha);
   }`;
@@ -233,7 +244,7 @@ const GL = (() => {
     gl = cv.getContext('webgl2', { antialias: true });
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
     prog = program(VS, FS); dprog = program(DVS, DFS);
-    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uMat','uShadow','uShadowOn'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     ['uLVP','uM'].forEach(n => DU[n] = gl.getUniformLocation(dprog, n));
     for (const k in prims) meshes[k] = upload(prims[k]);
     skyMesh = meshes.sphere;
@@ -282,29 +293,40 @@ const GL = (() => {
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-    // main pass
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(...f.skyHor, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // main pass, then any extra views (the mirror)
     gl.useProgram(prog);
-    gl.uniformMatrix4fv(U.uVP, false, f.vp);
+    scene(f.vp, f.cam, [0, 0, canvas.width, canvas.height], false);
+    for (const v of f.views || []) {
+      const r = [v.rect[0] * canvas.width, v.rect[1] * canvas.height, v.rect[2] * canvas.width, v.rect[3] * canvas.height].map(Math.round);
+      scene(v.vp, v.cam, r, true, v.flip);
+    }
+    gl.bindVertexArray(null);
+  }
+  function scene(vp, cam, rect, scissor, flip) {
+    const f = frame, L = LIGHT;
+    gl.viewport(...rect);
+    if (scissor) { gl.enable(gl.SCISSOR_TEST); gl.scissor(...rect); }
+    gl.clearColor(...f.skyHor, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (flip) gl.frontFace(gl.CW);
+    gl.uniformMatrix4fv(U.uVP, false, vp);
     gl.uniformMatrix4fv(U.uLVP, false, lightVP);
-    gl.uniform3f(U.uCam, ...f.cam); gl.uniform3f(U.uLight, ...L);
+    gl.uniform3f(U.uCam, ...cam); gl.uniform3f(U.uLight, ...L); gl.uniform1f(U.uHazeY, f.hazeY ?? -60);
     gl.uniform3f(U.uSkyTop, ...f.skyTop); gl.uniform3f(U.uSkyHor, ...f.skyHor); gl.uniform3f(U.uSun, ...f.sun);
     gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U.uShadow, 0);
     gl.uniform1i(U.uShadowOn, 1);
     // sky dome
     gl.depthMask(false); gl.disable(gl.CULL_FACE);
-    rawDraw(skyMesh, M4.TRS(f.cam[0], f.cam[1], f.cam[2], 0, 1500, 1500, 1500), [1,1,1], 1, 0, MAT.SKY);
+    rawDraw(skyMesh, M4.TRS(cam[0], cam[1], cam[2], 0, 1500, 1500, 1500), [1,1,1], 1, 0, MAT.SKY);
     gl.enable(gl.CULL_FACE); gl.depthMask(true);
     gl.disable(gl.BLEND);
     for (const it of queue) rawDraw(...it);
     gl.enable(gl.BLEND); gl.depthMask(false);
-    const c = f.cam;
-    trans.sort((a, b) => dist2(b[1], c) - dist2(a[1], c));
+    trans.sort((a, b) => dist2(b[1], cam) - dist2(a[1], cam));
     for (const it of trans) rawDraw(...it);
     gl.depthMask(true);
-    gl.bindVertexArray(null);
+    if (flip) gl.frontFace(gl.CCW);
+    if (scissor) gl.disable(gl.SCISSOR_TEST);
   }
   function dist2(m, c) { const x = m[12] - c[0], y = m[13] - c[1], z = m[14] - c[2]; return x*x + y*y + z*z; }
   function rawDraw(mesh, m, col, alpha, emis, mat) {
