@@ -1,0 +1,57 @@
+'use strict';
+// All sound is made on the fly with WebAudio. No files.
+const SFX = (() => {
+  let ac = null, master, engOsc, engOsc2, engGain, engFilt, noiseBuf;
+  function init() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    master = ac.createGain(); master.gain.value = .45; master.connect(ac.destination);
+    engFilt = ac.createBiquadFilter(); engFilt.type = 'lowpass'; engFilt.frequency.value = 500;
+    engGain = ac.createGain(); engGain.gain.value = 0;
+    engOsc = ac.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 50;
+    engOsc2 = ac.createOscillator(); engOsc2.type = 'square'; engOsc2.frequency.value = 25;
+    engOsc.connect(engFilt); engOsc2.connect(engFilt); engFilt.connect(engGain); engGain.connect(master);
+    engOsc.start(); engOsc2.start();
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  function tone(f, dur, type = 'square', vol = .12, f2 = null, delay = 0) {
+    if (!ac) return;
+    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .02);
+  }
+  function noise(dur, vol = .3, freq = 900, delay = 0) {
+    if (!ac) return;
+    const t = ac.currentTime + delay, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(80, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + .02);
+  }
+  return {
+    init,
+    engine(speed, on) {
+      if (!ac) return;
+      const t = ac.currentTime, k = Math.min(1, Math.abs(speed) / 30);
+      engOsc.frequency.setTargetAtTime(48 + k * 110, t, .05);
+      engOsc2.frequency.setTargetAtTime(24 + k * 55, t, .05);
+      engFilt.frequency.setTargetAtTime(350 + k * 1200, t, .05);
+      engGain.gain.setTargetAtTime(on ? .05 + k * .05 : 0, t, .08);
+    },
+    beep() { tone(520, .15, 'square', .1); },
+    go() { tone(880, .35, 'square', .12); tone(1320, .35, 'square', .06, null, .05); },
+    pick() { tone(660, .08, 'triangle', .15); tone(990, .12, 'triangle', .12, null, .06); },
+    hover() { tone(1200, .03, 'triangle', .04); },
+    place() { tone(220, .12, 'square', .1, 440); noise(.1, .1, 2000); },
+    nope() { tone(160, .15, 'sawtooth', .08, 110); },
+    boom() { noise(.7, .5, 1400); tone(120, .5, 'sine', .3, 40); },
+    zap() { tone(1800, .25, 'sawtooth', .1, 200); noise(.4, .35, 2500); },
+    fall() { tone(700, .9, 'triangle', .12, 90); },
+    cannon() { noise(.25, .25, 700); tone(90, .2, 'sine', .2, 50); },
+    bump() { tone(300, .12, 'sine', .15, 600); },
+    finish() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'square', .09, null, i * .08)); },
+    tick() { tone(1500, .03, 'square', .04); },
+  };
+})();
