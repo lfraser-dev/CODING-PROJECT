@@ -34,7 +34,7 @@ const SFX = (() => {
     init,
     engine(speed, on) {
       if (!ac) return;
-      const t = ac.currentTime, k = Math.min(1, Math.abs(speed) / 30);
+      const t = ac.currentTime, k = Math.min(1, Math.abs(speed) / 45);
       engOsc.frequency.setTargetAtTime(48 + k * 110, t, .05);
       engOsc2.frequency.setTargetAtTime(24 + k * 55, t, .05);
       engFilt.frequency.setTargetAtTime(350 + k * 1200, t, .05);
@@ -50,6 +50,7 @@ const SFX = (() => {
     zap() { tone(1800, .25, 'sawtooth', .1, 200); noise(.4, .35, 2500); },
     fall() { tone(700, .9, 'triangle', .12, 90); },
     cannon() { noise(.25, .25, 700); tone(90, .2, 'sine', .2, 50); },
+    crash(k) { noise(.25 + k * .3, .15 + k * .35, 600 + k * 1400); tone(90, .2, 'sine', .15 * k, 45); },
     bump() { tone(300, .12, 'sine', .15, 600); },
     finish() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'square', .09, null, i * .08)); },
     tick() { tone(1500, .03, 'square', .04); },
