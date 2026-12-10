@@ -8,7 +8,7 @@ A 3D party racer where the players build the track. Race across floating sky isl
 
 Press **ONLINE** on the menu. One player presses **HOST A ROOM** and gets a 4-letter code. Friends type the code and press **JOIN**. The host picks the track and the points to win, then presses **START RACE**. Up to 4 players can join, and empty seats get AI drivers. If someone leaves mid-game, a bot takes over their car.
 
-Connections go directly between browsers (WebRTC through PeerJS's free public matchmaking server), so it works on GitHub Pages with no server of your own. The host's browser runs the game. Each player drives their own car and sends its position to the others 20 times a second. Keep the host's tab in front, because browsers slow down background tabs.
+Players connect through a free public message server over a secure websocket (MQTT: HiveMQ, EMQX or Mosquitto, whichever answers), so it works across different home networks and on GitHub Pages with no server of your own. If none of those can be reached, it falls back to direct browser-to-browser connections (PeerJS). The host's browser runs the game. Each player drives their own car and shares its position about 15 times a second. Keep the host's tab in front, because browsers slow down background tabs.
 
 For testing on one computer without internet, add `?net=local` to the address and open two tabs.
 
@@ -83,7 +83,7 @@ There are no barriers past the finish line, so finishers fly straight off the en
 - `js/track.js`: the five tracks; turns a curved centre line into a smooth banked road with jumps, drops, tunnels, ice, sand and the spinning tube
 - `js/pieces.js`: cards, free placement rules, hazards and knock-back pieces, terrain meshes, drawing
 - `js/cars.js`: rigid-body car physics, collisions, AI driver, the four car models
-- `js/net.js`: online rooms (PeerJS, or BroadcastChannel with `?net=local`)
+- `js/net.js`: online rooms (MQTT message server by default, PeerJS with `?net=peer`, BroadcastChannel with `?net=local`)
 - `js/audio.js`: generated sound effects
 - `js/game.js`: game flow, online lobby and sync, cameras, HUD, effects, input
 

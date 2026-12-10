@@ -440,14 +440,15 @@ function sendStates(dt) {
   if (G.mode === 'solo') return;
   G.sendT -= dt;
   if (G.sendT > 0) return;
-  G.sendT = .05;
-  const r = v => Math.round(v * 100) / 100;
+  G.sendT = Net.kind === 'mqtt' ? 1 / 15 : 1 / 20;
+  const r = v => Math.round(v * 100) / 100, a = [];
   for (const c of G.cars) {
     if (!c.local || !c.alive) continue;
-    const m = { t: 'st', id: c.id, p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0 };
-    if (G.mode === 'host') Net.broadcast(m); else Net.send(m);
+    a.push({ id: c.id, p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0 });
   }
+  if (a.length) Net.share({ t: 'sts', a });
 }
+function onStates(m) { if (Array.isArray(m.a)) for (const s of m.a) if (s && typeof s.id === 'number') onState(s); }
 function onState(m) {
   const car = G.cars[m.id];
   if (!car || car.local || !(G.phase === 'race' || G.phase === 'countdown')) return;
@@ -658,7 +659,7 @@ function hostOnMsg(from, m) {
     renderLobby(); Net.broadcast(lobbyMsg());
     return;
   }
-  if (m.t === 'st') { onState(m); Net.broadcast(m, from); return; }
+  if (m.t === 'sts') { onStates(m); if (Net.kind === 'peer') Net.broadcast(m, from); return; }
   if (m.t === 'req' && m.cmd) {
     const c = m.cmd, car = G.cars[c.car];
     const owns = car && car.owner === from;
@@ -684,7 +685,7 @@ function clientOnMsg(from, m) {
   if (m.t === 'busy') { onlineStatus('That game has already started.', true); Net.close(); G.mode = 'solo'; return; }
   if (m.t === 'start') { startMatch(m.cars, m.map, m.target, m.skill); return; }
   if (m.t === 'cmd') { apply(m.cmd); return; }
-  if (m.t === 'st') onState(m);
+  if (m.t === 'sts') onStates(m);
 }
 function startOnline() {
   if (G.mode !== 'host') return;
