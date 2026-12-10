@@ -90,8 +90,9 @@ function stepCar(car, inp, world, dt, now) {
   let grip = 1, drive = 1, drag = 0;
   if (surf) {
     if (surf.type === 'grass') { grip = .82; drag = .5; }
-    if (surf.type === 'oil') grip = .14;
-    if (surf.type === 'mud') { drive = .35; drag = 2.6; }
+    if (surf.type === 'ice') { grip = .09; drive = .5; }
+    if (surf.type === 'mud') { grip = .32; drive = .8; }
+    if (surf.type === 'sand') { grip = .85; drive = .4; drag = 1.7; }
   }
   car.boostT = Math.max(0, car.boostT - dt);
   let contacts = 0;
@@ -143,7 +144,7 @@ function stepCar(car, inp, world, dt, now) {
     Tq = v3.add(Tq, v3.mul(up, -inp.steer * 2.4));
     Tq = v3.add(Tq, v3.mul(v3.cross(up, [0, 1, 0]), 2.2));
     // on your side or roof: rock it back over with the steering
-    if (car.touch && up[1] < .6 && inp.steer) { Tq = v3.add(Tq, v3.mul(fw, inp.steer * 16)); car.vel[1] += 4 * dt; }
+    if (car.touch && up[1] < .6 && inp.steer) { Tq = v3.add(Tq, v3.mul(fw, inp.steer * 30)); car.vel[1] += (up[1] < 0 ? 9 : 4) * dt; }
   }
   car.vel = v3.add(car.vel, v3.mul(F, dt));
   car.w = v3.add(car.w, v3.mul(Iw(car, Tq), dt));
@@ -179,21 +180,23 @@ function collideCars(cars) {
   const pts = c => [-1.3, 0, 1.3].map(z => v3.add(c.pos, qrot(c.q, [0, 0, z])));
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j];
-    if (!a.alive || !b.alive || a.finished || b.finished) continue;
+    if (!a.alive || !b.alive || a.finished || b.finished || (a.remote && b.remote)) continue;
     if (Math.hypot(a.x - b.x, a.z - b.z) > 6) continue;
     const pa = pts(a), pb = pts(b), R = 1.1;
     for (const p of pa) for (const q of pb) {
       const d = v3.sub(q, p), l = v3.len(d);
       if (l >= R * 2 || l < 1e-5) continue;
       const n = v3.mul(d, 1 / l), pen = R * 2 - l;
-      a.pos = v3.sub(a.pos, v3.mul(n, pen * .5)); b.pos = v3.add(b.pos, v3.mul(n, pen * .5));
+      const fa = a.remote ? 0 : b.remote ? 1 : .5, fb = 1 - fa;
+      a.pos = v3.sub(a.pos, v3.mul(n, pen * fa)); b.pos = v3.add(b.pos, v3.mul(n, pen * fb));
       const ra = v3.sub(p, a.pos), rb = v3.sub(q, b.pos);
       const va = v3.add(a.vel, v3.cross(a.w, ra)), vb = v3.add(b.vel, v3.cross(b.w, rb));
       const vn = v3.dot(v3.sub(vb, va), n);
       if (vn >= 0) continue;
       const k = 2 + v3.dot(n, v3.cross(Iw(a, v3.cross(ra, n)), ra)) + v3.dot(n, v3.cross(Iw(b, v3.cross(rb, n)), rb));
       const jj = -(1.35) * vn / k;
-      applyImpulse(a, ra, v3.mul(n, -jj)); applyImpulse(b, rb, v3.mul(n, jj));
+      if (!a.remote) applyImpulse(a, ra, v3.mul(n, b.remote ? -jj * 1.4 : -jj));
+      if (!b.remote) applyImpulse(b, rb, v3.mul(n, a.remote ? jj * 1.4 : jj));
       a.hit = Math.max(a.hit, -vn); b.hit = Math.max(b.hit, -vn); a.bonked = b.bonked = -vn;
     }
   }

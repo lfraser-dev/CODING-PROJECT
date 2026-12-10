@@ -32,6 +32,14 @@
     kbd { background: #2b3450; border-radius: 5px; padding: 1px 6px; font-family: inherit; }
 
     /* draft */
+    #online { display: flex; align-items: center; justify-content: center; pointer-events: auto; background: linear-gradient(180deg, rgba(10,20,50,.15), rgba(10,20,50,.55)); }
+    #menu .panel, #online .panel { max-height: calc(100vh - 30px); overflow-y: auto; box-sizing: border-box; }
+    #online .panel { padding: 24px 32px; text-align: center; width: min(600px, calc(100% - 40px)); }
+    input { font-family: Rubik, system-ui, sans-serif; font-size: 18px; font-weight: 700; padding: 10px 14px; border-radius: 10px; border: 2px solid #3a4568; background: #141a2c; color: #fff; outline: none; }
+    input:focus { border-color: #2f8cff; }
+    .lp { padding: 6px 10px; margin: 4px auto; background: #1d2438; border-radius: 10px; width: 280px; text-align: left; font-weight: 700; }
+    .lp span { opacity: .55; font-weight: 500; }
+    .card .rare { position: absolute; right: 8px; bottom: 6px; font-family: Bungee, Impact, sans-serif; font-size: 11px; color: #ffd23a; letter-spacing: 1px; }
     #draft { display: flex; align-items: center; justify-content: center; background: rgba(5,10,25,.45); }
     #draft .panel { padding: 20px 24px; width: min(760px, calc(100% - 24px)); }
     #draft h2 { margin: 0 0 4px; text-align: center; font-size: 28px; }
@@ -111,6 +119,7 @@
       <div class="row" id="ptsBtns"></div>
       <div class="row" style="margin-top:20px">
         <button class="big" id="playBtn">PLAY vs 3 AI</button>
+        <button id="onlineBtn" class="big" style="background:#2f8cff">ONLINE</button>
         <button id="watchBtn">WATCH 4 AI</button>
       </div>
       <div class="help">
@@ -120,6 +129,34 @@
         Finish to pick a card. Finishers score 2, first place +1, a solo finish +1.<br>
         If <b>everyone</b> finishes, it was too easy: nobody scores.
       </div>
+    </div>
+  </div>
+
+  <div id="online" class="layer hide">
+    <div class="panel">
+      <h1 class="title" style="font-size:40px">PLAY ONLINE</h1>
+      <div class="lbl">Your name</div>
+      <div class="row"><input id="nameIn" maxlength="14" placeholder="Your name"></div>
+      <div class="lbl">Your car</div>
+      <div class="row" id="carBtns2"></div>
+      <div id="onButtons">
+        <div class="row" style="margin-top:16px"><button class="big" id="hostBtn">HOST A ROOM</button></div>
+        <div class="lbl">or join a friend</div>
+        <div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" style="width:110px;text-transform:uppercase;text-align:center"><button id="joinBtn" class="on">JOIN</button></div>
+      </div>
+      <div id="lobbyBox" class="hide">
+        <div class="lbl">Room code</div>
+        <div id="roomCode" class="title" style="font-size:44px;color:#ffd23a;letter-spacing:6px"></div>
+        <div id="lobbyList"></div>
+        <div id="lobbyInfo" style="opacity:.75;margin-top:6px"></div>
+        <div id="hostOpts" class="hide">
+          <div class="lbl">Track</div><div class="row" id="mapBtns2"></div>
+          <div class="lbl">Points to win</div><div class="row" id="ptsBtns2"></div>
+        </div>
+        <div class="row" style="margin-top:14px"><button class="big hide" id="startOnline">START RACE</button></div>
+      </div>
+      <div id="onStatus" style="margin-top:12px;min-height:20px;font-weight:700"></div>
+      <div class="row" style="margin-top:8px"><button id="backBtn">BACK</button></div>
     </div>
   </div>
 
@@ -153,7 +190,7 @@
       <h2 class="title" id="resTitle">RESULTS</h2>
       <div id="resNote"></div>
       <div id="resRows"></div>
-      <div class="cont">Click or press <kbd>Space</kbd> to carry on</div>
+      <div class="cont" id="resCont">Click or press <kbd>Space</kbd> to carry on</div>
     </div>
   </div>
 
@@ -174,6 +211,7 @@
   <script src="js/pieces.js"></script>
   <script src="js/cars.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/net.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>
