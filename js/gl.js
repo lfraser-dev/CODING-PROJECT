@@ -337,5 +337,54 @@ const GL = (() => {
     gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
   }
 
-  return { init, resize, begin, draw, end, upload, addPrim, prims, MAT, LIGHT, get canvas() { return canvas; } };
+  // A smooth body built from cross-sections along z. Each station: [z, centreY, halfHeight, halfWidth, topTaper].
+  // Sections are rounded rectangles (superellipses), joined with smooth normals and closed at both ends.
+  function loft(stations, segs = 20, round = .42) {
+    const d = { p: [], n: [], c: [] }, rings = [];
+    for (const [z, yc, hh, w, tp] of stations) {
+      const ring = [];
+      for (let k = 0; k < segs; k++) {
+        const a = k / segs * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        const y = yc + hh * Math.sign(s) * Math.pow(Math.abs(s), round);
+        const ww = w * (s > 0 ? 1 - (1 - tp) * Math.pow(Math.abs(s), 1.5) : 1);
+        ring.push([ww * Math.sign(c) * Math.pow(Math.abs(c), round), y, z]);
+      }
+      rings.push(ring);
+    }
+    const R = rings.length, nrm = (i, k) => {
+      const a = rings[i][(k + 1) % segs], b = rings[i][(k + segs - 1) % segs];
+      const f = rings[Math.min(R - 1, i + 1)][k], g = rings[Math.max(0, i - 1)][k];
+      const u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [f[0] - g[0], f[1] - g[1], f[2] - g[2]];
+      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const p = rings[i][k], ctr = stations[i];
+      if (n[0] * p[0] + n[1] * (p[1] - ctr[1]) < 0) n = n.map(x => -x);
+      const l = Math.hypot(...n) || 1; return n.map(x => x / l);
+    };
+    const N = rings.map((r, i) => r.map((_, k) => nrm(i, k)));
+    const push = (pt, nn) => { d.p.push(...pt); d.n.push(...nn); d.c.push(1, 1, 1); };
+    for (let i = 0; i < R - 1; i++) for (let k = 0; k < segs; k++) {
+      const k2 = (k + 1) % segs, A = [i, k], B = [i, k2], C = [i + 1, k2], D = [i + 1, k];
+      // winding: outward when viewed from outside
+      for (const [x, y] of [A, C, B, A, D, C]) push(rings[x][y], N[x][y]);
+    }
+    for (const [i, dir] of [[0, -1], [R - 1, 1]]) { // end caps
+      const ctr = [0, stations[i][1], stations[i][0]];
+      for (let k = 0; k < segs; k++) {
+        const a = rings[i][k], b = rings[i][(k + 1) % segs];
+        const tri = dir > 0 ? [ctr, a, b] : [ctr, b, a];
+        for (const pt of tri) push(pt, [0, 0, dir]);
+      }
+    }
+    // make sure every triangle faces outwards (flip any that don't)
+    for (let t = 0; t < d.p.length; t += 9) {
+      const P = d.p, a = [P[t], P[t + 1], P[t + 2]], b = [P[t + 3], P[t + 4], P[t + 5]], c = [P[t + 6], P[t + 7], P[t + 8]];
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const fn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const nn = [d.n[t], d.n[t + 1], d.n[t + 2]];
+      if (fn[0] * nn[0] + fn[1] * nn[1] + fn[2] * nn[2] < 0) for (let j = 0; j < 3; j++) { const x = d.p[t + 3 + j]; d.p[t + 3 + j] = d.p[t + 6 + j]; d.p[t + 6 + j] = x; const y = d.n[t + 3 + j]; d.n[t + 3 + j] = d.n[t + 6 + j]; d.n[t + 6 + j] = y; }
+    }
+    return upload(d);
+  }
+
+  return { init, resize, begin, draw, end, upload, addPrim, loft, prims, MAT, LIGHT, get canvas() { return canvas; } };
 })();

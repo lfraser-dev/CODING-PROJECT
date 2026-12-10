@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>ROAD WORKS</title>
   <meta name="description" content="ROAD WORKS: a 3D party racer. Race, win a card, build traps into the track, race again.">
@@ -23,7 +26,7 @@
 
     /* menu */
     #menu { display: flex; align-items: center; justify-content: center; pointer-events: auto; background: linear-gradient(180deg, rgba(10,20,50,.15), rgba(10,20,50,.55)); }
-    #menu .panel { padding: 28px 34px; text-align: center; max-width: 640px; width: calc(100% - 40px); }
+    #menu .panel { position: relative; padding: 28px 34px; text-align: center; max-width: 640px; width: calc(100% - 40px); }
     #menu h1 { margin: 0; font-size: 64px; line-height: 1; color: #ffd23a; text-shadow: 0 5px 0 #c44a14, 0 10px 24px rgba(0,0,0,.4); }
     #menu .tag { opacity: .85; margin: 10px 0 18px; }
     .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
@@ -130,6 +133,7 @@
         <button id="onlineBtn" class="big" style="background:#2f8cff">ONLINE</button>
         <button id="watchBtn">WATCH 4 AI</button>
       </div>
+      <div id="buildTag" style="position:absolute;right:14px;bottom:10px;font-size:11px;opacity:.4"></div>
       <div class="help">
         Drive <kbd>W A S D</kbd> or a gamepad · <kbd>Space</kbd> drift · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>M</kbd> mirror<br>
         Flipped? Steer left/right to rock it back over (5 seconds or you're out)<br>
@@ -215,12 +219,12 @@
     </div>
   </div>
 
-  <script src="js/gl.js"></script>
-  <script src="js/track.js"></script>
-  <script src="js/pieces.js"></script>
-  <script src="js/cars.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/net.js"></script>
-  <script src="js/game.js"></script>
+  <script>
+    // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
+    // When you update the game, change BUILD here AND in version.json.
+    window.BUILD = '2026-12-10-h';
+    for (const f of ['gl', 'track', 'pieces', 'cars', 'audio', 'net', 'game'])
+      document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
+  </script>
 </body>
 </html>

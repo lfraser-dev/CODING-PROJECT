@@ -36,7 +36,26 @@ function init() {
   loadMap(G.mapIdx);
   bindInput();
   if (QS.has('auto')) startSolo(true);
+  $('buildTag').textContent = 'build ' + (window.BUILD || '?');
+  checkForUpdate();
+  setInterval(() => { if (G.phase === 'menu' && G.mode === 'solo') checkForUpdate(); }, 120000);
   requestAnimationFrame(frame);
+}
+
+// If a newer version is online, reload into it (once), so nobody has to hard-refresh.
+async function checkForUpdate() {
+  if (location.protocol === 'file:') return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const { build } = await r.json();
+    if (!build || build === window.BUILD) return;
+    const tried = sessionStorage.getItem('rw-tried');
+    if (tried === build) return;              // don't loop if the server is still catching up
+    sessionStorage.setItem('rw-tried', build);
+    const u = new URL(location.href); u.searchParams.set('v', build);
+    location.replace(u.toString());
+  } catch (e) { /* offline: carry on */ }
 }
 
 function buildMenu() {
@@ -55,7 +74,7 @@ function buildMenu() {
   mk('carBtns', CAR_STYLES.map((n, i) => [n, i]), () => G.style, v => G.style = v);
   mk('mapBtns2', TRACKS.map((m, i) => [m.name, i]), () => G.mapIdx, v => { G.mapIdx = v; loadMap(v); });
   mk('ptsBtns2', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
-  mk('carBtns2', CAR_STYLES.map((n, i) => [n, i]), () => G.style, v => { G.style = v; const me = G.lobby.find(p => p.id === G.myId); if (me) me.style = v; if (G.mode === 'client') Net.send({ t: 'hello', name: myName(), style: v }); });
+  mk('carBtns2', CAR_STYLES.map((n, i) => [n, i]), () => G.style, v => { G.style = v; const me = G.lobby.find(p => p.id === G.myId); if (me) me.style = v; if (G.mode === 'client') Net.send({ t: 'hello', name: myName(), style: v, build: window.BUILD }); });
   $('mapDesc').textContent = TRACKS[G.mapIdx].desc;
 }
 
@@ -646,7 +665,7 @@ async function joinRoom() {
   try {
     const id = await Net.join(code, { onMsg: clientOnMsg, onLeave: () => { if (G.mode === 'client') { toMenu(); feed('The host left the game.'); } } });
     G.mode = 'client'; G.myId = id; G.code = code;
-    Net.send({ t: 'hello', name: myName(), style: G.style });
+    Net.send({ t: 'hello', name: myName(), style: G.style, build: window.BUILD });
     show('onButtons', false); show('lobbyBox', true); show('startOnline', false); show('hostOpts', false);
     $('roomCode').textContent = code;
     onlineStatus('Joined! Waiting for the host to start…');
@@ -665,6 +684,7 @@ function renderLobby(info) {
 function hostOnMsg(from, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'hello') {
+    if (m.build && window.BUILD && m.build !== window.BUILD) { Net.sendTo(from, { t: 'oldver', build: window.BUILD }); return; }
     if (G.phase !== 'menu') { Net.sendTo(from, { t: 'busy' }); return; }
     if (G.lobby.length >= 4) { Net.sendTo(from, { t: 'full' }); return; }
     const ex = G.lobby.find(p => p.id === from);
@@ -695,6 +715,7 @@ function clientOnMsg(from, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'lobby') { renderLobby(m); return; }
   if (m.t === 'full') { onlineStatus('That room is full.', true); Net.close(); G.mode = 'solo'; return; }
+  if (m.t === 'oldver') { onlineStatus(m.build > (window.BUILD || '') ? 'Your game is out of date. Reloading the new version…' : 'The host has an older version. Ask them to refresh the page.', true); Net.close(); G.mode = 'solo'; if (m.build > (window.BUILD || '')) { sessionStorage.removeItem('rw-tried'); setTimeout(checkForUpdate, 1200); } return; }
   if (m.t === 'busy') { onlineStatus('That game has already started.', true); Net.close(); G.mode = 'solo'; return; }
   if (m.t === 'start') { startMatch(m.cars, m.map, m.target, m.skill); return; }
   if (m.t === 'cmd') { apply(m.cmd); return; }

@@ -105,7 +105,7 @@ function hash2(a, b) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; r
 class World {
   constructor(track) {
     this.track = track; this.map = track;
-    this.pieces = []; this.balls = []; this.trees = new Map(); this.meshes = {};
+    this.pieces = []; this.balls = []; this.trees = new Map(); this.statics = new Map(); this.meshes = {};
     this.buildDecor();
     this.addFixtures();
     this.rebuild(true);
@@ -239,6 +239,12 @@ class World {
     if (inf.p.surf && inf.al < inf.p.E) return { type: inf.p.surf };
     return !inf.road ? { type: 'grass' } : null;
   }
+  addStatic(x, z, r, y0, y1) {
+    const c0 = Math.floor((x - r) / CELL), c1 = Math.floor((x + r) / CELL), r0 = Math.floor((z - r) / CELL), r1 = Math.floor((z + r) / CELL);
+    for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) {
+      const k = cc + rr * 4096; let a = this.statics.get(k); if (!a) this.statics.set(k, a = []); a.push([x, z, r, y0, y1]);
+    }
+  }
   // the roller's surface moves sideways under you
   surfaceVel(x, z) {
     const i = this.track.info(x, z);
@@ -281,8 +287,24 @@ class World {
         if (d < rad && d > 1e-5) return { nx: dx / d, nz: dz / d, pen: rad - d, bump };
       }
     }
-    const tr = this.trees.get(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096);
-    if (tr) { const dx = x - tr[0], dz = z - tr[1], d = Math.hypot(dx, dz); if (d < .8 && d > 1e-5) return { nx: dx / d, nz: dz / d, pen: .8 - d }; }
+    // poles, posts, trees
+    const c0 = Math.floor(x / CELL), r0 = Math.floor(z / CELL);
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const list = this.statics.get(c0 + dc + (r0 + dr) * 4096); if (!list) continue;
+      for (const [sx, sz, rad, y0, y1] of list) {
+        if (y < y0 || y > y1) continue;
+        const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz);
+        if (d < rad && d > 1e-5) return { nx: dx / d, nz: dz / d, pen: rad - d };
+      }
+    }
+    // inside the spinning tube: its wall is solid all the way round
+    if (inf && inf.p.spin >= 0 && !inf.gap) {
+      const p = inf.p, R = p.E + .9, vy = y - (p.y + 1), rd = Math.hypot(inf.lat, vy);
+      if (rd > R && rd < R + 4) {
+        const ux = p.tz, uz = -p.tx, k = 1 / rd;
+        return { nx: -(inf.lat * ux) * k, ny: -vy * k, nz: -(inf.lat * uz) * k, pen: rd - R };
+      }
+    }
     return null;
   }
 
@@ -314,6 +336,7 @@ class World {
       switch (p.type) {
         case 'wrecking': {
           const b = wreckBall(p, t), dx = car.x - b.x, dy = car.y - b.y, dz = car.z - b.z, d = Math.hypot(dx, dy, dz);
+          if (d < 3.6) { const n0 = [dx / d, dy / d, dz / d], pen = 3.6 - d; car.pos = [car.pos[0] + n0[0] * pen, car.pos[1] + Math.max(0, n0[1]) * pen, car.pos[2] + n0[2] * pen]; car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2]; }
           if (d < 3.6 && t > cd) {
             const n = [dx / d, dy / d, dz / d];
             car.vel = [car.vel[0] + n[0] * 14 + b.vx * 1.1, car.vel[1] + 7 + Math.max(0, n[1]) * 6, car.vel[2] + n[2] * 14 + b.vz * 1.1];
@@ -323,17 +346,22 @@ class World {
           break;
         }
         case 'windmill': {
-          if (ry > 3.4 || t < cd) break;
+          if (ry > 3.4) break;
           const a = Haz.mill(p, t);
           for (let k = 0; k < 3; k++) {
-            const ca = Math.cos(a + k * 2.094), sa = Math.sin(a + k * 2.094);
-            if (segDist(lx, lz, 0, 0, ca * MILL_R, sa * MILL_R) < 1.7) {
+            const ca = Math.cos(a + k * 2.094), sa = Math.sin(a + k * 2.094), sd = segDist(lx, lz, 0, 0, ca * MILL_R, sa * MILL_R);
+            if (sd < 1.7) { // shove the car clear of the arm
+              const along = Math.max(0, Math.min(MILL_R, lx * ca + lz * sa)), ox = lx - ca * along, oz = lz - sa * along, ol = Math.hypot(ox, oz) || 1, pen = 1.7 - sd;
+              const wx = (ox / ol) * p.cos + (oz / ol) * p.sin, wz = -(ox / ol) * p.sin + (oz / ol) * p.cos;
+              car.pos = [car.pos[0] + wx * pen, car.pos[1], car.pos[2] + wz * pen]; car.x = car.pos[0]; car.z = car.pos[2];
+            }
+            if (sd < 1.7 && t > cd) {
               const along = Math.max(1, lx * ca + lz * sa), tl = [-sa * p.spinDir, ca * p.spinDir];
               const wx = tl[0] * p.cos + tl[1] * p.sin, wz = -tl[0] * p.sin + tl[1] * p.cos;
               const rx = ca * p.cos + sa * p.sin, rz = -ca * p.sin + sa * p.cos, sp = 10 + along * 2;
               car.vel = [car.vel[0] + wx * sp + rx * 4, car.vel[1] + 5, car.vel[2] + wz * sp + rz * 4];
               car.w = [car.w[0], car.w[1] + p.spinDir * 3, car.w[2]];
-              car.cd[p.id] = t + .45; fx && fx('knock', p, car);
+              car.cd[p.id] = t + .25; fx && fx('knock', p, car);
               break;
             }
           }
@@ -427,11 +455,12 @@ class World {
   }
 
   // ---------------- meshes ----------------
-  buildTerrain() {
+  buildTerrain(only = -1) {
     const T = this.track, S = T.S, N = S.length;
     const mk = () => ({ p: [], n: [], c: [] });
     const road = mk(), ground = mk();
     const spinRoad = T.spins.map(mk), spinGround = T.spins.map(mk);
+    if (only >= 0) { const sp = T.spins[only]; for (let i = sp.i0; i <= sp.i1; i++) S[i].bank = T.spinBank(S[i], T.time); }
     const pits = this.pieces.filter(p => p.type === 'pit');
     const quad = (d, a, b, c2, e, col, want) => {
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c2[0] - a[0], vy = c2[1] - a[1], vz = c2[2] - a[2];
@@ -449,9 +478,9 @@ class World {
     for (let i = 0; i < N - 1; i++) {
       const a = S[i], b = S[i + 1];
       if (a.gap || b.gap || (a.roller >= 0 && b.roller >= 0)) continue;
-      const sp = a.spin >= 0 ? a.spin : b.spin >= 0 ? b.spin : -1;
-      const seam = sp >= 0 && (a.spin < 0 || b.spin < 0);
-      for (const pass of seam ? [0, 1] : [sp >= 0 ? 1 : 0]) {
+      const sp = a.spin >= 0 && b.spin >= 0 ? a.spin : -1;
+      if (only >= 0 ? sp !== only : sp >= 0) continue;
+      for (const pass of [sp >= 0 ? 1 : 0]) {
       const R = pass ? spinRoad[sp] : road, Gd = pass ? spinGround[sp] : ground;
       const M = Math.ceil(2 * Math.max(a.E, b.E));
       for (let k = 0; k < M; k++) {
@@ -491,10 +520,16 @@ class World {
       if (a.roller >= 0 && b.roller < 0) cap(a, -1, Gd);
       }
     }
+    if (only >= 0) {
+      const m = this.meshes;
+      m.spinRoad = m.spinRoad || []; m.spinGround = m.spinGround || [];
+      m.spinRoad[only] = GL.upload(spinRoad[only], m.spinRoad[only]);
+      m.spinGround[only] = GL.upload(spinGround[only], m.spinGround[only]);
+      return;
+    }
     this.meshes.road = GL.upload(road, this.meshes.road);
     this.meshes.ground = GL.upload(ground, this.meshes.ground);
-    this.meshes.spinRoad = spinRoad.map((d, k) => GL.upload(d, this.meshes.spinRoad && this.meshes.spinRoad[k]));
-    this.meshes.spinGround = spinGround.map((d, k) => GL.upload(d, this.meshes.spinGround && this.meshes.spinGround[k]));
+    T.spins.forEach((_, k) => this.buildTerrain(k));
   }
 
   buildDecor() {
@@ -515,7 +550,9 @@ class World {
       const sp = a.spin >= 0 ? a.spin : -1, dst = sp >= 0 ? spinDecor[sp] : d;
       if (a.pipe > .5 && i % 10 === 0) { // slalom gates down the icy halfpipe
         const sg = (i / 10) % 2 ? 1 : -1, [x, y, z] = edge(a, sg * a.w * .32), col = sg > 0 ? '#ff3b4f' : '#2f8cff';
-        add('cyl', M4.TRS(x, y + 1.6, z, 0, .22, 3.2, .22), '#f2f2f2');
+        add('cyl', M4.TRS(x, y + 1.6, z, 0, .3, 3.2, .3), '#f2f2f2');
+        add('cyl', M4.TRS(x, y + .15, z, 0, .9, .3, .9), '#2a2d33');
+        this.addStatic(x, z, .4, y - 2, y + 3.4);
         add('box', M4.TRS(x - a.tz * sg * .7, y + 2.7, z + a.tx * sg * .7, a.ang + Math.PI / 2, 1.4, .9, .06), col);
       }
       for (const sg of [-1, 1]) {
@@ -525,6 +562,10 @@ class World {
           const Aw = edge(a, sg * (a.E + .3)), Bw = edge(b, sg * (b.E + .3));
           span(ice ? glass : d, Aw, Bw, 3.3, 7.6, .6, ice ? '#a8dcff' : '#8d939d');
           if (!ice && i % 2 === 0) span(d, Aw, Bw, 2.2, .25, .7, '#ffd23a');
+        } else if (sp >= 0) {
+          // the tube itself is the wall here
+        } else if (a.rail && a.pipe) {
+          span(dst, A, B, .55, 1.1, .7, (i >> 1) % 2 ? '#dff3ff' : '#bfe6ff');
         } else if (a.rail && !a.pipe) {
           span(dst, A, B, .8, .35, .3, (i >> 1) % 2 ? (sp >= 0 ? '#ffd23a' : '#ff4d5e') : '#f2f2f2');
           if (i % 2 === 0) addTo(dst, 'box', M4.TRS(A[0], A[1] + .4, A[2], 0, .22, .8, .22), '#9aa3b2');
@@ -536,6 +577,7 @@ class World {
           add('cone', M4.TRS(x, y + 5 * s, z, 0, 3 * s, 2.8 * s, 3 * s), '#38a052');
           add('cone', M4.TRS(x, y + 6.4 * s, z, 0, 1.9 * s, 2.2 * s, 1.9 * s), '#45b35d');
           this.trees.set(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096, [x, z]);
+          this.addStatic(x, z, .75 * s, y - 2, y + 8);
         }
       }
       if (a.tunnel) { // glass roof, ribs, lights, icicles
@@ -612,7 +654,7 @@ class World {
     this.meshes.drum = drum.map(x => GL.upload(x));
     // start gantry and finish arch (posts outside the road)
     const gate = (p, banner) => {
-      for (const sg of [-1, 1]) { const x = p.x + p.tz * sg * (p.E + 1.5), z = p.z - p.tx * sg * (p.E + 1.5); add('box', M4.TRS(x, p.y + 3, z, p.ang, 1.2, 14, 1.2), '#e9ecf1'); }
+      for (const sg of [-1, 1]) { const x = p.x + p.tz * sg * (p.E + 1.5), z = p.z - p.tx * sg * (p.E + 1.5); add('box', M4.TRS(x, p.y + 3, z, p.ang, 1.2, 14, 1.2), '#e9ecf1'); this.addStatic(x, z, .9, p.y - 5, p.y + 11); }
       const n = 14;
       for (let i = 0; i < n; i++) {
         const f = (i + .5) / n * 2 - 1, x = p.x + p.tz * f * (p.E + 1.5), z = p.z - p.tx * f * (p.E + 1.5);
@@ -626,7 +668,7 @@ class World {
       const p = T.sampleAt(j.s - KICK - 20);
       for (const sg of [-1, 1]) {
         const x = p.x + p.tz * sg * (p.E + 2), z = p.z - p.tx * sg * (p.E + 2);
-        add('box', M4.TRS(x, p.y + 3, z, p.ang, .4, 6, .4), '#9aa3b2');
+        add('box', M4.TRS(x, p.y + 3, z, p.ang, .4, 6, .4), '#9aa3b2'); this.addStatic(x, z, .45, p.y - 5, p.y + 8);
         add('box', M4.TRS(x, p.y + 6.5, z, p.ang, 4, 2.6, .3), '#ffd23a');
         add('box', M4.TRS(x, p.y + 6.5, z - p.tx * 0, p.ang, 3.2, .5, .35), '#1b1b1b');
       }
@@ -665,10 +707,11 @@ class World {
     GL.draw(m.clouds, I, [1, 1, 1], 1, .55, GL.MAT.PLAIN, false);
     if (m.glass.count && !noRoof) GL.draw(m.glass, I, [1, 1, 1], .42, .25, GL.MAT.GLOSS, false);
     this.track.spins.forEach((sp, k) => {
-      const R = spinMatrix(sp, this.track.spinPhi(t));
-      GL.draw(m.spinRoad[k], R, [1, 1, 1], 1, 0, GL.MAT.ROAD);
-      GL.draw(m.spinGround[k], R, [1, 1, 1], 1, 0, GL.MAT.GROUND);
-      GL.draw(m.spinDecor[k], R, [1, 1, 1], 1, 0, GL.MAT.PLAIN);
+      const saved = this.track.time; this.track.time = t;
+      this.buildTerrain(k);                       // the floor twists, so it's rebuilt every frame
+      this.track.time = saved;
+      GL.draw(m.spinRoad[k], I, [1, 1, 1], 1, 0, GL.MAT.ROAD);
+      GL.draw(m.spinGround[k], I, [1, 1, 1], 1, 0, GL.MAT.GROUND);
       GL.draw(m.tube[k], spinMatrix(sp, t * .9), [1, 1, 1], 1, .1, GL.MAT.GLOSS);
     });
     this.track.rollers.forEach((ro, k) => GL.draw(m.drum[k], spinMatrix(ro, ro.w * t), [1, 1, 1], 1, 0, GL.MAT.GLOSS));
@@ -688,6 +731,7 @@ function stripes(D, L, w, lz, ly, h, n) {
 }
 
 function drawPiece(p, t, alpha = 1, now = 0) {
+  if (!(now - p.born >= -.01) || now - p.born > 1e5) p.born = now - 1;
   const pop = alpha < 1 ? 1 : easeBack((now - p.born) / .35);
   const yaw = p.yaw, by = p.by;
   const base = M4.chain(M4.T(p.x, by, p.z), M4.fromQuat(p.tq || [0, 0, 0, 1], 0, 0, 0), M4.TRS(0, 0, 0, yaw, pop, pop, pop));
