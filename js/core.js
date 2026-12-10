@@ -100,6 +100,10 @@ function circle(c, x, y, r, col, lw = 4) { c.beginPath(); c.arc(x, y, r, 0, TAU)
 function poly(c, pts, col, lw = 4) { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); if (lw) { c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = INK; c.stroke(); } c.fillStyle = col; c.fill(); }
 function bone(c, x0, y0, x1, y1, w, col) { // a limb segment: an outlined capsule
   c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineWidth = w + 7; c.strokeStyle = INK; c.stroke(); c.lineWidth = w; c.strokeStyle = col; c.stroke();
+  // a soft highlight along the lit side, and a shadow along the other
+  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, o = w * 0.22, s = nx + ny < 0 ? 1 : -1;
+  c.lineWidth = w * 0.3; c.strokeStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.moveTo(x0 + nx * o * s, y0 + ny * o * s); c.lineTo(x1 + nx * o * s, y1 + ny * o * s); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,0.18)'; c.beginPath(); c.moveTo(x0 - nx * o * s, y0 - ny * o * s); c.lineTo(x1 - nx * o * s, y1 - ny * o * s); c.stroke();
 }
 function text(c, s, x, y, size, col = '#fff', align = 'center', font = 'Bungee', outline = 6) {
   c.font = `${size}px ${font}, Impact, sans-serif`; c.textAlign = align; c.textBaseline = 'middle';

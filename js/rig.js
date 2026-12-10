@@ -71,17 +71,28 @@ function movePose(f, P) {
   }
   if (m.posefn) m.posefn(f, P, mf);
 }
+// blend toward the target pose so poses flow into each other instead of snapping
+function smoothPose(f, P) {
+  const q = f._pp; f._pp = P; if (!q || P.spin || q.spin || f.state === 'respawn') { f._pt = B.frame; return P; }
+  const k = f.state === 'move' ? 0.6 : f.state === 'hitstun' ? 0.7 : 0.35;
+  for (const key of ['aF', 'aB', 'lF', 'lB']) P[key] = [lerp(q[key][0], P[key][0], k), lerp(q[key][1], P[key][1], k)];
+  P.lean = lerp(q.lean, P.lean, k); P.crouch = lerp(q.crouch, P.crouch, k); P.wpn = lerp(q.wpn || 0, P.wpn || 0, k); P.bob = lerp(q.bob || 0, P.bob || 0, k);
+  return P;
+}
 // draw one fighter at its world position
 function drawFighter(c, f) {
   if (f.state === 'dead') return;
-  const ch = f.ch, P = poseOf(f), col = f.col;
-  c.save(); c.translate(f.x, f.y); if (f.hue) c.filter = `hue-rotate(${f.hue}deg)`;
+  const ch = f.ch, P = smoothPose(f, poseOf(f)), col = f.col;
+  c.save(); c.translate(f.x, f.y);
+  const filt = []; if (f.hue) filt.push(`hue-rotate(${f.hue}deg)`); if (f.flashT > 0) filt.push('brightness(2.6) saturate(0.3)'); if (filt.length) c.filter = filt.join(' ');
+  if (f.buffT > 0) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, -f.h / 2, f.h * 0.9 + Math.sin(B.frame * 0.3) * 6, (f.buffCol || '#ffd23a').startsWith('#') ? f.buffCol + '66' : f.buffCol); c.restore(); }
   if (f.state === 'respawn') { // the respawn halo-platform
     c.save(); c.globalAlpha = 0.9; poly(c, [[-44, 4], [44, 4], [30, 16], [-30, 16]], col[1], 4); c.globalCompositeOperation = 'lighter'; glow(c, 0, 8, 70, col[2] + ''); c.restore();
   }
   // a soft shadow on the ground beneath
   if ((f.invuln > 0 && B.frame % 6 < 3) || P.ghost) c.globalAlpha = 0.55;
   c.scale(f.face, 1);
+  if (f.sqT > 0) { const k = (f.sqT / 10) * f.sqK; c.scale(1 - k * 0.16, 1 + k * 0.2); }
   const sc = ch.scale || 1; c.scale(sc, sc);
   const legL = ch.leg, hipY = -legL * (1 - P.crouch * 0.45) - (P.bob || 0);
   const pivotY = -ch.h / sc / 2;
@@ -122,5 +133,6 @@ function drawFighter(c, f) {
     const k = clamp(f.shieldHP / 60, 0.25, 1), r = f.h * 0.62 * k;
     c.save(); c.globalAlpha = 0.45; c.fillStyle = col[1]; c.beginPath(); c.arc(f.x, f.cy, r, 0, TAU); c.fill(); c.globalAlpha = 0.9; c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); c.restore();
   }
+  if (f.reflectT > 0) { c.save(); c.globalAlpha = 0.5 + Math.sin(B.frame * 0.6) * 0.2; c.strokeStyle = '#bfefff'; c.lineWidth = 5; c.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * TAU + B.frame * 0.05, r = f.h * 0.62; c.lineTo(f.x + Math.cos(a) * r, f.cy + Math.sin(a) * r); } c.stroke(); c.globalAlpha = 0.18; c.fillStyle = '#9ad8ff'; c.fill(); c.restore(); }
   if (f.counter > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5; glow(c, f.x, f.cy, 70, '#9ad8ff'); c.restore(); }
 }

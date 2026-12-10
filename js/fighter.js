@@ -25,13 +25,14 @@ function drawFx(c) {
     else if (f.kind === 'beam') { c.globalCompositeOperation = 'lighter'; c.fillStyle = f.col; c.fillRect(f.x - f.w / 2 * (1 - k), f.y0, f.w * (1 - k), f.y1 - f.y0); c.fillStyle = '#fff'; c.fillRect(f.x - f.w / 6 * (1 - k), f.y0, f.w / 3 * (1 - k), f.y1 - f.y0); }
     else if (f.kind === 'ko') { c.globalCompositeOperation = 'lighter'; c.translate(f.x, f.y); c.rotate(f.a); const g = c.createLinearGradient(0, 0, 900, 0); g.addColorStop(0, f.col); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.lineTo(1400, -160 * (1 - k)); c.lineTo(1400, 160 * (1 - k)); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, 0); c.lineTo(1400, -40 * (1 - k)); c.lineTo(1400, 40 * (1 - k)); c.fill(); }
     else if (f.kind === 'draw') f.fn(c, f, k);
+    else if (f.kind === 'burst') { c.globalCompositeOperation = 'lighter'; c.translate(f.x, f.y); c.fillStyle = f.col; c.globalAlpha = (1 - k) * 0.9; c.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, rr2 = (i % 2 ? 0.35 : 1) * f.r * (0.6 + k * 0.8); c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } c.fill(); c.fillStyle = '#fff'; c.globalAlpha = 1 - k; c.beginPath(); c.arc(0, 0, f.r * 0.3 * (1 - k), 0, TAU); c.fill(); }
     c.restore();
   }
 }
 
 // ---------------- projectiles ----------------
 class Proj {
-  constructor(owner, o) { Object.assign(this, { x: 0, y: 0, vx: 0, vy: 0, r: 12, dmg: 5, kb: 3, kg: 0.4, ang: 35, life: 60, grav: 0, t: 0, dead: false, pierce: false, solid: true, hitset: new Set() }, o); this.owner = owner; this.face = o.face !== undefined ? o.face : owner.face; }
+  constructor(owner, o) { Object.assign(this, { x: 0, y: 0, vx: 0, vy: 0, r: 12, dmg: 5, kb: 3, kg: 0.4, ang: 35, life: 60, grav: 0, t: 0, dead: false, pierce: false, solid: true, hitset: new Set() }, o); this.owner = owner; this.face = o.face !== undefined ? o.face : owner.face; if (this.tag === undefined) this.tag = owner && owner.state === 'move' ? owner.moveName : null; }
   update() {
     this.t++; this.vy += this.grav; this.x += this.vx; this.y += this.vy;
     if (this.update2) this.update2(this);
@@ -41,9 +42,10 @@ class Proj {
     for (const f of B.fighters) {
       if (f === this.owner || !f.canBeHit() || this.hitset.has(f) || (this.owner.team && f.team === this.owner.team)) continue;
       if (circleRect(this.x, this.y, this.r, f.hurt())) {
+        if (f.reflectT > 0) { this.owner = f; this.vx = -this.vx * 1.2; this.vy = -this.vy * 0.5; this.face = -this.face; this.hitset = new Set([f]); this.t = Math.max(0, this.t - 20); this.dmg *= 1.2; this.tag = 's_down'; Audio_.shield(); ring(this.x, this.y, '#9ad8ff', 40, 10); return; }
         this.hitset.add(f);
         const dir = this.ang === 'away' ? sign(f.x - this.x) || this.face : sign(this.vx) || this.face;
-        f.takeHit(this.owner, { dmg: this.dmg, kb: this.kb, kg: this.kg, ang: this.ang === 'away' ? 40 : this.ang, dir, hitstop: 3, proj: true, col: this.col });
+        f.takeHit(this.owner, { dmg: this.dmg, kb: this.kb, kg: this.kg, ang: this.ang === 'away' ? 40 : this.ang, dir, hitstop: 3, proj: true, col: this.col, tag: this.tag, spike: this.spike });
         if (this.onHit) this.onHit(this, f);
         if (!this.pierce) { this.end(); return; }
       }
@@ -52,9 +54,9 @@ class Proj {
   end() { if (this.dead) return; this.dead = true; if (this.onEnd) this.onEnd(this); }
   draw(c) { if (this.drawFn) this.drawFn(c, this); else circle(c, this.x, this.y, this.r, this.col || '#fff', 3); }
 }
-function explode(owner, x, y, r, dmg, kb, kg, col = '#ffb040') {
+function explode(owner, x, y, r, dmg, kb, kg, col = '#ffb040', tag = null) {
   Audio_.boom(); B.shake = Math.max(B.shake, 10); sparks(x, y, 24, col, 12); ring(x, y, col, r * 1.2, 16); ring(x, y, '#fff', r * 0.7, 10);
-  for (const f of B.fighters) { if (!f.canBeHit() || (owner && f === owner && !owner.selfHurt)) continue; const h = f.hurt(); if (circleRect(x, y, r, h)) { const a = Math.atan2(-((h.y + h.h / 2) - y), Math.abs(f.x - x) + 1) * 180 / Math.PI; f.takeHit(owner, { dmg, kb, kg, ang: clamp(a, 25, 80), dir: sign(f.x - x) || 1, hitstop: 5 }); } }
+  for (const f of B.fighters) { if (!f.canBeHit() || (owner && f === owner && !owner.selfHurt)) continue; const h = f.hurt(); if (circleRect(x, y, r, h)) { const a = Math.atan2(-((h.y + h.h / 2) - y), Math.abs(f.x - x) + 1) * 180 / Math.PI; f.takeHit(owner, { dmg, kb, kg, ang: clamp(a, 25, 80), dir: sign(f.x - x) || 1, hitstop: 5, tag }); } }
 }
 function circleRect(cx, cy, r, b) { const nx = clamp(cx, b.x, b.x + b.w), ny = clamp(cy, b.y, b.y + b.h); return (cx - nx) ** 2 + (cy - ny) ** 2 <= r * r; }
 function solidAt(x, y, pad = 0) { for (const s of B.stage.solids) if (x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.h + pad) return s; return null; }
@@ -65,10 +67,13 @@ class Fighter {
   constructor(ch, slot, pad, opts = {}) {
     this.ch = ch; this.slot = slot; this.pad = pad; this.cpu = pad.src === 'cpu'; this.level = opts.level || 5; this.team = 0;
     this.col = opts.col || ch.cols; this.stocks = opts.stocks || 3; this.pct = 0; this.kos = 0; this.falls = 0; this.dmgDone = 0; this.lastHitBy = null;
-    this.w = ch.w; this.h = ch.h; this.respawnAt(slot); this.face = this.x < 0 ? 1 : -1; this.invuln = 0;
+    this.w = ch.w; this.h = ch.h; this.human = pad.src !== 'cpu';
+    this.loadout = Object.assign({ neutral: 0, side: 0, up: 0, down: 0 }, opts.loadout || {}); this.moves = Object.assign({}, ch.moves);
+    if (typeof LOADOUTS !== 'undefined' && LOADOUTS[ch.id]) for (const k in this.loadout) { const o = LOADOUTS[ch.id][k][this.loadout[k]]; if (o) this.moves['s_' + k] = o.move; }
+    this.respawnAt(slot); this.face = this.x < 0 ? 1 : -1; this.invuln = 0;
   }
   respawnAt(slot) { const sp = B.stage.spawns[slot % B.stage.spawns.length]; this.x = sp[0]; this.y = sp[1]; this.vx = 0; this.vy = 0; this.state = 'air'; this.st = 0; this.ground = null; this.jumps = this.ch.jumps; this.resetMisc(); }
-  resetMisc() { this.move = null; this.mf = 0; this.hitstun = 0; this.hitlag = 0; this.launched = false; this.helpless = false; this.airdodged = false; this.ledge = null; this.ledgeCd = 0; this.intang = 0; this.shieldHP = 60; this.ff = false; this.hitsets = {}; this.grabbed = null; this.grabber = null; this.armor = 0; this.charge = 0; this.counter = 0; this.var = {}; }
+  resetMisc() { this.move = null; this.mf = 0; this.hitstun = 0; this.hitlag = 0; this.launched = false; this.helpless = false; this.airdodged = false; this.ledge = null; this.ledgeCd = 0; this.intang = 0; this.shieldHP = 60; this.ff = false; this.hitsets = {}; this.grabbed = null; this.grabber = null; this.armor = 0; this.charge = 0; this.counter = 0; this.var = {}; this.buffT = 0; this.reflectT = 0; this.flashT = 0; this.sqT = 0; this.sqK = 0; this.lastTag = null; }
   get cy() { return this.y - this.h / 2; }
   hurt() { const crouch = this.state === 'crouch' ? 0.65 : 1, hh = this.h * crouch; return { x: this.x - this.w / 2, y: this.y - hh, w: this.w, h: hh }; }
   canBeHit() { return this.state !== 'dead' && this.state !== 'respawn' && this.intang <= 0 && this.invuln <= 0; }
@@ -81,8 +86,8 @@ class Fighter {
     this.in = p;
     if (this.state === 'dead') { this.st++; if (this.st > 70 && this.stocks > 0) { this.respawnAt(this.slot); this.x = 0 + (this.slot - 1.5) * 60; this.y = B.stage.respawnY; this.set('respawn'); this.invuln = 0; } return; }
     if (this.state === 'respawn') { this.st++; this.vx = 0; this.vy = 0; if (this.st > 200 || (this.st > 20 && (Math.abs(p.x) > 0.5 || p.y > 0.5 || p.jump || p.atk || p.spc))) { this.set('air'); this.invuln = 120; } return; }
-    if (this.hitlag > 0) { this.hitlag--; return; }
-    this.st++; if (this.intang > 0) this.intang--; if (this.invuln > 0) this.invuln--; if (this.ledgeCd > 0) this.ledgeCd--; if (this.armor > 0) this.armor--;
+    if (this.hitlag > 0) { this.hitlag--; if (this.flashT > 0) this.flashT--; return; }
+    this.st++; if (this.buffT > 0) this.buffT--; if (this.reflectT > 0) this.reflectT--; if (this.flashT > 0) this.flashT--; if (this.sqT > 0) this.sqT--; if (this.intang > 0) this.intang--; if (this.invuln > 0) this.invuln--; if (this.ledgeCd > 0) this.ledgeCd--; if (this.armor > 0) this.armor--;
     if (this.state !== 'shield' && this.shieldHP < 60) this.shieldHP = Math.min(60, this.shieldHP + 0.12);
     const S = this.state;
     if (S === 'grabbed') return;
@@ -123,7 +128,7 @@ class Fighter {
       if (hitAtk) {
         if (dirY < 0) return this.doMove('utilt');
         if (dirY > 0) return this.doMove('dtilt');
-        if (dirX) { this.face = dirX; return this.doMove(S === 'run' && this.ch.moves.dash ? 'dash' : 'ftilt'); }
+        if (dirX) { this.face = dirX; return this.doMove(S === 'run' && this.moves.dash ? 'dash' : 'ftilt'); }
         return this.doMove('jab');
       }
       if (dirY > 0 && this.ground.plat && this.pad.tapY() === 1) { this.ground = null; this.y += 4; this.var.dropT = 10; this.set('air'); return; }
@@ -152,7 +157,7 @@ class Fighter {
   drift(p, k) { const ch = this.ch, dx = Math.abs(p.x) > 0.25 ? p.x : 0; if (dx) this.vx = clamp(this.vx + dx * ch.airAcc * k, -ch.air * Math.max(k, 0.6), ch.air * Math.max(k, 0.6)); else this.vx *= 0.97; if (this.vy > 0 && this.pad.tapY() === 1 && !this.ff) { this.ff = true; this.vy = this.ch.ff; } }
   timedState(p) {
     const S = this.state, ch = this.ch;
-    if (S === 'jumpsquat') { if (this.st >= 4) { const full = p.jump || p.y < -0.6; this.vy = -(full ? ch.jump : ch.jump * 0.66); this.ground = null; this.set('air'); if (Math.abs(p.x) > 0.4) this.vx = clamp(this.vx + p.x * 2, -ch.air * 1.1, ch.air * 1.1); dust(this.x, this.y, 4); Audio_.jump(); } return; }
+    if (S === 'jumpsquat') { if (this.st >= 4) { const full = p.jump || p.y < -0.6; this.vy = -(full ? ch.jump : ch.jump * 0.66); this.ground = null; this.set('air'); if (Math.abs(p.x) > 0.4) this.vx = clamp(this.vx + p.x * 2, -ch.air * 1.1, ch.air * 1.1); dust(this.x, this.y, 4); Audio_.jump(); this.sqT = 10; this.sqK = 1; } return; }
     if (S === 'roll') { this.vx = this.st < 18 ? this.var.rollDir * 9 : this.vx * 0.6; if (this.st >= 24) { this.face = this.var.rollDir; this.set('idle'); } return; }
     if (S === 'spotdodge') { this.vx *= 0.7; if (this.st >= 20) this.set('idle'); return; }
     if (S === 'shieldstun') { this.vx *= 0.85; if (this.st >= this.var.ss) this.set(p.shd ? 'shield' : 'idle'); return; }
@@ -163,10 +168,10 @@ class Fighter {
   special(dx, dy) {
     if (dx) this.face = dx;
     const k = dy < 0 ? 'up' : dy > 0 ? 'down' : dx ? 'side' : 'neutral';
-    if (this.ch.moves['s_' + k]) this.doMove('s_' + k);
+    if (this.moves['s_' + k]) this.doMove('s_' + k);
   }
   doMove(name) {
-    const m = this.ch.moves[name]; if (!m) return;
+    const m = this.moves[name]; if (!m) return;
     if (m.once && this.var['used_' + name] && !this.ground) return;
     if (m.once) this.var['used_' + name] = true;
     this.move = m; this.moveName = name; this.mf = 0; this.hitsets = {}; this.charge = 0; this.set('move');
@@ -192,10 +197,10 @@ class Fighter {
       if (f === this || !f.canBeHit() || this.hitsets[grp].has(f) || (this.team && f.team === this.team)) continue;
       if (!circleRect(hx, hy, hb.r, f.hurt())) continue;
       this.hitsets[grp].add(f);
-      if (hb.grab) { if (f.state === 'shield' || f.ground) { this.startGrab(f); return; } continue; }
+      if (hb.grab) { if (hb.grabAir || f.state === 'shield' || f.ground) { this.startGrab(f); if (m.autoThrow) this.var.autoThrow = m.autoThrow; return; } continue; }
       if (hb.rehit) setTimeout(() => {}, 0);
       const ang = hb.ang === undefined ? 40 : hb.ang;
-      const res = f.takeHit(this, { dmg: hb.dmg, kb: hb.kb, kg: hb.kg, ang, dir: hb.back ? -this.face : this.face, hitstop: hb.hs, col: hb.col || this.col[2], spike: hb.spike, tag: hb.tag });
+      const res = f.takeHit(this, { dmg: hb.dmg, kb: hb.kb, kg: hb.kg, ang, dir: hb.back ? -this.face : this.face, hitstop: hb.hs, col: hb.col || this.col[2], spike: hb.spike, tag: this.moveName });
       if (res !== 'countered') { this.hitlag = res === 'shield' ? 3 : Math.floor(4 + hb.dmg * 0.35); if (m.onHit) m.onHit(this, f, hb); }
     }
     if (hb.rehit && B.frame % hb.rehit === 0) this.hitsets[grp] = new Set();
@@ -203,8 +208,8 @@ class Fighter {
   takeHit(src, h) {
     if (this.counter > 0 && src && !h.proj) { // a counter stance: strike back
       this.counter = 0; Audio_.hit(1); B.slow = 30; popText(this.x, this.y - this.h - 20, 'COUNTER!', '#9ad8ff', 32);
-      src.takeHit(this, { dmg: Math.max(10, h.dmg * 1.3), kb: 9, kg: 1.0, ang: 38, dir: sign(src.x - this.x) || this.face, hitstop: 10, col: '#9ad8ff' });
-      this.hitlag = 10; this.move = this.ch.moves.s_down; this.mf = 30; return 'countered';
+      src.takeHit(this, { dmg: Math.max(10, h.dmg * (this.var.counterMul || 1.3)), kb: 9, kg: 1.0, ang: 38, dir: sign(src.x - this.x) || this.face, hitstop: 10, col: '#9ad8ff', tag: 's_down' });
+      this.hitlag = 10; this.move = this.moves.s_down; this.mf = 30; return 'countered';
     }
     if (this.state === 'shield' && h.dmg < 99) {
       this.shieldHP -= h.dmg * 1.25; Audio_.shield(); sparks(this.x + sign(src ? src.x - this.x : 1) * 20, this.cy, 6, '#9ad8ff', 6);
@@ -214,28 +219,37 @@ class Fighter {
     }
     if (this.state === 'grabbed' && this.grabber) this.grabber.release();
     if (this.state === 'grabbing') this.release();
-    this.pct = Math.min(999, this.pct + h.dmg); this.lastHitBy = src; if (src) src.dmgDone += h.dmg;
-    let L = (h.kb + h.kg * this.pct * (0.25 + h.dmg * 0.02)) * 0.6 / (0.6 + 0.4 * this.ch.weight);
+    if (h.tag === undefined) h.tag = src && src.state === 'move' ? src.moveName : null;
+    let dm = 1, km = 1;
+    if (src && src.buffT > 0) { dm *= 1.25; km *= 1.12; }
+    if (src && !src.human && this.human) { const lv = src.level || 5; dm *= 0.6 + lv * 0.05; km *= 0.72 + lv * 0.032; } // low-level CPUs hit softer
+    const dmg = h.dmg * dm;
+    this.pct = Math.min(999, this.pct + dmg); this.lastHitBy = src; this.lastTag = h.tag; if (src) src.dmgDone += dmg;
+    let L = (h.kb + h.kg * this.pct * (0.25 + dmg * 0.02)) * 0.6 / (0.6 + 0.4 * this.ch.weight) * km;
     if (this.armor > 0 && L < 14) { this.hitlag = Math.floor(4 + h.dmg * 0.3); sparks(this.x, this.cy, 6, '#ffd070', 6); return 'armor'; }
     if (this.ground && this.state === 'crouch') L *= 0.8;
-    const a = h.ang * Math.PI / 180;
+    let a = h.ang * Math.PI / 180;
+    if (this.human && this.pad.cur && L > 10) { // directional influence: hold a direction to bend the launch angle a little
+      const ix = this.pad.cur.x * h.dir, iy = -this.pad.cur.y; a += clamp(ix * Math.sin(a) * -0.2 + iy * Math.cos(a) * 0.2, -0.22, 0.22); }
     this.vx = Math.cos(a) * L * h.dir; this.vy = -Math.sin(a) * L;
     if (h.spike) this.vy = Math.abs(this.vy) + 4;
     if (this.vy < -1.5 || h.spike) this.ground = null;
     this.hitstun = Math.min(90, Math.floor(L * 1.6 + 6)); this.launched = L > 20; this.move = null; this.ledge = null; this.ff = false; this.helpless = false; this.airdodged = false; this.jumps = Math.min(this.jumps, this.ch.jumps); this.set('hitstun');
-    this.hitlag = h.hitstop !== undefined ? h.hitstop + Math.floor(h.dmg * 0.35) : Math.floor(4 + h.dmg * 0.35);
+    this.hitlag = h.hitstop !== undefined ? h.hitstop + Math.floor(dmg * 0.35) : Math.floor(4 + dmg * 0.35); this.flashT = Math.min(this.hitlag, 5);
     const strong = clamp(L / 30, 0, 1);
     Audio_.hit(strong); sparks(this.x - h.dir * 10, this.cy, 6 + (strong * 20 | 0), h.col || '#ffd070', 6 + strong * 10); ring(this.x, this.cy, h.col || '#fff', 30 + strong * 50, 12);
-    B.shake = Math.max(B.shake, 3 + strong * 14); if (L > 32) { B.slow = 14; B.flash = 4; }
+    B.shake = Math.max(B.shake, 3 + strong * 14); if (L > 32) { B.slow = 14; B.flash = 4; B.punch = 1; } if (strong > 0.5) fxAdd({ kind: 'burst', x: this.x, y: this.cy, col: h.col || '#fff', life: 10, r: 40 + strong * 50 });
     return 'hit';
   }
   // ---------- grabs ----------
-  startGrab(f) { this.grabbed = f; f.grabber = this; f.move = null; f.set('grabbed'); f.vx = 0; f.vy = 0; this.set('grabbing'); this.var.gt = 0; Audio_.hit(0); }
+  startGrab(f) { this.var.autoThrow = null; this.grabbed = f; f.grabber = this; f.move = null; f.set('grabbed'); f.vx = 0; f.vy = 0; this.set('grabbing'); this.var.gt = 0; Audio_.hit(0); }
   release() { const f = this.grabbed; if (f) { f.grabber = null; if (f.state === 'grabbed') { f.set(f.ground ? 'idle' : 'air'); f.vx = -this.face * 4; } } this.grabbed = null; if (this.state === 'grabbing') this.set('idle'); }
   grabStep(p) {
     const f = this.grabbed; if (!f || f.state !== 'grabbed') { this.grabbed = null; this.set('idle'); return; }
     this.var.gt++; this.vx *= 0.7; f.x = this.x + this.face * (this.w / 2 + f.w / 2 - 6); f.y = this.y - 4; f.face = -this.face;
     const dx = Math.abs(p.x) > 0.5 ? sign(p.x) : 0, dy = Math.abs(p.y) > 0.5 ? sign(p.y) : 0;
+    const at = this.var.autoThrow;
+    if (at && this.var.gt > 10) { f.grabber = null; this.grabbed = null; f.state = 'idle'; this.var.autoThrow = null; f.takeHit(this, { dmg: at.dmg, kb: at.kb, kg: at.kg, ang: at.ang, dir: this.face, hitstop: 8, col: at.col, tag: at.tag }); ring(f.x, f.cy, at.col || this.col[1], 80, 16); B.shake = 10; this.var.lag = 12; this.set('land'); return; }
     if (this.var.gt > 8 && (dx || dy || this.var.gt > 70)) {
       let ang = 40, dir = this.face, dmg = 9, kb = 6, kg = 0.75;
       if (dy < 0) { ang = 88; dmg = 8; } else if (dy > 0) { ang = 70; dmg = 6; kb = 5; kg = 0.6; } else if (dx === -this.face) { dir = -this.face; ang = 40; dmg = 10; kg = 0.85; }
@@ -305,7 +319,7 @@ class Fighter {
     if (this.x < bz.l || this.x > bz.r || this.y > bz.b || (this.y < bz.t && (this.state === 'hitstun' || this.y < bz.t - 200))) this.die();
   }
   land(s) {
-    const S = this.state, hard = this.vy > 6;
+    const S = this.state, hard = this.vy > 6; if (this.vy > 3 && S !== 'hitstun') { this.sqT = 8; this.sqK = -clamp(this.vy / 14, 0.4, 1); }
     this.y = s.y; this.ground = s; this.jumps = this.ch.jumps; this.ff = false; this.airdodged = false; this.var.ledgeTimes = 0; for (const k in this.var) if (k.startsWith('used_')) this.var[k] = false;
     if (S === 'hitstun') { if (this.launched && this.vy > 9) { this.vy = -this.vy * 0.45; this.ground = null; sparks(this.x, this.y, 10, '#fff', 6); B.shake = Math.max(B.shake, 6); Audio_.land(); return; } this.vy = 0; return; }
     this.vy = 0;
@@ -321,7 +335,7 @@ class Fighter {
     Audio_.ko(); B.shake = 22; B.flash = 6;
     if (this.grabbed) this.release(); if (this.grabber) this.grabber.release();
     if (this.ledge) this.ledge.busy = null;
-    this.stocks--; this.falls++; if (this.lastHitBy && this.lastHitBy !== this) this.lastHitBy.kos++;
+    this.stocks--; this.falls++; if (this.lastHitBy && this.lastHitBy !== this) { this.lastHitBy.kos++; if (typeof onKO === 'function') onKO(this.lastHitBy, this, this.lastTag); }
     this.lastHitBy = null; this.pct = 0; this.resetMisc(); this.set('dead'); this.vx = 0; this.vy = 0; this.x = 0; this.y = -2000;
   }
 }

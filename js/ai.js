@@ -23,27 +23,31 @@ function aiThink(f) {
   }
   mem.t++;
   if (!tgt) return finish();
-  const dx = tgt.x - f.x, dy = tgt.cy - f.cy, adx = Math.abs(dx), think = Math.max(2, 16 - L * 1.6);
+  const dx = tgt.x - f.x, dy = tgt.cy - f.cy, adx = Math.abs(dx), think = Math.round(lerp(36, 3, (L - 1) / 8));
+  if (mem.cool > 0) mem.cool--;
   // react to an incoming attack
-  if (f.ground && tgt.state === 'move' && adx < 120 && Math.abs(dy) < 80 && Math.random() < L * 0.012) { if (Math.random() < 0.6) { mem.shieldT = 10 + (Math.random() * 10 | 0); o.shd = true; } else press('jump'); return finish(); }
+  if (f.ground && tgt.state === 'move' && adx < 120 && Math.abs(dy) < 80 && Math.random() < Math.max(0, L - 3) * 0.012) { if (Math.random() < 0.6) { mem.shieldT = 10 + (Math.random() * 10 | 0); o.shd = true; } else press('jump'); return finish(); }
   if (mem.t % Math.round(think) !== 0 && mem.plan) { Object.assign(o, mem.plan.hold || {}); if (mem.plan.jumpHold) o.jump = true; return finish(); }
   mem.plan = null;
+  if (L <= 3 && Math.random() < (4 - L) * 0.14) { mem.plan = { hold: { x: Math.random() < 0.5 ? 0 : pick([-0.5, 0.5]) } }; Object.assign(o, mem.plan.hold); return finish(); } // easy CPUs dawdle
   const reach = 60 + f.ch.arm, facing = sign(dx) || f.face, ranged = ['aurex', 'rook', 'zippa', 'boppo', 'saya', 'hexa', 'kestrel', 'grumm'].includes(f.ch.id);
   const tgtDefenceless = tgt.state === 'hitstun' || tgt.state === 'shieldbreak' || tgt.state === 'land';
-  if (tgt.state === 'shield' && adx < reach && f.ground && Math.random() < 0.4 + L * 0.05) { o.x = facing * 0.3; press('shd'); o.atk = !mem.last.atk; o.shd = true; return finish(); }
+  if (L >= 4 && tgt.state === 'shield' && adx < reach && f.ground && Math.random() < L * 0.06) { o.x = facing * 0.3; press('shd'); o.atk = !mem.last.atk; o.shd = true; return finish(); }
   if (adx < reach && Math.abs(dy) < 70) { // in range: attack
-    if (Math.random() < 0.25 + L * 0.07) {
+    if (mem.cool > 0) { o.x = L <= 4 ? -facing * 0.5 : 0; return finish(); }
+    if (Math.random() < 0.1 + L * 0.08) {
+      mem.cool = Math.round((10 - L) * 7);
       const r = Math.random();
       if (f.ground) { if (dy < -40) o.y = -1; else if (r < 0.3) o.x = facing; else if (r < 0.45) o.y = 1; else if (r < 0.6 && tgt.pct > 80) { o.x = facing; } else if (r < 0.72) { o.x = facing; o.atk = false; press('spc'); return finish(); } else if (r < 0.8) { o.y = 1; press('spc'); return finish(); }
         if (Math.sign(dx) !== f.face && !o.x) o.x = facing;
         press('atk'); }
       else { if (dy < -30) o.y = -1; else if (dy > 30) o.y = 1; else o.x = sign(dx) === f.face ? f.face : -f.face; press('atk'); }
-    } else if (Math.random() < 0.15 && f.ground) { mem.shieldT = 8; o.shd = true; }
+    } else if (L >= 3 && Math.random() < 0.02 * L && f.ground) { mem.shieldT = 8; o.shd = true; }
     return finish();
   }
-  if (tgtDefenceless && dy < -60 && adx < 120 && f.ground) { press('jump'); mem.plan = { jumpHold: true, hold: { x: facing } }; return finish(); }
+  if (L >= 5 && tgtDefenceless && dy < -60 && adx < 120 && f.ground) { press('jump'); mem.plan = { jumpHold: true, hold: { x: facing } }; return finish(); }
   // at range: sometimes shoot
-  if (ranged && f.ground && adx > 220 && Math.abs(dy) < 60 && Math.random() < 0.06 + L * 0.01) { o.x = 0; if (f.face !== facing) o.x = facing * 0.3; press('spc'); return finish(); }
+  if (ranged && f.ground && adx > 220 && Math.abs(dy) < 60 && Math.random() < 0.01 + L * 0.01) { mem.cool = Math.round((10 - L) * 6); o.x = 0; if (f.face !== facing) o.x = facing * 0.3; press('spc'); return finish(); }
   // approach
   o.x = facing * (adx > 200 ? 1 : 0.7);
   const nextX = f.x + o.x * 60; if (f.ground && (nextX < el + 20 || nextX > er - 20) && !(tgt.x < el || tgt.x > er)) o.x = 0;
