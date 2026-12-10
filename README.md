@@ -1,6 +1,6 @@
 # OMNICLASH
 
-A 2D platform fighter for 2 to 4 players (any mix of humans and CPUs). Rack up damage, then knock your rivals off the screen.
+A 2D platform fighter for 2 to 4 players (any mix of humans and CPUs). Rack up damage, then knock your rivals off the screen. 12 fighters, 48 special moves (36 to unlock), 5 stages.
 
 **Play:** open `index.html` in a browser. There's no build step and nothing to install. It works with keyboards, gamepads and phone touchscreens.
 
@@ -30,11 +30,23 @@ Every fighter has:
 
 On a phone, drag anywhere on the left half to move. The ATK, SPC, JUMP and SHLD buttons are on the right.
 
+## Special-move loadouts
+
+Each fighter has **three options for each special** (neutral, side, up and down). On the character select screen, pick a fighter, then press **Shield** or click **SPECIALS** to choose them.
+
+The first option in each row is unlocked from the start. To unlock the next one, **KO rivals using the option before it**: 3 KOs for neutral, side and down, and 2 for up. Progress is saved in your browser.
+
+Alternative specials include charged shots, beams, flamethrowers, boomerangs, mines and turrets, command grabs, teleports, hovers, counters, reflectors, heals and power-ups.
+
+## CPU levels
+
+CPUs range from **1–3 Easy** to **4–6 Normal** to **7–9 Hard**. The default is 3. Easy CPUs react slowly, pause between attacks, rarely shield and hit softer, so they won't take you apart in seconds.
+
 ## The fighters
 
-All eight are original characters.
+All twelve are original characters.
 
-| Fighter | Style | Specials |
+| Fighter | Style | Starting specials |
 |---|---|---|
 | **Aurex**, the Iron Paladin | Heavy power-armoured crusader | Bolt Volley, Chain Rush, Jump-Pack Ascent, Aegis Slam |
 | **Rook**, the Drop Trooper | Orbital shock trooper | Rifle Burst, Frag Grenade, Jet Booster, Orbital Beacon (a strike from orbit) |
@@ -44,6 +56,10 @@ All eight are original characters.
 | **Saya**, the Wandering Blade | Longest reach | Wind Slash (chargeable), Flash Step, Rising Moon, Counter |
 | **Hexa**, the Ember Witch | Floaty caster | Ember Orb (chargeable), Hex Bolt (homing), Blink, Rune Trap |
 | **Kestrel**, the Sky Ranger | Archer | Charged Arrow (aim up/down), Hook Shot, Gale Leap, Arrow Rain |
+| **Marrow**, the Skeleton Pirate | Light hard-hitter | Flintlock, Cutlass Lunge, Powder Keg, Barrel Bomb |
+| **Tanka**, the Mecha Pilot | Heavy battle suit | Missile Pod, Rocket Dash (armoured), Thrusters, Mech Stomp |
+| **Nova**, the Star Monk | Fast martial artist | Ki Blast, Flying Kick, Rising Dragon, Iron Body (counter) |
+| **Bramble**, the Forest Guardian | Long-reach heavyweight | Seed Shot, Vine Whip, Vine Swing, Thorn Trap |
 
 ## Stages
 
