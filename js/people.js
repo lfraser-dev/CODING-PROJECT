@@ -118,7 +118,7 @@ function gunModel(M, type, fl) {
   const g = (n, m, c, e = 0) => GL.draw(n, M4.mul(M, m), c, 1, e, 4);
     switch (type) {
       case 'pistol':
-        g('box', M4.TRS(0, .02, .22, 0, .16, .2, .55), '#2a2d33'); g('box', M4.TRS(0, -.14, .05, 0, .14, .3, .16), '#5a4232');
+        g('box', M4.TRS(0, .02, .22, 0, .16, .2, .55), '#4a505b'); g('box', M4.TRS(0, .1, .22, 0, .12, .04, .5), '#6c7380'); g('box', M4.TRS(0, -.14, .05, 0, .14, .3, .16), '#5a4232'); g('box', M4.TRS(0, -.06, .14, 0, .03, .1, .1), '#2a2d33');
         if (fl) g('sphere', M4.TRS(0, .02, .6, 0, .3, .3, .4), '#ffd27a', 1); break;
       case 'sniper':
         g('cyl', M4.chain(M4.T(0, 0, .6), M4.RX(Math.PI / 2), M4.S(.09, 1.7, .09)), '#15171c'); g('box', M4.TRS(0, -.02, -.05, 0, .16, .24, .8), '#6b4a2e');
@@ -160,38 +160,33 @@ function drawCockpit(car, base) {
   const D = (n, m, c, e = 0, mat = 4) => GL.draw(n, M4.mul(base, m), c, 1, e, mat);
   const paint = car.paint || car.color, dash = '#1d2026', trim = shadeHex(paint, .6), roof = ROOF_Y[car.style];
   // the bonnet stretching out ahead, and the dash kept well below your eyeline
-  D('box', M4.chain(M4.T(0, ey - .62, ez + 2.3), M4.RX(.08), M4.S(1.9, .12, 2.4)), paint, 0, GL.MAT.GLOSS);
-  D('box', M4.TRS(0, ey - .62, ez + 3.55, 0, 1.6, .1, .12), shadeHex(paint, .7), 0, GL.MAT.GLOSS);
   D('box', M4.TRS(0, ey - .64, ez + 1.0, 0, 2.0, .18, .4), dash);
   D('box', M4.TRS(0, ey - .54, ez + .97, 0, 1.96, .03, .36), '#2b2f37');
   D('box', M4.TRS(0, ey - .55, ez + 1.17, 0, 2.0, .03, .03), trim);
-  // two dials: speed and revs, glowing
-  const sp = speedOf(car), dz = ez + .86, dy = ey - .5;
-  for (const [ox, val, max] of [[-.1, sp * 3.6, 220], [.1, (car.throttle > 0 ? .45 + .5 * (sp % 18) / 18 : .12), 1]]) {
-    const R = M4.chain(M4.T(dx + ox, dy, dz), M4.RX(-.6));
-    GL.draw('cyl', M4.chain(M4.mul(base, R), M4.RX(-Math.PI / 2), M4.S(.16, .02, .16)), '#0b0d12', 1, 0, 4);
-    for (let k = 0; k <= 8; k++) { const a = -2.2 + k / 8 * 4.4; GL.draw('box', M4.chain(M4.mul(base, R), M4.T(Math.sin(a) * .065, Math.cos(a) * .065, -.012), M4.RZ(-a), M4.S(.004, .014, .004)), '#e6eaf0', 1, .6, 0); }
-    const a = -2.2 + Math.min(1, val / max) * 4.4;
-    GL.draw('box', M4.chain(M4.mul(base, R), M4.T(Math.sin(a) * .03, Math.cos(a) * .03, -.016), M4.RZ(-a), M4.S(.006, .06, .004)), '#ff3b2f', 1, .9, 0);
-  }
-  // the wheel, low down, turning with your hands on it
-  const W = M4.chain(M4.T(dx, ey - .36, ez + .58), M4.RX(-.55), M4.RZ(-(car.steer || 0) * 1.6));
-  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; D('box', M4.mul(W, M4.TRS(Math.cos(a) * .17, Math.sin(a) * .17, 0, 0, .075, .075, .04)), '#15171c'); }
-  D('box', M4.mul(W, M4.TRS(0, 0, .01, 0, .32, .035, .03)), '#2a2d33'); D('cyl', M4.chain(W, M4.RX(Math.PI / 2), M4.S(.09, .04, .09)), trim);
+  // the wheel: a slim rim with three spokes, low in the view, turning with your hands on it
+  const W = M4.chain(M4.T(dx, ey - .37, ez + .56), M4.RX(-.62), M4.RZ(-(car.steer || 0) * 1.6));
+  const RIM = .15, K = 28;
+  for (let k = 0; k < K; k++) { const a = k / K * Math.PI * 2; D('box', M4.mul(W, M4.chain(M4.T(Math.cos(a) * RIM, Math.sin(a) * RIM, 0), M4.RZ(a), M4.S(.028, 2 * Math.PI * RIM / K + .004, .03))), '#17191e'); }
+  for (const a of [Math.PI / 2 + .15, -Math.PI / 2 - .15, 0]) D('box', M4.mul(W, M4.chain(M4.RZ(a), M4.T(RIM / 2, 0, .005), M4.S(RIM, .02, .015))), '#2c3038');
+  D('cyl', M4.chain(W, M4.RX(Math.PI / 2), M4.S(.07, .03, .07)), trim);
   for (const s2 of [-1, 1]) {
-    const a = s2 > 0 ? -.25 : Math.PI + .25, hx = Math.cos(a) * .17, hy = Math.sin(a) * .17;
-    const hand = M4.xform(M4.mul(base, W), hx, hy, -.02), sh = M4.xform(base, dx + s2 * .24, ey - .55, ez - .05);
-    GL.draw('sphere', M4.TRS(hand[0], hand[1], hand[2], 0, .065, .065, .065), car.skin || SKINS[car.id % 5], 1, 0, 4);
+    const a = s2 > 0 ? .15 : Math.PI - .15, hx = Math.cos(a) * RIM, hy = Math.sin(a) * RIM;
+    const hand = M4.xform(M4.mul(base, W), hx, hy, -.015), sh = M4.xform(base, dx + s2 * .24, ey - .62, ez - .1);
+    GL.draw('sphere', M4.TRS(hand[0], hand[1], hand[2], 0, .05, .05, .05), car.skin || SKINS[car.id % 5], 1, 0, 4);
     const h = [hand[0], hand[1], hand[2]], q = [sh[0], sh[1], sh[2]], d = v3.sub(h, q), l = v3.len(d), m = v3.mul(v3.add(h, q), .5);
-    GL.draw('sphere', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.075, .075, l)), car.color, 1, 0, 4);
+    GL.draw('sphere', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.06, .06, l)), car.color, 1, 0, 4);
   }
+  // a small digital speedo on the dash, to the side of the wheel
+  D('box', M4.chain(M4.T(dx + .32, ey - .5, ez + .9), M4.RX(-.5), M4.S(.16, .06, .01)), '#0b0d12');
+  const spd = Math.min(1, speedOf(car) / 60);
+  D('box', M4.chain(M4.T(dx + .32 - .075 + .075 * spd, ey - .5, ez + .894), M4.RX(-.5), M4.S(.15 * spd + .002, .035, .004)), spd > .8 ? '#ff3b2f' : '#3ddc84', 1);
   if (roof) { // thin pillars out at the edges, and a mirror: a frame for the view, not a wall
     for (const s2 of [-1, 1]) {
-      const a = M4.xform(base, s2 * 1.0, ey - .55, ez + 1.2), b = M4.xform(base, s2 * .92, ey + .36, ez + .3);
+      const a = M4.xform(base, s2 * 1.04, ey - .55, ez + 1.15), b = M4.xform(base, s2 * .96, ey + .42, ez + .3);
       const A = [a[0], a[1], a[2]], Bp = [b[0], b[1], b[2]], d = v3.sub(Bp, A), l = v3.len(d), m = v3.mul(v3.add(A, Bp), .5);
-      GL.draw('box', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.05, .04, l)), dash, 1, 0, 4);
+      GL.draw('box', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.03, .03, l)), dash, 1, 0, 4);
     }
-    D('box', M4.TRS(0, ey + .36, ez + .3, 0, 1.84, .03, .05), dash);
+    D('box', M4.TRS(0, ey + .42, ez + .3, 0, 1.92, .025, .04), dash);
   }
 }
 
@@ -199,15 +194,17 @@ function drawCockpit(car, base) {
 function drawViewmodel(car, eye, look) {
   if (!car.gun) return;
   const f = v3.norm(v3.sub(look, eye)), r = v3.norm(v3.cross(f, [0, 1, 0])), u = v3.cross(r, f), lft = v3.mul(r, -1);
-  const kick = (car.flashT || 0) / .12, bob = Math.sin(G.clock * 7) * .006 * Math.min(1, speedOf(car) / 20);
-  const P = v3.add(eye, v3.add(v3.add(v3.mul(r, .2), v3.mul(u, -.17 + bob + kick * .02)), v3.mul(f, .62 - kick * .06)));
+  const kick = (car.flashT || 0) / .12, bob = Math.sin(G.clock * 7) * .004 * Math.min(1, speedOf(car) / 20);
+  const P = v3.add(eye, v3.add(v3.add(v3.mul(r, .15), v3.mul(u, -.12 + bob + kick * .012)), v3.mul(f, .5 - kick * .04)));
   const M = new Float32Array([lft[0], lft[1], lft[2], 0, u[0], u[1], u[2], 0, f[0], f[1], f[2], 0, P[0], P[1], P[2], 1]);
-  const Mk = M4.mul(M, M4.RX(-kick * .25));
-  gunModel(M4.mul(Mk, M4.S(.5, .5, .5)), car.gun.type, car.flashT > 0);
+  // turned in a little towards the crosshair so you see the side of the gun, kicking up when it fires
+  const Mk = M4.chain(M, M4.RY(.12), M4.RZ(-.08), M4.RX(-kick * .3));
+  gunModel(M4.mul(Mk, M4.S(.3, .3, .3)), car.gun.type, car.flashT > 0);
   const skin = (car.look && car.look.skin2) || SKINS[1], sleeve = shadeHex(car.color, .75);
-  GL.draw('sphere', M4.mul(Mk, M4.TRS(0, -.07, .02, 0, .065, .065, .065)), skin, 1, 0, 4);
-  GL.draw('sphere', M4.mul(Mk, M4.TRS(.015, -.035, .17, 0, .06, .06, .06)), skin, 1, 0, 4);
-  GL.draw('sphere', M4.mul(Mk, M4.TRS(-.03, -.15, -.14, .2, .08, .08, .26)), sleeve, 1, 0, 4);
+  GL.draw('sphere', M4.mul(Mk, M4.TRS(0, -.05, -.01, 0, .036, .043, .043)), skin, 1, 0, 4);          // hand on the grip
+  GL.draw('sphere', M4.mul(Mk, M4.TRS(.01, -.025, .1, 0, .032, .032, .036)), skin, 1, 0, 4);       // other hand under the barrel
+  GL.draw('sphere', M4.mul(Mk, M4.TRS(-.015, -.095, -.11, .2, .045, .045, .15)), sleeve, 1, 0, 4);
+  GL.draw('sphere', M4.mul(Mk, M4.TRS(.045, -.075, .0, .1, .037, .037, .12)), sleeve, 1, 0, 4);
 }
 
 // little stars going round a knocked-out head

@@ -287,7 +287,14 @@ function aiDrive(car, world, t, dt) {
   const a = pick(near - 2), b = pick(near - 1);
   let tx = (a[0] + b[0]) / 2, tz = (a[1] + b[1]) / 2;
   let dx = tx - car.x, dz = tz - car.z; const dl = Math.hypot(dx, dz) || 1;
-  tx += -dz / dl * ai.offset; tz += dx / dl * ai.offset;
+  const ahead = world.track.info(pick(pts.length - 1)[0], pick(pts.length - 1)[1]), here0 = world.track.info(car.x, car.z);
+  const onLog = (ahead && ahead.p.roller >= 0) || (here0 && here0.p.roller >= 0);
+  if (!onLog) { tx += -dz / dl * ai.offset; tz += dx / dl * ai.offset; }
+  else { // line up with the log's own axis well before getting on, and aim along it
+    const ro = world.track.rollers[(ahead && ahead.p.roller >= 0 ? ahead : here0).p.roller], hl = Math.hypot(ro.tx, ro.tz), ux = ro.tx / hl, uz = ro.tz / hl;
+    const along = Math.max(0, Math.min(ro.len * hl, (car.x - ro.ax) * ux + (car.z - ro.az) * uz + 14));
+    tx = ro.ax + ux * along; tz = ro.az + uz * along;
+  }
   dx = tx - car.x; dz = tz - car.z;
   const diff = wrapA(Math.atan2(dx, dz) - h);
   let steer = -Math.max(-1, Math.min(1, diff * 2.6 / (1 + sp / 22))) + car.w[1] * .3 + Math.sin(t * 2.1 + ai.seed) * ai.noise;
@@ -295,7 +302,8 @@ function aiDrive(car, world, t, dt) {
   if (here && here.p.roller >= 0) { // stay on top of the log
     const ro = world.track.rollers[here.p.roller], hl = Math.hypot(ro.tx, ro.tz);
     const latV = car.vel[0] * ro.tz / hl - car.vel[2] * ro.tx / hl;
-    steer = Math.max(-1, Math.min(1, here.lat * .22 + latV * .12 + (-diff * .5)));
+    const dAx = wrapA(Math.atan2(ro.tx, ro.tz) - h);   // line up with the drum itself, not the road under it
+    steer = Math.max(-1, Math.min(1, here.lat * .3 + latV * .2 - dAx * 1.2));
   }
   // how sharp is the road ahead?
   const far = pick(pts.length - 1), vh = sp > 3 ? Math.atan2(car.vel[0], car.vel[2]) : h;
@@ -412,7 +420,7 @@ function drawCar(car, world) {
   const C = (m, col, mat = 4, emis = 0) => GL.draw('cyl', m, col, 1, emis, mat);
   const style = car.style || 0, mesh = carMeshes()[style];
   const gold = paint === '#ffd23b';
-  if (car === G.follow && G.fpMode === 'car') { drawCrew(car, base); return; }   // in the driver's seat: just the cockpit
+  if (car === G.follow && G.fpMode === 'car') { GL.draw(mesh.body, base, paint, 1, gold ? .25 : 0, GL.MAT.GLOSS); drawCrew(car, base); return; }   // in the driver's seat: the shell (seen from inside, only the bonnet shows) and the cockpit
   GL.draw(mesh.body, base, paint, 1, gold ? .25 : 0, GL.MAT.GLOSS);
   if (mesh.glass) GL.draw(mesh.glass, base, '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
   if (style !== 5) B(P(0, -.36, 0, 1.7, .12, 3.6), black, 0);                    // underbody

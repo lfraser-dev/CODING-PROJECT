@@ -186,6 +186,11 @@
     #big { position: fixed; top: 38%; left: 0; right: 0; text-align: center; font-family: Bungee, Impact, sans-serif; font-size: 72px; color: #fff; text-shadow: 0 6px 0 rgba(0,0,0,.35), 0 0 30px rgba(0,0,0,.3); }
     #big small { display: block; font-size: 24px; margin-top: 6px; }
     #speed { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); font-family: Bungee, Impact, sans-serif; font-size: 30px; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+    /* in the cockpit the speed and health move up to the right so the wheel and road stay clear */
+    body.fp #speed { left: auto; right: 24px; bottom: 132px; transform: none; font-size: 24px; }
+    body.fp #hp { left: auto; right: 24px; bottom: 118px; transform: none; width: 170px; }
+    body.fp #keys { opacity: .55; }
+    body.fpgun #speed, body.fpgun #hp, body.fpgun #keys { opacity: 0; }
     #keys { position: fixed; bottom: 14px; right: 14px; padding: 7px 10px; font-size: 12px; opacity: .8; max-width: 260px; line-height: 1.7; }
     #speedlines { opacity: 0; background: repeating-conic-gradient(from 0deg at 50% 52%, rgba(255,255,255,0) 0deg 3deg, rgba(255,255,255,.55) 3deg 3.25deg);
       -webkit-mask-image: radial-gradient(ellipse at 50% 52%, transparent 38%, black 78%); mask-image: radial-gradient(ellipse at 50% 52%, transparent 38%, black 78%); }
@@ -349,7 +354,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-10-k';
+    window.BUILD = '2026-12-10-l';
     for (const f of ['gl', 'track', 'pieces', 'cars', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
   </script>

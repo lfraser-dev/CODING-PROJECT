@@ -984,30 +984,47 @@ function updateCamera(dt, aspect) {
     let eye = [f.pos[0] - sx * dist, f.pos[1] + hgt, f.pos[2] - sz * dist], look = [f.pos[0] + sx * 5, f.pos[1] + 1.2, f.pos[2] + sz * 5];
     let up = [0, 1, 0], fov = 60 + Math.min(18, sp * .38);
     G.fpMode = null;
+    // a steadied copy of the car's facing for the cockpit, so the suspension doesn't shake the view
+    const kf = 1 - Math.exp(-dt * 14), ku = 1 - Math.exp(-dt * 7);
+    const fwNow = qrot(f.q, [0, 0, 1]), upNow = v3.norm(v3.add(v3.mul(qrot(f.q, [0, 1, 0]), .7), [0, .3, 0]));
+    G.sFw = G.sFw && G.fpWas ? v3.norm(v3.add(G.sFw, v3.mul(v3.sub(fwNow, G.sFw), kf))) : fwNow;
+    G.sUp = G.sUp && G.fpWas ? v3.norm(v3.add(G.sUp, v3.mul(v3.sub(upNow, G.sUp), ku))) : upNow;
+    const aimingMe = f.human && f.gun && f.aiming && G.aimHeld;
     if (mode === 2 && f.alive) {
       const st = SEATS[f.style] || SEATS[0];
-      if (f.human && f.gun && f.aiming && G.aimHeld) { // looking down the co-driver's gun
+      if (aimingMe) {                                     // looking down the co-driver's gun, with mouse-look
         const c = coSeat(f);
         eye = v3.add(f.pos, qrot(f.q, [c[0] + .45, c[1] + 1.02 * st.sc + .45, c[2] + .35]));
-        const [mx, my] = G.mouse || [innerWidth / 2, innerHeight / 2];
-        const yaw = heading(f) - (mx / innerWidth - .5) * 2.4, pitch = -(my / innerHeight - .5) * 1.1 + .03;
+        let yaw, pitch;
+        if (document.pointerLockElement) { yaw = Math.atan2(G.sFw[0], G.sFw[2]) + G.fpYaw; pitch = G.fpPitch + .03; }
+        else { const [mx, my] = G.mouse || [innerWidth / 2, innerHeight / 2]; yaw = Math.atan2(G.sFw[0], G.sFw[2]) - (mx / innerWidth - .5) * 2.4; pitch = -(my / innerHeight - .5) * 1.1 + .03; }
         look = v3.add(eye, [Math.sin(yaw) * Math.cos(pitch) * 10, Math.sin(pitch) * 10, Math.cos(yaw) * Math.cos(pitch) * 10]);
-        fov = f.gun.type === 'sniper' ? 22 : 66; G.fpMode = 'gun';
+        fov = f.gun.type === 'sniper' ? 20 : 64; G.fpMode = 'gun';
       } else {                                            // the driver's seat
-        const fw = qrot(f.q, [0, 0, back]);
-        up = qrot(f.q, [0, 1, 0]);
+        const fw = v3.mul(G.sFw, back);
+        up = G.sUp;
         eye = v3.add(f.pos, qrot(f.q, [-st.x, st.y + 1.0 * st.sc + .08, st.z + .1]));
-        look = v3.add(eye, v3.sub(v3.mul(fw, 10), v3.mul(up, .45)));
-        fov = 76 + Math.min(10, sp * .2); G.fpMode = back > 0 ? 'car' : null;
+        look = v3.add(eye, v3.sub(v3.mul(fw, 10), v3.mul(up, .55)));
+        fov = 74 + Math.min(10, sp * .2); G.fpMode = back > 0 ? 'car' : null;
       }
+    } else if (aimingMe) {                                // aiming in third person: over the co-driver's shoulder
+      const side = qrot(f.q, [1, 0, 0]), fw = [sx, 0, sz];
+      eye = [f.pos[0] + side[0] * 2.4 - fw[0] * 5.5, f.pos[1] + 2.4, f.pos[2] + side[2] * 2.4 - fw[2] * 5.5];
+      look = [f.pos[0] + side[0] * 1.2 + fw[0] * 25, f.pos[1] + 1.4, f.pos[2] + side[2] * 1.2 + fw[2] * 25];
+      fov = 54;
     }
+    G.fpWas = mode === 2;
+    G.fpZoom = G.fpMode === 'gun' && f.gun.type === 'sniper';
     const g = G.world.groundAt(eye[0], eye[2]); if (isFinite(g) && mode !== 2) eye[1] = Math.max(eye[1], g + 1.5);
     want = { eye, look, fov, up };
     focus = [f.pos[0] + sx * 25, f.pos[1], f.pos[2] + sz * 25]; radius = 70;
   }
   const racing = G.phase === 'race' || G.phase === 'countdown';
-  const snap = racing && (G.camMode === 2 || G.lookBack !== G.wasBack);
+  if ((G.phase !== 'race' || G.fpMode !== 'gun') && document.pointerLockElement) document.exitPointerLock();
+  document.body.classList.toggle('fp', !!G.fpMode); document.body.classList.toggle('fpgun', G.fpMode === 'gun');
+  let snap = racing && (G.camMode === 2 || G.lookBack !== G.wasBack);
   G.wasBack = G.lookBack;
+  if (G.camOverride) { want = { fov: 60, ...G.camOverride }; snap = true; }   // for testing
   const k = snap ? 1 : racing ? 1 - Math.exp(-dt * 12) : G.phase === 'place' || G.phase === 'garage' ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 4);
   for (let i = 0; i < 3; i++) { G.cam.eye[i] += (want.eye[i] - G.cam.eye[i]) * k; G.cam.look[i] += (want.look[i] - G.cam.look[i]) * k; }
   G.cam.up = want.up || [0, 1, 0];
@@ -1157,10 +1174,20 @@ function bindInput() {
   setInterval(() => { const g = gamepad(); G.lookBack = G.keys.has('KeyC') || !!(g && g.buttons[3] && g.buttons[3].pressed); }, 30);
   addEventListener('blur', () => { G.keys.clear(); G.rmb = false; });
   const cv = $('game');
-  addEventListener('mousemove', e => { G.mouse = [e.clientX, e.clientY]; if (G.phase === 'place') G.cursor = screenToWorld(e.clientX, e.clientY); });
+  // first-person gunner: lock the mouse and turn the view with it, like any shooter
+  const fpLock = () => { if (G.phase === 'race' && G.camMode === 2 && !document.pointerLockElement) { G.fpYaw = 0; G.fpPitch = 0; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } };
+  addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) fpLock(); });
+  addEventListener('mousemove', e => {
+    if (document.pointerLockElement) {
+      const k = .0026 * (G.fpZoom ? .35 : 1);
+      G.fpYaw = Math.max(-1.5, Math.min(1.5, (G.fpYaw || 0) - e.movementX * k));
+      G.fpPitch = Math.max(-.4, Math.min(.55, (G.fpPitch || 0) - e.movementY * k));
+      return;
+    }
+    G.mouse = [e.clientX, e.clientY]; if (G.phase === 'place') G.cursor = screenToWorld(e.clientX, e.clientY); });
   addEventListener('mouseup', e => { if (e.button === 2) G.rmb = false; });
   cv.addEventListener('mousedown', e => {
-    if (G.phase === 'race') { if (e.button === 2) G.rmb = true; else if (e.button === 0) G.fireQ = true; return; }
+    if (G.phase === 'race') { if (e.button === 2) { G.rmb = true; fpLock(); } else if (e.button === 0) G.fireQ = true; return; }
     if (G.phase !== 'place') return;
     G.cursor = screenToWorld(e.clientX, e.clientY);
     if (e.button === 2) { G.rot++; SFX.hover(); } else if (e.button === 0) tryHumanPlace();

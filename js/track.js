@@ -42,7 +42,7 @@ const TRACKS = [
     pts: [[0,0,0,15],[0,80,0,15],[40,150,-4,15],[110,170,-8,15],[170,130,-10,14],[180,60,-12,14],[230,0,-14,15],[310,-10,-14,15],
       [360,40,-10,15],[360,120,-6,15],[320,190,-4,15],[350,260,-2,16],[430,270,0,16],[490,230,2,16]],
     jumps: [[.35, 0], [.6, 5], [.9, 0]],
-    sections: [['ice', .06, .3], ['ice', .38, .56], ['spin', .66, 0], ['roller', .76, 0], ['ice', .8, .88]],
+    sections: [['ice', .06, .3], ['roller', .42, 0], ['ice', .52, .62], ['spin', .7, 0], ['ice', .8, .88]],
   },
   {
     name: 'Canyon Rush', desc: 'A narrow bridge, a log roller, a wall ride, an icy bobsled and a drop.',
@@ -112,14 +112,18 @@ function buildTrack(def) {
 
   // 3. sections
   const boulders = [];
-  T0: for (const [type, f0, f1] of def.sections || []) {
+  // stretches of road (ice, wall rides, bouncy castles) go down first, then the rides find a clear spot that doesn't overlap them
+  const PLACED = ['spin', 'roller', 'drawbridge'];
+  const order = (def.sections || []).slice().sort((a, b) => PLACED.includes(a[0]) - PLACED.includes(b[0]));
+  T0: for (const [type, f0, f1] of order) {
     if (type === 'boulder') { boulders.push({ s0: f0 * L, s1: f1 * L }); continue; }
     if (type === 'spin' || type === 'roller' || type === 'drawbridge') {
       const key = type === 'drawbridge' ? 'db' : type;
       const c = idx(f0), len = type === 'drawbridge' ? 18 : 34; let best = -1, bt = Infinity;
       for (let i = Math.max(40, c - 60); i <= Math.min(N - 60, c + 60); i++) {
         if (nearJump(S[i].s, KICK + 50, GAP + 30) || nearJump(S[i + len].s, KICK + 50, GAP + 30)) continue;
-        let busy = false; for (let k = i - 12; k <= i + len + 12; k++) if (S[k] && (S[k].spin >= 0 || S[k].roller >= 0 || S[k].db >= 0)) busy = true;
+        let busy = false;
+        for (let k = i - 16; k <= i + len + 16; k++) { const q = S[k]; if (q && (q.spin >= 0 || q.roller >= 0 || q.db >= 0 || q.pipe || q.bouncy || q.bankMul > 1)) busy = true; }
         if (busy) continue;
         const t = turnOver(i, i + len) + Math.abs(i - c) * .001; if (t < bt) { bt = t; best = i; }
       }
@@ -236,7 +240,7 @@ function buildTrack(def) {
     const lo = Math.max(0, b - 9), hi = Math.min(N - 1, b + 9);
     for (let i = lo; i <= hi; i++) { const dx = x - S[i].x, dz = z - S[i].z, d = dx * dx + dz * dz; if (d < bd) { bd = d; b = i; } }
     const p = S[b], dx = x - p.x, dz = z - p.z;
-    const along = dx * p.tx + dz * p.tz, lat = dx * p.tz - dz * p.tx, al = Math.abs(lat);
+    const along = dx * p.tx + dz * p.tz; let lat = dx * p.tz - dz * p.tx, al = Math.abs(lat);
     const q = along > 0 ? S[Math.min(N - 1, b + 1)] : S[Math.max(0, b - 1)];
     const f = Math.min(1, Math.abs(along) / 2), yc = p.y + (q.y - p.y) * f;
     const bank = p.spin >= 0 ? T.spinBank(p, T.time) : p.bank + (q.bank - p.bank) * f;
@@ -250,10 +254,14 @@ function buildTrack(def) {
       else if (u1 >= 0 && u1 < reach) y = d.y + u1 * ta;
       else if (u0 >= 0 && u1 >= 0) gap = true;
     }
-    if (p.roller >= 0) {
-      const ro = T.rollers[p.roller], u = Math.max(0, Math.min(1, ((x - ro.ax) * ro.tx + (z - ro.az) * ro.tz) / Math.max(1, ro.len * Math.hypot(ro.tx, ro.tz))));
-      if (al > ro.R * .52) gap = true;
-      else y = ro.ay + (ro.by - ro.ay) * u + Math.sqrt(ro.R * ro.R - al * al);
+    if (p.roller >= 0) { // the drum is a straight cylinder: measure everything from its own axis, not the road's centre line
+      const ro = T.rollers[p.roller], hl = Math.hypot(ro.tx, ro.tz), ux = ro.tx / hl, uz = ro.tz / hl, Lh = ro.len * hl;
+      const ax = (x - ro.ax) * ux + (z - ro.az) * uz, d = (x - ro.ax) * uz - (z - ro.az) * ux, u = Math.max(0, Math.min(1, ax / Lh));
+      if (ax >= 0 && ax <= Lh) {   // past either end it's just the road leading on and off
+        lat = d; al = Math.abs(d);
+        if (al > ro.R * .52) gap = true;
+        else y = ro.ay + (ro.by - ro.ay) * u + Math.sqrt(ro.R * ro.R - al * al);
+      }
     }
     return { b, p, s: p.s + along, lat, al, along, y, inside: !ends && !gap && al < p.E, road: !ends && !gap && al < p.w, gap };
   };

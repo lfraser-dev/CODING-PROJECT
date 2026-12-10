@@ -728,12 +728,15 @@ class World {
       const a = S[i], b = S[i + 1];
       if (a.gap || b.gap || a.roller >= 0 || (a.db >= 0 && b.db >= 0)) continue;
       const sp = a.spin >= 0 ? a.spin : -1, dst = sp >= 0 ? spinDecor[sp] : d;
-      if (a.pipe > .5 && i % 10 === 0) { // slalom gates down the icy halfpipe
-        const sg = (i / 10) % 2 ? 1 : -1, [x, y, z] = edge(a, sg * a.w * .32), col = sg > 0 ? '#ff3b4f' : '#2f8cff';
-        add('cyl', M4.TRS(x, y + 1.6, z, 0, .3, 3.2, .3), '#f2f2f2');
-        add('cyl', M4.TRS(x, y + .15, z, 0, .9, .3, .9), '#2a2d33');
-        this.addStatic(x, z, .4, y - 2, y + 3.4);
-        add('box', M4.TRS(x - a.tz * sg * .7, y + 2.7, z + a.tx * sg * .7, a.ang + Math.PI / 2, 1.4, .9, .06), col);
+      if (a.pipe >= 1 && i % 10 === 0 && i > 8 && i < N - 9 && S[i - 8].pipe >= 1 && S[i + 8].pipe >= 1) { // slalom gates down the icy halfpipe
+        const sg = (i / 10) % 2 ? 1 : -1, lat = sg * a.w * .32, [x, y, z] = edge(a, lat), col = sg > 0 ? '#ff3b4f' : '#2f8cff';
+        const yLow = Math.min(edge(a, lat - .45)[1], edge(a, lat + .45)[1]), top = y + 3.2;
+        add('cyl', M4.TRS(x, (yLow - .3 + top) / 2, z, 0, .26, top - yLow + .3, .26), '#f2f2f2');     // pole, planted in the ice
+        add('cyl', M4.TRS(x, yLow + .05, z, 0, .55, .5, .55), '#2a2d33');                             // weighted foot, sunk into the slope
+        add('cyl', M4.TRS(x, top + .04, z, 0, .3, .08, .3), col);
+        const yaw = Math.atan2(a.tx, a.tz), fx = -a.tz * sg * .72, fz = a.tx * sg * .72;               // flag hangs off the pole towards the middle
+        add('box', M4.TRS(x + fx, top - .5, z + fz, yaw, 1.3, .9, .05), col);
+        this.addStatic(x, z, .32, yLow - 1, top);
       }
       for (const sg of [-1, 1]) {
         const A = edge(a, sg * (a.E - .15)), B = edge(b, sg * (b.E - .15));

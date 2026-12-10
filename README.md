@@ -43,7 +43,7 @@ Weapons come from the draft, not the shop. You keep yours until the mag is empty
 
 **Bullet time:** against the AI, aiming slows everything down: the colour drains, letterbox bars slide in, and you can watch your bullets fly. The ring round the crosshair shows how much bullet time is left; it refills when you stop aiming. Online it stays real time.
 
-**First person:** press **V** to switch to the cockpit camera: you sit in the driver's seat with the dash, dials, wheel and your hands, and the co-driver in the seat next to you. Aim from the cockpit and you look down the co-driver's gun in first person, with the sniper rifle zooming through a scope.
+**First person:** press **V** to switch to the cockpit camera: you sit in the driver's seat looking over your car's own bonnet, with a slim wheel that turns with your hands, a small speedo and the co-driver beside you. The view is steadied so bumps don't shake it, and the speed and health move to the side so the road stays clear. Aim from the cockpit and you look down the co-driver's gun: the mouse is locked and turns your view like a normal shooter (Esc frees it), and the shot goes exactly where the crosshair is. The sniper rifle zooms through a scope with slower mouse turning. Aiming in the chase camera moves it over the co-driver's shoulder.
 
 Shots hit what they hit: tyres pop, a shot to the driver's head knocks them out, a shot to the co-driver stops them shooting for a few seconds, and anything else just does damage.
 
@@ -142,7 +142,7 @@ The tracks:
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
 - **The Big Drop**: starts way up high, with three cliff drops, an icy bobsled, a log roller and the spinning tube
-- **Ice Caves**: three icy bobsled runs, the spinning tube and a log roller
+- **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill
 - **Rolling Hills**: a boulder run, a bouncy castle, two drawbridges and the spinning tube
