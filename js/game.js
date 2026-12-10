@@ -11,7 +11,7 @@ const FAST = Math.max(1, +QS.get('fast') || 1);
 const COLORS = ['#2f8cff', '#ff4d5e', '#3ddc84', '#ffc533'];
 const BOTS = ['Bolt', 'Nitro', 'Rusty', 'Zippy', 'Dash', 'Turbo', 'Sprocket', 'Vroomba', 'Gravel', 'Skid'];
 const KIND_COL = { deadly: '#ff3346', knock: '#b36bff', block: '#9aa3b2', help: '#3ddc84', bomb: '#ff8a1f' };
-const RACE_TIME = 100, PICK_TIME = 12, PLACE_TIME = 20, STEP = 1 / 240, ROT_STEP = Math.PI / 12;
+const RACE_TIME = 120, PICK_TIME = 12, PLACE_TIME = 20, STEP = 1 / 240, ROT_STEP = Math.PI / 12;
 const DECK_SIZE = 6;
 
 const G = {
@@ -147,18 +147,18 @@ function apply(c) {
     case 'countdown': return goCountdown(c.round, c.order);
     case 'draft': return goDraft(c);
     case 'pick': {
-      if (G.phase !== 'draft' || G.pickStage !== 0 || G.pickers[G.pickIdx] !== car || !G.deck[c.idx] || G.deck[c.idx].taken) return;
+      if (G.phase !== 'draft' || G.pickers[G.pickIdx] !== car || !G.deck[c.idx] || G.deck[c.idx].taken) return;
       G.deck[c.idx].taken = car; G.picks.set(car, G.deck[c.idx].type);
-      SFX.pick(); G.pickT = 0;
-      if (G.wdeck.some(w => !w.taken)) G.pickStage = 1; else { G.pickIdx++; }
-      renderDraft();
+      SFX.pick(); G.pickT = 0; G.pickIdx++; renderDraft();
       return;
     }
     case 'wpick': {
-      if (G.phase !== 'draft' || G.pickStage !== 1 || G.pickers[G.pickIdx] !== car) return;
+      if (G.phase !== 'draft' || G.pickers[G.pickIdx] !== car) return;
       const w = G.wdeck[c.idx];
-      if (w && !w.taken) { w.taken = car; Weap.give(car, w.type); SFX.pick(); if (car.human) feed(`${gunIcon(w.type, 'sm')} You've got the ${GUNS[w.type].name}!`); }
-      G.pickStage = 0; G.pickIdx++; G.pickT = 0; renderDraft();
+      if (!w || w.taken) return;
+      w.taken = car; Weap.give(car, w.type); G.picks.set(car, null); SFX.pick();
+      feed(`${dot(car.color)} ${esc(car.name)} took the ${gunIcon(w.type, 'sm')} ${GUNS[w.type].name}`);
+      G.pickIdx++; G.pickT = 0; renderDraft();
       return;
     }
     case 'placeStart': return goPlace();
@@ -211,7 +211,7 @@ function nextDraft() {
 function goDraft(c) {
   G.phase = 'draft'; G.phaseT = 0; G.round = c.round;
   G.deck = c.deck.map(type => ({ type, taken: null }));
-  G.wdeck = (Array.isArray(c.guns) ? c.guns : []).filter(t => GUNS[t]).map(type => ({ type, taken: null })); G.pickStage = 0;
+  G.wdeck = (Array.isArray(c.guns) ? c.guns : []).filter(t => GUNS[t]).map(type => ({ type, taken: null }));
   G.pickers = c.pickers.map(id => G.cars[id]); G.pickIdx = 0; G.pickT = 0;
   G.picks = new Map(); G.draftNote = c.note;
   G.pickers.forEach(car => car.pickDelay = .7 + Math.random() * .9);
@@ -223,12 +223,11 @@ function renderDraft() {
   const cur = G.pickers[G.pickIdx];
   $('order').innerHTML = G.pickers.map((c, i) =>
     `<div class="chip ${i === G.pickIdx ? 'cur' : ''} ${i < G.pickIdx ? 'done' : ''}">${dot(c.color)}${esc(c.name)}${i < G.pickIdx ? ' ✓' : ''}</div>`).join('');
-  const stg = G.pickStage === 1 ? 'a weapon' : 'a trap';
-  $('draftSub').textContent = !cur ? 'All picked! Get ready to build…' : (G.draftNote ? G.draftNote + ' · ' : '') + (cur.human ? `Your pick: choose ${stg}!` : `${cur.name} is choosing ${stg}…`);
+  $('draftSub').textContent = !cur ? 'All picked! Get ready to build…' : (G.draftNote ? G.draftNote + ' · ' : '') + (cur.human ? 'Your pick: one trap OR one weapon' : `${cur.name} is picking…`);
   $('cards').innerHTML = '';
   G.deck.forEach((d, i) => {
     const p = PIECES[d.type], el = document.createElement('div');
-    const can = !d.taken && cur && cur.human && G.pickStage === 0;
+    const can = !d.taken && cur && cur.human;
     el.className = 'card' + (d.taken ? ' taken' : '') + (can ? ' can' : ' nope');
     el.style.setProperty('--k', KIND_COL[p.kind]);
     el.innerHTML = `<span class="ic">${p.icon}</span><div class="nm">${p.name}</div><div class="ds">${p.desc}</div>` +
@@ -240,17 +239,15 @@ function renderDraft() {
   $('wcards').innerHTML = '';
   G.wdeck.forEach((d, i) => {
     const w = GUNS[d.type], el = document.createElement('div');
-    const can = !d.taken && cur && cur.human && G.pickStage === 1;
+    const can = !d.taken && cur && cur.human;
     el.className = 'card wcard' + (d.taken ? ' taken' : '') + (can ? ' can' : ' nope');
-    el.innerHTML = `${gunIcon(d.type)}<div class="nm">${w.name}</div><div class="ammo">${'<i></i>'.repeat(w.ammo)}</div><div class="ds">${w.desc}</div>` +
+    el.innerHTML = `${gunIcon(d.type)}<div class="nm">${w.name}</div><div class="ammo">${Array.from({ length: w.ammo }, () => roundIcon(d.type)).join('')}</div><div class="ds">${w.desc}</div>` +
       (d.taken ? `<div class="tk" style="color:${d.taken.color}">${esc(d.taken.name)}</div>` : '');
     if (can) { el.onclick = () => act({ c: 'wpick', car: cur.id, idx: i }); el.onmouseenter = () => SFX.hover(); }
     $('wcards').appendChild(el);
   });
-  const keep = cur && cur.human && G.pickStage === 1 && cur.gun;
-  $('wkeep').innerHTML = keep ? `You've still got the ${GUNS[cur.gun.type].name} (${cur.gun.ammo} left). <button id="wskip">KEEP IT</button>` : '';
-  if (keep) $('wskip').onclick = () => act({ c: 'wpick', car: cur.id, idx: -1 });
-  $('draft').classList.toggle('wstage', G.pickStage === 1);
+  const me = human();
+  $('wkeep').innerHTML = me && me.gun ? `You've got the ${gunIcon(me.gun.type, 'sm')} ${GUNS[me.gun.type].name} with ${me.gun.ammo} left. Picking a new weapon swaps it.` : '';
 }
 function aiChooseGun() {
   const free = G.wdeck.map((d, i) => d.taken ? -1 : i).filter(i => i >= 0);
@@ -274,11 +271,11 @@ function updateDraft(dt) {
   G.pickT += dt;
   const cur = G.pickers[G.pickIdx];
   $('pickBar').style.width = cur && cur.human ? Math.max(0, 100 - G.pickT / PICK_TIME * 100) + '%' : '0%';
-  const auto = () => G.pickStage === 0 ? { c: 'pick', car: cur.id, idx: randomFree() } : { c: 'wpick', car: cur.id, idx: cur.gun ? -1 : aiChooseGun() };
+  const auto = () => ({ c: 'pick', car: cur.id, idx: randomFree() });
   if (cur && cur.human && G.pickT > PICK_TIME && !G.pickSent) { G.pickSent = true; act(auto()); setTimeout(() => G.pickSent = false, 800); }
   if (!authority()) return;
   if (!cur) { if (G.pickT > .9) act({ c: 'placeStart' }); return; }
-  if (cur.ai && G.pickT > cur.pickDelay) act(G.pickStage === 0 ? { c: 'pick', car: cur.id, idx: aiChooseCard() } : { c: 'wpick', car: cur.id, idx: cur.gun && Math.random() < .5 ? -1 : aiChooseGun() });
+  if (cur.ai && G.pickT > cur.pickDelay) { const w = aiChooseGun(); act(w >= 0 && Math.random() < (cur.gun ? .15 : .4) ? { c: 'wpick', car: cur.id, idx: w } : { c: 'pick', car: cur.id, idx: aiChooseCard() }); }
   else if (!cur.ai && !cur.human && G.pickT > PICK_TIME + 2) act(auto());
 }
 
@@ -290,7 +287,7 @@ function fitDist() {
 function goPlace() {
   G.phase = 'place'; G.phaseT = 0; G.rot = 0; G.endT = 0;
   show('draft', false);
-  G.placers = G.pickers.map(car => ({ car, type: G.picks.get(car), done: false, at: 1.5 + Math.random() * 6 }));
+  G.placers = G.pickers.filter(car => G.picks.get(car)).map(car => ({ car, type: G.picks.get(car), done: false, at: 1.5 + Math.random() * 6 }));
   const me = G.placers.find(p => p.car.human);
   const T = G.world.track;
   G.pc = { x: T.w * CELL / 2, z: T.h * CELL / 2, dist: fitDist() * .85 };
@@ -459,7 +456,9 @@ function updateRace(dt) {
       else inp = { throttle: 0, steer: 0 };
       if (car.dazeT > 0) inp.steer = Math.max(-1, Math.min(1, inp.steer + Math.sin(t * 9 + car.id) * (car.human ? .35 : .8)));
       if (car.koT > 0) inp = { throttle: 0, steer: Math.sin(t * 2 + car.id) * .3, handbrake: false };   // the driver's out cold
+      if (car.stunT > 0) inp.throttle = Math.min(inp.throttle, 0);                                     // engine's fried
       stepCar(car, inp, G.world, STEP, t);
+      if (car.netT > 0) { const k = Math.exp(-1.6 * STEP); car.vel = [car.vel[0] * k, car.vel[1], car.vel[2] * k]; }
       if (!counting && !car.finished) { G.world.interact(car, t, STEP, onFx); Weap.step(car, w || {}, t, STEP); }
     }
     collideCars(G.cars);
@@ -467,9 +466,9 @@ function updateRace(dt) {
     if (!counting) for (const car of G.cars) {
       if (!car.alive || car.finished || car.remote) continue;
       for (const h of G.world.hazardHits(car, t)) {
-        if (h.boom) boom(...h.boom, '#ffb02a', 25);
+        if (h.boom) Weap.boomNet(h.boom);
         if (car === G.follow) { G.shake = Math.max(G.shake, .4); if (h.pop) SFX.pop(); else SFX.crash(.7); }
-        Weap.applyHit(car, { d: h.dmg, v: h.dv, pop: h.pop, why: h.why, spin: h.dv ? 2 : 0 });
+        Weap.applyHit(car, { d: h.dmg, v: h.dv, pop: h.pop, why: h.why, spin: h.dv ? 2 : 0, fire: h.fire });
         if (!car.alive) break;
       }
       if (!car.alive) continue;
@@ -549,7 +548,7 @@ function aimFrame() {
     G.shot = { fire: true, o, d }; me.aimHold = .6; G.fireQ = false;
     return;
   }
-  const [mx, my] = G.mouse || [innerWidth / 2, innerHeight / 2];
+  const [mx, my] = G.fpMode === 'gun' || !G.mouse ? [innerWidth / 2, innerHeight / 2] : G.mouse;
   const nx = mx / innerWidth * 2 - 1, ny = 1 - my / innerHeight * 2;
   const A = M4.xform(G.iVP, nx, ny, -1), B = M4.xform(G.iVP, nx, ny, 1);
   o = A; d = v3.norm(v3.sub(B, A));
@@ -559,13 +558,29 @@ function aimFrame() {
 
 // ---- HUD: health, your gun and its mag, and the gun icon by your co-driver ----
 function bulletsArc(type, ammo) {
-  const max = GUNS[type].ammo, R = 46, a0 = -150, a1 = -30;
-  let h = '';
+  const max = GUNS[type].ammo, R = 58, a0 = -158, a1 = -22;
+  let h = `<svg class="arcbg" viewBox="0 0 160 110"><path d="M${80 + Math.cos(a0 * Math.PI / 180) * (R + 14)} ${66 + Math.sin(a0 * Math.PI / 180) * (R + 14)} A${R + 14} ${R + 14} 0 0 1 ${80 + Math.cos(a1 * Math.PI / 180) * (R + 14)} ${66 + Math.sin(a1 * Math.PI / 180) * (R + 14)}"/></svg>`;
   for (let i = 0; i < max; i++) {
-    const a = (max === 1 ? -90 : a0 + (a1 - a0) * i / (max - 1)) * Math.PI / 180;
-    h += `<i style="left:${50 + Math.cos(a) * R}px;top:${32 + Math.sin(a) * R}px;transform:translate(-50%,-50%) rotate(${a * 180 / Math.PI + 90}deg);opacity:${i < ammo ? 1 : .18}"></i>`;
+    const deg = max === 1 ? -90 : a0 + (a1 - a0) * i / (max - 1), a = deg * Math.PI / 180;
+    h += `<span class="rnd${i < ammo ? '' : ' gone'}" style="left:${80 + Math.cos(a) * R}px;top:${66 + Math.sin(a) * R}px;transform:translate(-50%,-50%) rotate(${deg + 90}deg)">${roundIcon(type, i >= ammo)}</span>`;
   }
-  return h;
+  return h + `<div class="gico">${gunIcon(type)}</div><div class="gname">${GUNS[type].name}<b>${ammo}</b></div>`;
+}
+const RETICLE = {
+  pistol: '<circle r="9" class="o"/><path d="M0-20v8M0 12v8M-20 0h8M12 0h8"/><circle r="1.6" class="f"/>',
+  magnum: '<circle r="12" class="o"/><path d="M0-22v8M0 14v8M-22 0h8M14 0h8"/><circle r="2" class="f"/>',
+  sniper: '<path d="M0-30v24M0 6v24M-30 0h24M6 0h24"/><circle r="1.2" class="f"/><path d="M-3 10h6M-2 16h4M-1.5 22h3"/>',
+  shotgun: '<circle r="24" class="o d"/><path d="M-30 0h6M24 0h6M0-30v6M0 24v6"/><circle r="1.8" class="f"/>',
+  taser: '<path d="M0-14l14 14-14 14-14-14z" class="o"/><path d="M-3-4l4 3-2 1 4 4"/>',
+  flare: '<circle r="10" class="o"/><path d="M-16 6l16-22 16 22" class="o"/>',
+  net: '<rect x="-14" y="-14" width="28" height="28" class="o"/><path d="M-14 0h28M0-14v28" class="t"/>',
+  grenade: '<path d="M-14 4l14-12 14 12" class="o"/><path d="M-8 12h16M-5 18h10" /><circle r="1.6" class="f"/>',
+  sticky: '<circle r="8" class="o"/><path d="M-14 4l14-12 14 12" class="o"/><circle r="1.6" class="f"/>',
+  rpg: '<path d="M-18-10v20M18-10v20M-18-10h6M-18 10h6M18-10h-6M18 10h-6"/><circle r="2" class="f"/>',
+  harpoon: '<path d="M-16-8q16-12 32 0M-16 8q16 12 32 0" class="o"/><circle r="1.6" class="f"/>',
+};
+function crosshairSvg(type) {
+  return `<svg viewBox="-40 -40 80 80"><circle r="34" class="meter-bg"/><circle r="34" class="meter" id="btMeter"/><g class="ret">${RETICLE[type] || RETICLE.pistol}</g><g class="hx"><path d="M-12-12l7 7M12-12l-7 7M-12 12l7-7M12 12l-7-7"/></g></svg>`;
 }
 function updateHud() {
   const me = human();
@@ -573,32 +588,49 @@ function updateHud() {
   show('hp', on);
   const gun = on && me.gun;
   show('wbox', !!gun);
-  document.body.classList.toggle('bt', G.ts < .9);
+  document.body.classList.toggle('bt', !!G.btOn);
   if (!on) { show('gunui', false); show('xhair', false); return; }
   const r = Math.max(0, me.hp / me.maxHp);
   $('hpFill').style.width = (r * 100) + '%'; $('hp').classList.toggle('low', r < .3);
   if (gun) {
     const key = gun.type + gun.ammo;
     if (key !== G.wboxKey) {
+      if (G.wboxKey && G.wboxKey.startsWith(gun.type) && +G.wboxKey.slice(gun.type.length) > gun.ammo) ejectRound(gun.type);
       G.wboxKey = key;
-      $('wbox').innerHTML = `${gunIcon(gun.type)}<div><b>${GUNS[gun.type].name}</b><div class="ammo">${'<i></i>'.repeat(gun.ammo)}${'<i class="spent"></i>'.repeat(GUNS[gun.type].ammo - gun.ammo)}</div>` +
-        `<small>hold <kbd>Space</kbd> or right-click to aim${G.mode === 'solo' ? ' (bullet time)' : ''} · click to fire · <kbd>F</kbd> quick shot</small></div>`;
+      $('wbox').innerHTML = `<div class="wico">${gunIcon(gun.type)}</div><div><b>${GUNS[gun.type].name}</b><div class="ammo">${Array.from({ length: GUNS[gun.type].ammo }, (_, i) => roundIcon(gun.type, i >= gun.ammo)).join('')}</div>` +
+        `<small><kbd>Space</kbd>/right-click aim${G.mode === 'solo' ? ' (bullet time)' : ''} · click fire · <kbd>F</kbd> quick shot · <kbd>V</kbd> cockpit view to aim first-person</small></div>`;
     }
-  }
-  // the white gun icon and its bullets, next to the co-driver as he leans out
-  const lean = me.lean || 0;
+  } else G.wboxKey = '';
+  // the white gun icon, its rounds curving round it, by the co-driver as he leans out
+  const lean = me.lean || 0, fpg = G.fpMode === 'gun';
   show('gunui', !!gun && lean > .3);
   if (gun && lean > .3) {
-    const P = Weap.gunPos(me), q = M4.xform(G.VP, P[0], P[1] + .9, P[2]);
-    if (q[3] > 0) {
-      const el = $('gunui'), sx = (q[0] + 1) / 2 * innerWidth, sy = (1 - q[1]) / 2 * innerHeight;
-      el.style.left = sx + 'px'; el.style.top = sy + 'px'; el.style.opacity = Math.min(1, (lean - .3) * 3);
-      const key = gun.type + gun.ammo;
-      if (key !== G.gunuiKey) { G.gunuiKey = key; el.innerHTML = gunIcon(gun.type) + bulletsArc(gun.type, gun.ammo); }
-    }
+    const el = $('gunui');
+    let sx, sy;
+    if (fpg) { sx = innerWidth * .78; sy = innerHeight * .74; }
+    else { const P = Weap.gunPos(me), q = M4.xform(G.VP, P[0], P[1] + 1.1, P[2]); sx = (q[0] + 1) / 2 * innerWidth; sy = (1 - q[1]) / 2 * innerHeight; }
+    el.style.left = Math.max(90, Math.min(innerWidth - 90, sx)) + 'px'; el.style.top = Math.max(80, Math.min(innerHeight - 60, sy)) + 'px';
+    el.style.opacity = Math.min(1, (lean - .3) * 3);
+    const key = gun.type + gun.ammo;
+    if (key !== G.gunuiKey) { G.gunuiKey = key; el.innerHTML = bulletsArc(gun.type, gun.ammo); }
   }
-  show('xhair', !!gun && me.aiming && !!G.mouse);
-  if (G.mouse) { $('xhair').style.left = G.mouse[0] + 'px'; $('xhair').style.top = G.mouse[1] + 'px'; }
+  const xh = $('xhair'), xon = !!gun && me.aiming && (!!G.mouse || fpg);
+  show('xhair', xon);
+  if (xon) {
+    if (G.xhType !== gun.type) { G.xhType = gun.type; xh.innerHTML = crosshairSvg(gun.type); }
+    const [x, y] = fpg || !G.mouse ? [innerWidth / 2, innerHeight / 2] : G.mouse;
+    xh.style.left = x + 'px'; xh.style.top = y + 'px';
+    const m = $('btMeter'); if (m) { m.style.strokeDashoffset = (1 - (G.btE ?? 1)) * 213.6; m.style.opacity = G.mode === 'solo' ? 1 : 0; }
+  }
+  show('scope', xon && fpg && gun.type === 'sniper');
+  show('fpvig', G.fpMode === 'car');
+}
+// a spent round pops out of the arc and tumbles away
+function ejectRound(type) {
+  const ui = $('gunui'), r = ui.getBoundingClientRect(), d = document.createElement('div');
+  d.className = 'eject'; d.innerHTML = roundIcon(type);
+  d.style.left = (r.left + r.width * .7) + 'px'; d.style.top = (r.top + 20) + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 900);
 }
 
 // ---- network car states ----
@@ -610,7 +642,7 @@ function sendStates(dt) {
   const r = v => Math.round(v * 100) / 100, a = [];
   for (const c of G.cars) {
     if (!c.local || !c.alive) continue;
-    const f = (c.pop ? c.pop.reduce((m, v, i) => m | (v ? 1 << i : 0), 0) : 0) | (c.aiming ? 16 : 0) | (c.fireT > 0 ? 32 : 0) | (c.koT > 0 ? 64 : 0) | (c.cokoT > 0 ? 128 : 0) | (c.flashT > 0 ? 256 : 0);
+    const f = (c.pop ? c.pop.reduce((m, v, i) => m | (v ? 1 << i : 0), 0) : 0) | (c.aiming ? 16 : 0) | (c.fireT > 0 ? 32 : 0) | (c.koT > 0 ? 64 : 0) | (c.cokoT > 0 ? 128 : 0) | (c.flashT > 0 ? 256 : 0) | (c.stunT > 0 ? 512 : 0) | (c.netT > 0 ? 1024 : 0);
     a.push({ id: c.id, p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0,
       h: Math.round(c.hp), f, ap: c.aiming && c.aimPt ? c.aimPt.map(r) : 0, am: c.gun ? c.gun.ammo : 0, pt: c.parts });
   }
@@ -639,6 +671,7 @@ function followNet(car, dt) {
   if (typeof n.f === 'number') {
     car.pop = [0, 1, 2, 3].map(i => (n.f >> i) & 1); car.aiming = !!(n.f & 16); car.fireT = n.f & 32 ? .2 : 0;
     car.koT = n.f & 64 ? .3 : 0; car.cokoT = n.f & 128 ? .3 : 0; if (n.f & 256) car.flashT = .12;
+    car.stunT = n.f & 512 ? .3 : 0; car.netT = n.f & 1024 ? .3 : 0;
   }
   if (Array.isArray(n.ap) && n.ap.length === 3 && n.ap.every(Number.isFinite)) car.aimPt = n.ap;
   if (typeof n.am === 'number' && car.gun) { car.gun.ammo = n.am; if (n.am <= 0) car.gun = null; }
@@ -652,6 +685,9 @@ function onFx(kind, p, car, at) {
   if (kind === 'cannon') { SFX.cannon(); puff(...at); }
   else if (kind === 'knock') { SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
   else if (kind === 'spring') SFX.spring();
+  else if (kind === 'zap') { SFX.zap(); if (car.local) Weap.applyHit(car, { d: 10, stun: 1.6, why: 'ZAPPED' }); if (car === G.follow) G.shake = Math.max(G.shake, .3); }
+  else if (kind === 'ram') { SFX.crash(1); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
+  else if (kind === 'barrel') { SFX.crash(.8); if (car === G.follow) G.shake = Math.max(G.shake, .4); }
   else if (kind === 'launch') { SFX.launch(); puff(car.x, car.y, car.z); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
   else if (kind === 'turret') {
     const to = v3.add(car.pos, [(Math.random() - .5) * 2, (Math.random() - .3), (Math.random() - .5) * 2]);
@@ -921,6 +957,7 @@ function updateParticles(dt) {
 
 // ---------------- camera ----------------
 function updateCamera(dt, aspect) {
+  G.fpMode = null;
   const T = G.world.track, cx = T.w * CELL / 2, cz = T.h * CELL / 2, midY = T.midY;
   let want, focus, radius;
   if (G.phase === 'garage' && G.preview) {
@@ -945,13 +982,27 @@ function updateCamera(dt, aspect) {
     const sx = Math.sin(G.cam.yaw) * back, sz = Math.cos(G.cam.yaw) * back;
     const dist = (mode === 1 ? 15 : 9.5) + sp * .08, hgt = inT ? 3 : (mode === 1 ? 6 : 3.6) + sp * .025;
     let eye = [f.pos[0] - sx * dist, f.pos[1] + hgt, f.pos[2] - sz * dist], look = [f.pos[0] + sx * 5, f.pos[1] + 1.2, f.pos[2] + sz * 5];
-    if (mode === 2) { // bonnet cam
-      const fw = qrot(f.q, [0, 0, back]), up = qrot(f.q, [0, 1, 0]);
-      eye = [f.pos[0] + fw[0] * 1.4 + up[0] * 1.15, f.pos[1] + fw[1] * 1.4 + up[1] * 1.15, f.pos[2] + fw[2] * 1.4 + up[2] * 1.15];
-      look = [eye[0] + fw[0] * 10, eye[1] + fw[1] * 10 - .4, eye[2] + fw[2] * 10];
+    let up = [0, 1, 0], fov = 60 + Math.min(18, sp * .38);
+    G.fpMode = null;
+    if (mode === 2 && f.alive) {
+      const st = SEATS[f.style] || SEATS[0];
+      if (f.human && f.gun && f.aiming && G.aimHeld) { // looking down the co-driver's gun
+        const c = coSeat(f);
+        eye = v3.add(f.pos, qrot(f.q, [c[0] + .45, c[1] + 1.02 * st.sc + .45, c[2] + .35]));
+        const [mx, my] = G.mouse || [innerWidth / 2, innerHeight / 2];
+        const yaw = heading(f) - (mx / innerWidth - .5) * 2.4, pitch = -(my / innerHeight - .5) * 1.1 + .03;
+        look = v3.add(eye, [Math.sin(yaw) * Math.cos(pitch) * 10, Math.sin(pitch) * 10, Math.cos(yaw) * Math.cos(pitch) * 10]);
+        fov = f.gun.type === 'sniper' ? 22 : 66; G.fpMode = 'gun';
+      } else {                                            // the driver's seat
+        const fw = qrot(f.q, [0, 0, back]);
+        up = qrot(f.q, [0, 1, 0]);
+        eye = v3.add(f.pos, qrot(f.q, [-st.x, st.y + 1.0 * st.sc + .08, st.z + .1]));
+        look = v3.add(eye, v3.sub(v3.mul(fw, 10), v3.mul(up, .45)));
+        fov = 76 + Math.min(10, sp * .2); G.fpMode = back > 0 ? 'car' : null;
+      }
     }
-    const g = G.world.groundAt(eye[0], eye[2]); if (isFinite(g)) eye[1] = Math.max(eye[1], g + (mode === 2 ? .6 : 1.5));
-    want = { eye, look, fov: (mode === 2 ? 70 : 60) + Math.min(18, sp * .38) };
+    const g = G.world.groundAt(eye[0], eye[2]); if (isFinite(g) && mode !== 2) eye[1] = Math.max(eye[1], g + 1.5);
+    want = { eye, look, fov, up };
     focus = [f.pos[0] + sx * 25, f.pos[1], f.pos[2] + sz * 25]; radius = 70;
   }
   const racing = G.phase === 'race' || G.phase === 'countdown';
@@ -959,10 +1010,12 @@ function updateCamera(dt, aspect) {
   G.wasBack = G.lookBack;
   const k = snap ? 1 : racing ? 1 - Math.exp(-dt * 12) : G.phase === 'place' || G.phase === 'garage' ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 4);
   for (let i = 0; i < 3; i++) { G.cam.eye[i] += (want.eye[i] - G.cam.eye[i]) * k; G.cam.look[i] += (want.look[i] - G.cam.look[i]) * k; }
+  G.cam.up = want.up || [0, 1, 0];
   G.cam.fov += (want.fov - G.cam.fov) * k;
   G.shake = Math.max(0, G.shake - dt * 1.5);
   const sh = G.shake * G.shake * 1.4, e = G.cam.eye.map(v => v + (Math.random() - .5) * sh);
-  const P = M4.persp(G.cam.fov * Math.PI / 180, aspect, .5, 3000), V = M4.lookAt(e, G.cam.look, [0, 1, 0]);
+  const near = racing && G.camMode === 2 ? .08 : .5;
+  const P = M4.persp(G.cam.fov * Math.PI / 180, aspect, near, 3000), V = M4.lookAt(e, G.cam.look, racing ? G.cam.up : [0, 1, 0]);
   G.VP = M4.mul(P, V); G.iVP = M4.inv(G.VP); G.eye = e; G.focus = focus; G.radius = radius;
 }
 function screenToWorld(mx, my) {
@@ -1034,7 +1087,11 @@ function frame(nowMs) {
   requestAnimationFrame(frame);
 }
 function tick(dt) {
-  const me = human(), slow = G.mode === 'solo' && G.phase === 'race' && me && me.alive && me.aiming && G.aimHeld;
+  const me = human();
+  G.btE = G.btE ?? 1;
+  let slow = G.mode === 'solo' && G.phase === 'race' && me && me.alive && me.aiming && G.aimHeld && G.btE > (G.btOn ? 0 : .2);
+  G.btE = Math.max(0, Math.min(1, G.btE + (slow ? -dt / 5 : dt / 9)));
+  if (slow !== !!G.btOn) { G.btOn = slow; if (slow) SFX.btIn(); else if (G.phase === 'race') SFX.btOut(); }
   G.ts = (G.ts ?? 1) + ((slow ? .28 : 1) - (G.ts ?? 1)) * Math.min(1, dt * 8);
   if (G.ts > .995) G.ts = 1;
   dt *= G.ts;
@@ -1071,6 +1128,7 @@ function render(dt) {
   drawWorld(t);
   if (G.phase === 'place') drawPlacement(t);
   if (racing || G.phase === 'results') { for (const c of G.cars) drawCar(c, G.world); drawSkids(); Weap.draw(); drawRags(); }
+  if (racing && G.fpMode === 'gun' && G.follow) drawViewmodel(G.follow, G.eye, G.cam.look);
   if (G.phase === 'garage' && G.preview) { const c = G.preview; c.steer = Math.sin(G.clock * .9) * .6; updateWobble(c, dt); drawCar(c, G.world); }
   for (const p of G.particles) {
     if (p.grow) GL.draw('lowsphere', M4.TRS(p.x, p.y, p.z, 0, p.s, p.s * .8, p.s), p.col, Math.min(1, p.life / p.max * 1.5) * .28, .5, 0, false);
@@ -1088,7 +1146,7 @@ function bindInput() {
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     if (G.phase === 'place' && (e.code === 'KeyR' || e.code === 'KeyE')) { G.rot++; SFX.hover(); }
     if (G.phase === 'place' && e.code === 'KeyQ') { G.rot--; SFX.hover(); }
-    if (e.code === 'KeyV') { G.camMode = (G.camMode + 1) % 3; feed(['📷 Chase camera', '📷 Far camera', '📷 Bonnet camera'][G.camMode]); }
+    if (e.code === 'KeyV') { G.camMode = (G.camMode + 1) % 3; feed(['📷 Chase camera', '📷 Far camera', '📷 Cockpit (aim to shoot first-person)'][G.camMode]); }
     if (e.code === 'KeyM') { G.mirror = !G.mirror; feed(G.mirror ? '🪞 Mirror on' : '🪞 Mirror off'); }
     if ((e.code === 'Space' && G.phase === 'results') || e.code === 'Enter') continueFromResults();
     if (e.code === 'KeyH' && !e.repeat && (G.phase === 'race' || G.phase === 'countdown')) { const me = human(); if (me) SFX.horn(me.style); }

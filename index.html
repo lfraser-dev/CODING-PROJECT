@@ -59,32 +59,71 @@
     #hp { position: fixed; bottom: 66px; left: 50%; transform: translateX(-50%); width: 240px; height: 12px; border-radius: 6px; background: rgba(13,18,32,.8); overflow: hidden; box-shadow: 0 0 0 2px rgba(255,255,255,.15); }
     #hp i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #3ddc84, #b6f36a); transition: width .15s; }
     #hp.low i { background: linear-gradient(90deg, #ff3346, #ff8a1f); }
-    /* your gun: bottom-left box, the white icon by the co-driver, the crosshair */
-    .gsvg { width: 64px; height: 32px; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
-    .gsvg.sm { width: 32px; height: 16px; display: inline-block; vertical-align: middle; }
-    #wbox { position: fixed; bottom: 14px; left: 14px; display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: var(--panel); border-radius: 14px; max-width: 360px; }
-    #wbox b { font-family: Bungee, Impact, sans-serif; font-size: 14px; }
-    #wbox small { display: block; font-size: 11px; opacity: .75; margin-top: 3px; }
-    .ammo { display: flex; gap: 3px; margin-top: 4px; }
-    .ammo i { width: 6px; height: 15px; background: #fff; border-radius: 3px 3px 1px 1px; box-shadow: 0 1px 2px rgba(0,0,0,.5); }
-    .ammo i.spent { opacity: .18; }
-    #gunui { position: fixed; width: 100px; height: 64px; margin: -32px 0 0 -50px; pointer-events: none; z-index: 5; }
-    #gunui .gsvg { position: absolute; left: 18px; top: 16px; }
-    #gunui i { position: absolute; width: 7px; height: 17px; background: #fff; border-radius: 4px 4px 1px 1px; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
-    #xhair { position: fixed; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; z-index: 6; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
-    #xhair::before, #xhair::after { content: ''; position: absolute; background: #fff; left: 50%; top: 50%; }
-    #xhair::before { width: 2px; height: 46px; margin: -23px 0 0 -1px; } #xhair::after { width: 46px; height: 2px; margin: -1px 0 0 -23px; }
-    #hitmark { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-family: Bungee, Impact, sans-serif; font-size: 26px; color: #fff; text-shadow: 0 3px 0 #e2262f; pointer-events: none; opacity: 0; z-index: 6; }
-    #hitmark.go { animation: hm .7s; }
-    @keyframes hm { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.4); } 70% { opacity: 1; transform: translate(-50%, -60%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -70%); } }
-    body.bt #game { filter: saturate(.55) contrast(1.1); }
-    body.bt::after { content: 'BULLET TIME'; position: fixed; top: 178px; left: 50%; transform: translateX(-50%); font-family: Bungee, Impact, sans-serif; color: #fff; letter-spacing: 4px; opacity: .8; text-shadow: 0 2px 6px rgba(0,0,0,.6); pointer-events: none; }
+    /* guns and rounds: white silhouettes with a dark outline and a soft glow */
+    .gsvg { width: 96px; height: 38px; display: block; overflow: visible; filter: drop-shadow(0 0 6px rgba(255,255,255,.35)) drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+    .gsvg .b { fill: #fff; stroke: #0b0f18; stroke-width: 1.6; stroke-linejoin: round; }
+    .gsvg .d { fill: #c9d0da; stroke: #0b0f18; stroke-width: 1.2; }
+    .gsvg .l { fill: none; stroke: #8d96a6; stroke-width: 1.3; stroke-linecap: round; }
+    .gsvg .w { stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .gsvg.sm { width: 42px; height: 17px; display: inline-block; vertical-align: middle; filter: none; }
+    .rsvg { width: 11px; height: 28px; display: block; overflow: visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+    .rsvg .tip { fill: #fff; } .rsvg .case { fill: #e6eaf0; } .rsvg .rim { fill: #b9c1cc; } .rsvg .ln { fill: none; stroke: #8d96a6; stroke-width: .9; }
+    .rsvg.spent * { fill: none !important; stroke: rgba(255,255,255,.35) !important; stroke-width: .9 !important; }
+    #wbox { position: fixed; bottom: 14px; left: 14px; display: flex; gap: 14px; align-items: center; padding: 12px 16px; background: linear-gradient(135deg, rgba(20,26,42,.92), rgba(12,16,28,.92)); border-radius: 16px; max-width: 420px; border: 1px solid rgba(255,255,255,.08); }
+    #wbox .wico { width: 96px; height: 54px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: radial-gradient(circle, rgba(255,255,255,.12), transparent 70%); }
+    #wbox b { font-family: Bungee, Impact, sans-serif; font-size: 15px; letter-spacing: .5px; }
+    #wbox small { display: block; font-size: 11px; opacity: .7; margin-top: 5px; }
+    .ammo { display: flex; gap: 4px; margin-top: 5px; align-items: flex-end; }
+    .ammo .rsvg { width: 9px; height: 22px; }
+    /* by the co-driver: the gun in a soft disc, its rounds curving over the top */
+    #gunui { position: fixed; width: 160px; height: 110px; margin: -66px 0 0 -80px; pointer-events: none; z-index: 5; transition: opacity .15s; }
+    #gunui .arcbg { position: absolute; inset: 0; width: 160px; height: 110px; overflow: visible; }
+    #gunui .arcbg path { fill: none; stroke: rgba(255,255,255,.22); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; }
+    #gunui .gico { position: absolute; left: 80px; top: 66px; transform: translate(-50%, -50%); width: 108px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: radial-gradient(circle, rgba(10,14,24,.55) 30%, rgba(10,14,24,0) 70%); }
+    #gunui .rnd { position: absolute; transition: opacity .2s; }
+    #gunui .rnd .rsvg { width: 12px; height: 30px; }
+    #gunui .gname { position: absolute; left: 80px; top: 100px; transform: translateX(-50%); white-space: nowrap; font-family: Bungee, Impact, sans-serif; font-size: 11px; letter-spacing: 1.5px; color: #fff; text-shadow: 0 1px 3px #000; opacity: .85; }
+    #gunui .gname b { margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #fff; color: #0b0f18; }
+    .eject { position: fixed; pointer-events: none; z-index: 6; animation: eject .9s cubic-bezier(.2,.6,.4,1) forwards; }
+    .eject .rsvg { width: 12px; height: 30px; }
+    @keyframes eject { 0% { transform: translate(0,0) rotate(0); opacity: 1; } 100% { transform: translate(70px, 120px) rotate(560deg); opacity: 0; } }
+    /* crosshair: a reticle per gun, and a ring showing how much bullet time is left */
+    #xhair { position: fixed; width: 96px; height: 96px; margin: -48px 0 0 -48px; pointer-events: none; z-index: 6; }
+    #xhair svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 2px rgba(0,0,0,.9)); }
+    #xhair .ret * { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+    #xhair .ret .f { fill: #fff; stroke: none; } #xhair .ret .d { stroke-dasharray: 4 5; } #xhair .ret .t { stroke-width: 1; opacity: .6; }
+    #xhair .meter-bg { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 3; }
+    #xhair .meter { fill: none; stroke: #7fd4ff; stroke-width: 3; stroke-dasharray: 213.6; transform: rotate(-90deg); stroke-linecap: round; transition: stroke-dashoffset .1s; }
+    #xhair .hx { opacity: 0; } #xhair .hx path { stroke: #ff3346; stroke-width: 3; stroke-linecap: round; }
+    #xhair.hit .hx { animation: hx .35s; }
+    @keyframes hx { 0% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: scale(1); } }
+    #hitmark { position: fixed; left: 50%; top: 36%; transform: translate(-50%, -50%); font-family: Bungee, Impact, sans-serif; font-size: 22px; letter-spacing: 2px; color: #fff; text-shadow: 0 2px 0 #e2262f, 0 0 12px rgba(255,51,70,.6); pointer-events: none; opacity: 0; z-index: 6; }
+    #hitmark.go { animation: hm .9s; }
+    @keyframes hm { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.3); } 70% { opacity: 1; transform: translate(-50%, -60%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -70%); } }
+    /* bullet time: the colour drains, a cold vignette, letterbox bars, the label */
+    #btfx { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .35s; }
+    body.bt #btfx { opacity: 1; }
+    #btfx::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(8,24,60,.55) 85%, rgba(4,10,30,.85) 100%); }
+    #btfx::after { content: ''; position: absolute; inset: 0; background: repeating-radial-gradient(circle at 50% 50%, rgba(160,210,255,.05) 0 2px, transparent 2px 22px); animation: btpulse 1.6s linear infinite; }
+    @keyframes btpulse { from { transform: scale(1); opacity: .8; } to { transform: scale(1.25); opacity: 0; } }
+    #btfx .bar { position: absolute; left: 0; right: 0; height: 7vh; background: #000; transition: transform .35s; }
+    #btfx .bar.t { top: 0; transform: translateY(-100%); } #btfx .bar.b { bottom: 0; transform: translateY(100%); }
+    body.bt #btfx .bar { transform: none; }
+    #btfx .lbl { position: absolute; top: calc(7vh + 14px); left: 50%; transform: translateX(-50%); font-family: Bungee, Impact, sans-serif; font-size: 15px; letter-spacing: 8px; color: #bfe6ff; text-shadow: 0 0 12px rgba(127,212,255,.8); }
+    #game { transition: filter .35s; }
+    body.bt #game { filter: saturate(.45) contrast(1.12) brightness(1.04) hue-rotate(-8deg); }
+    /* sniper scope */
+    #scope { position: fixed; inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(circle at center, transparent 0 32vmin, rgba(0,0,0,.92) 32.4vmin); }
+    #scope::before, #scope::after { content: ''; position: absolute; background: rgba(0,0,0,.85); left: 50%; top: 50%; }
+    #scope::before { width: 2px; height: 64vmin; margin: -32vmin 0 0 -1px; } #scope::after { width: 64vmin; height: 2px; margin: -1px 0 0 -32vmin; }
+    /* cockpit: a faint vignette so it feels like looking through a windscreen */
+    #fpvig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, transparent 60%, rgba(0,0,0,.25) 100%); }
     #wcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
     .wlbl { font-family: Bungee, Impact, sans-serif; font-size: 13px; letter-spacing: 1px; opacity: .7; margin: 12px 0 2px; text-align: left; }
     .wcard { background: #222033; --k: #ffffff; }
     .wcard .gsvg { float: right; width: 72px; height: 36px; }
-    #draft:not(.wstage) .wcard { opacity: .55; }
-    #draft.wstage #cards .card:not(.taken) { opacity: .55; }
+    .wcard .ammo .rsvg { width: 8px; height: 20px; }
+    .orpick { font-family: Bungee, Impact, sans-serif; font-size: 13px; opacity: .6; margin: 10px 0 0; letter-spacing: 2px; }
     #wkeep { margin-top: 8px; font-size: 14px; } #wkeep button { padding: 6px 12px; font-size: 13px; margin-left: 8px; }
     #splat { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
     #splat i { position: absolute; border-radius: 48% 52% 45% 55%; opacity: .85; animation: drip 3.2s forwards; filter: blur(1px); }
@@ -199,7 +238,7 @@
       <div id="buildTag" style="position:absolute;right:14px;bottom:10px;font-size:11px;opacity:.4"></div>
       <div class="help">
         Drive <kbd>W A S D</kbd> or a gamepad · <kbd>Shift</kbd> drift · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>M</kbd> mirror · <kbd>H</kbd> horn<br>
-        Got a gun? Hold <kbd>Space</kbd> or right-click to lean out and aim (bullet time vs AI), click to fire, <kbd>F</kbd> quick shot<br>
+        Got a gun? Hold <kbd>Space</kbd> or right-click to lean out and aim (bullet time vs AI), click to fire, <kbd>F</kbd> quick shot. In the cockpit camera you aim first-person<br>
         Flipped? Steer left/right to rock it back over (5 seconds or you're out)<br>
         Build anywhere: <b>mouse</b> to aim, <kbd>R</kbd> / right-click / <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>W A S D</kbd> to move, scroll to zoom<br>
         Round 1 is a clean run. 
@@ -254,6 +293,7 @@
       <div id="order"></div>
       <div class="wlbl">TRAPS</div>
       <div id="cards"></div>
+      <div class="orpick">— OR —</div>
       <div class="wlbl">WEAPONS · yours until the mag's empty</div>
       <div id="wcards"></div>
       <div id="wkeep"></div>
@@ -278,6 +318,9 @@
   <div id="hp" class="hide"><i id="hpFill"></i></div>
   <div id="wbox" class="panel hide"></div>
   <div id="gunui" class="hide"></div>
+  <div id="btfx"><div class="bar t"></div><div class="bar b"></div><div class="lbl">BULLET TIME</div></div>
+  <div id="scope" class="hide"></div>
+  <div id="fpvig" class="hide"></div>
   <div id="xhair" class="hide"></div>
   <div id="hitmark"></div>
   <div id="splat"></div>
@@ -306,7 +349,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-10-j';
+    window.BUILD = '2026-12-10-k';
     for (const f of ['gl', 'track', 'pieces', 'cars', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
   </script>

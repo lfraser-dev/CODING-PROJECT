@@ -3,32 +3,38 @@
 // terrain meshes, hazards, knock-back toys and physics queries.
 
 const PIECES = {
-  saw:      { name: 'Buzz Saw',     icon: '⚙️', lw: 16, ld: 3,  kind: 'deadly', weight: 4, desc: 'A huge blade sliding side to side. Slices bits off your car.' },
-  spikes:   { name: 'Spike Trap',   icon: '🔺', lw: 8,  ld: 8,  kind: 'deadly', weight: 4, desc: 'Pops up and down. Pops your tyres for the rest of the race.' },
-  shredder: { name: 'Tyre Shredder',icon: '📌', lw: 14, ld: 3,  kind: 'deadly', weight: 4, desc: 'A spike strip across the road. Bye bye tyres.' },
-  crusher:  { name: 'Crusher',      icon: '🔨', lw: 8,  ld: 8,  kind: 'deadly', weight: 3, desc: 'Slams down every few seconds. Flat car.' },
+  saw:      { name: 'Buzz Saw',     icon: '⚙️', lw: 20, ld: 3,  kind: 'deadly', weight: 4, desc: 'A huge blade sliding side to side. Slices bits off your car.' },
+  spikes:   { name: 'Spike Trap',   icon: '🔺', lw: 11, ld: 9,  kind: 'deadly', weight: 4, desc: 'Pops up and down. Pops your tyres for the rest of the race.' },
+  shredder: { name: 'Tyre Shredder',icon: '📌', lw: 18, ld: 3,  kind: 'deadly', weight: 4, desc: 'A spike strip across the road. Bye bye tyres.' },
+  crusher:  { name: 'Crusher',      icon: '🔨', lw: 10, ld: 10,  kind: 'deadly', weight: 3, desc: 'Slams down every few seconds. Flat car.' },
   cannon:   { name: 'Cannon',       icon: '🎯', lw: 4,  ld: 4,  kind: 'deadly', weight: 3, desc: 'Fires cannonballs the way it faces. Big damage.', dir: true, block: true },
   turret:   { name: 'Auto Turret',  icon: '🔫', lw: 4,  ld: 4,  kind: 'deadly', weight: 3, desc: 'Shoots at whoever drives past.', block: true },
-  pit:      { name: 'Pit',          icon: '🕳️', lw: 8,  ld: 8,  kind: 'deadly', weight: 2, desc: 'A hole in the road. Long way down.', block: true },
+  pit:      { name: 'Pit',          icon: '🕳️', lw: 10, ld: 10,  kind: 'deadly', weight: 2, desc: 'A hole in the road. Long way down.', block: true },
   tnt:      { name: 'TNT',          icon: '🧨', lw: 6,  ld: 6,  kind: 'deadly', weight: 2, desc: 'Touch it and it blows. Huge damage, throws everyone.' },
-  lava:     { name: 'Lava Splash',  icon: '🌋', lw: 12, ld: 10, kind: 'deadly', weight: 3, desc: 'Sets you on fire. You keep burning after.', splash: true },
+  lava:     { name: 'Lava Splash',  icon: '🌋', lw: 16, ld: 13, kind: 'deadly', weight: 3, desc: 'Sets you on fire. You keep burning after.', splash: true },
   wrecking: { name: 'Wrecking Ball',icon: '⛓️', lw: 18, ld: 4,  kind: 'knock',  weight: 4, desc: 'A giant swinging ball. Sends cars flying.' },
-  windmill: { name: 'Windmill',     icon: '🌬️', lw: 15, ld: 15, kind: 'knock',  weight: 4, desc: 'Spinning arms that swat cars away.' },
-  fan:      { name: 'Wind Fan',     icon: '💨', lw: 8,  ld: 20, kind: 'knock',  weight: 4, desc: 'Blows cars sideways. Off the edge?', dir: true },
+  windmill: { name: 'Windmill',     icon: '🌬️', lw: 19, ld: 19, kind: 'knock',  weight: 4, desc: 'Spinning arms that swat cars away.' },
+  fan:      { name: 'Wind Fan',     icon: '💨', lw: 10, ld: 28, kind: 'knock',  weight: 4, desc: 'Blows cars sideways. Off the edge?', dir: true },
   magnet:   { name: 'Big Magnet',   icon: '🧲', lw: 5,  ld: 5,  kind: 'knock',  weight: 3, desc: 'Drags cars towards it. Put it by an edge.', block: true },
   bumper:   { name: 'Bumper',       icon: '🔵', lw: 4,  ld: 4,  kind: 'knock',  weight: 7, desc: 'Launches cars away hard.', block: true },
   wall:     { name: 'Block',        icon: '🧱', lw: 4,  ld: 4,  kind: 'block',  weight: 7, desc: 'A solid block. Crash into it.', block: true },
   wall2:    { name: 'Long Wall',    icon: '🧱', lw: 12, ld: 4,  kind: 'block',  weight: 5, desc: 'Three blocks wide.', block: true },
-  mud:      { name: 'Mud Splash',   icon: '🟤', lw: 13, ld: 11, kind: 'block',  weight: 7, desc: 'A slippy splat. Your back end will slide out.', splash: true },
-  sand:     { name: 'Sand Splash',  icon: '🏜️', lw: 13, ld: 11, kind: 'block',  weight: 7, desc: 'A deep sandy splat. Bogs you right down.', splash: true },
-  ice:      { name: 'Ice Splash',   icon: '🧊', lw: 13, ld: 13, kind: 'block',  weight: 6, desc: 'A frozen splat. Super slippy, but fast.', splash: true },
-  glue:     { name: 'Glue Puddle',  icon: '🍯', lw: 12, ld: 10, kind: 'block',  weight: 5, desc: 'Sticky! Bogs you down, and your tyres stay gummed up.', splash: true },
-  boost:    { name: 'Boost Pad',    icon: '⏩', lw: 8,  ld: 8,  kind: 'help',   weight: 8, desc: 'Fires you the way the arrows point.', dir: true },
+  mud:      { name: 'Mud Splash',   icon: '🟤', lw: 17, ld: 14, kind: 'block',  weight: 7, desc: 'A slippy splat. Your back end will slide out.', splash: true },
+  sand:     { name: 'Sand Splash',  icon: '🏜️', lw: 17, ld: 14, kind: 'block',  weight: 7, desc: 'A deep sandy splat. Bogs you right down.', splash: true },
+  ice:      { name: 'Ice Splash',   icon: '🧊', lw: 17, ld: 17, kind: 'block',  weight: 6, desc: 'A frozen splat. Super slippy, but fast.', splash: true },
+  glue:     { name: 'Glue Puddle',  icon: '🍯', lw: 16, ld: 13, kind: 'block',  weight: 5, desc: 'Sticky! Bogs you down, and your tyres stay gummed up.', splash: true },
+  boost:    { name: 'Boost Pad',    icon: '⏩', lw: 10, ld: 10,  kind: 'help',   weight: 8, desc: 'Fires you the way the arrows point.', dir: true },
   ramp:     { name: 'Ramp',         icon: '📐', lw: 8,  ld: 8,  kind: 'help',   weight: 7, desc: 'Big air. Hang it off the edge to jump a corner.', dir: true, offroad: true },
   megaramp: { name: 'Mega Ramp',    icon: '🛫', lw: 10, ld: 14, kind: 'help',   weight: 5, desc: 'A massive kicker. Point it across a corner and fly.', dir: true, offroad: true },
   bridge:   { name: 'Plank Bridge', icon: '🌉', lw: 9,  ld: 30, kind: 'help',   weight: 6, desc: 'Lay it from one bit of road to another. Shortcut!', dir: true, offroad: true },
   launcher: { name: 'Car Cannon',   icon: '🚀', lw: 7,  ld: 9,  kind: 'help',   weight: 4, desc: 'Drive in and get fired across the map the way it points.', dir: true, offroad: true },
   spring:   { name: 'Spring Pad',   icon: '🦘', lw: 6,  ld: 6,  kind: 'help',   weight: 5, desc: 'Bounces you sky high.' },
+  flame:    { name: 'Flame Jets',   icon: '🔥', lw: 16, ld: 3,  kind: 'deadly', weight: 4, desc: 'A row of jets that blast fire every few seconds. Sets you alight.' },
+  tesla:    { name: 'Tesla Coil',   icon: '⚡', lw: 4,  ld: 4,  kind: 'deadly', weight: 3, desc: 'Zaps the nearest car. Fries the engine for a second or two.', block: true },
+  minefield:{ name: 'Minefield',    icon: '🚩', lw: 15, ld: 15, kind: 'deadly', weight: 3, desc: 'Seven buried mines. Each one re-arms after it goes off.' },
+  sideram:  { name: 'Side Ram',     icon: '🥊', lw: 4,  ld: 15, kind: 'knock',  weight: 4, desc: 'A hydraulic ram that punches cars the way it points.', dir: true },
+  barrels:  { name: 'Barrel Roller',icon: '🛢️', lw: 5,  ld: 5,  kind: 'knock',  weight: 4, desc: 'Rolls heavy barrels down the road the way it points.', dir: true, block: true },
+  gate:     { name: 'Boom Gate',    icon: '🚧', lw: 16, ld: 2,  kind: 'block',  weight: 4, desc: 'A barrier arm that drops across the road. Time it.' },
   bomb:     { name: 'Bomb',         icon: '💣', lw: 14, ld: 14, kind: 'bomb',   weight: 2, desc: 'Clears every piece it lands on.' },
 };
 const MAX_PIECES = 22;
@@ -101,8 +107,13 @@ const Haz = {
   cannonIdx(p, t) { return Math.floor((t + p.ph) / 3); },
   wreck(p, t) { const k = t * 1.2 + p.ph; return { a: Math.sin(k), w: 1.2 * Math.cos(k) }; },
   mill(p, t) { return p.spinDir * 1.25 * t + p.ph; },
+  flame(p, t) { const u = (t + p.ph) % 3.4; return u > 2.1 ? 1 : u > 1.6 ? -1 : 0; },        // 1 burning, -1 about to
+  ram(p, t) { const u = (t + p.ph) % 3; return u < .12 ? u / .12 : u < .5 ? 1 : u < 1.5 ? 1 - (u - .5) : 0; },
+  gate(p, t) { const u = (t + p.ph) % 5; return u < 2 ? 0 : u < 2.6 ? (u - 2) / .6 : u < 4.4 ? 1 : 1 - (u - 4.4) / .6; },   // 0 down, 1 up
+  barrel(p, t, k) { const u = (t + p.ph + k * 1.6) % 3.2; return u < 3 ? u / 3 : -1; },
+  mines(p) { if (!p.mineXY) p.mineXY = Array.from({ length: 7 }, (_, i) => [(hash2(p.id, i) - .5) * (p.lw - 3), (hash2(i, p.id + 7) - .5) * (p.ld - 3)]); return p.mineXY; },
 };
-const WRECK_L = 10, WRECK_TOP = 12.8, MILL_R = 7.5;
+const WRECK_L = 10, WRECK_TOP = 12.8, MILL_R = 9.5;
 function wreckBall(p, t) {
   const { a, w } = Haz.wreck(p, t);
   const lx = Math.sin(a) * WRECK_L, ly = WRECK_TOP - Math.cos(a) * WRECK_L;
@@ -311,6 +322,13 @@ class World {
       else if (p.type === 'cannon') circ.push([p.x, p.z, 1.6, 2.6]);
       else if (p.type === 'turret') circ.push([p.x, p.z, 1.6, 3.4]);
       else if (p.type === 'magnet') circ.push([p.x, p.z, 1.9, 6]);
+      else if (p.type === 'tesla') circ.push([p.x, p.z, 1.5, 9]);
+      else if (p.type === 'barrels') circ.push([p.x, p.z, 2.2, 4]);
+      else if (p.type === 'sideram') { const [hx, hz] = toWorld(p, 0, -p.ld / 2 + 1.2); circ.push([hx, hz, 1.6, 4]); }
+      if (p.type === 'gate' && Haz.gate(p, this.track.time) < .35 && ry > -.5 && ry < 2) {
+        const [lx, lz] = toLocal(p, x, z);
+        if (lx > -p.lw / 2 && lx < p.lw / 2 && Math.abs(lz) < .45) { const sg = Math.sign(lz) || 1; return { nx: p.sin * sg, nz: p.cos * sg, pen: .45 - Math.abs(lz) }; }
+      }
       else if (p.type === 'windmill') circ.push([p.x, p.z, 1.1, 9]);
       else if (p.type === 'wrecking') for (const s of [-1, 1]) { const [a, b] = toWorld(p, s * (p.lw / 2 - .5), 0); circ.push([a, b, .7, 14]); }
       else if (p.type === 'fan') { const [a, b] = toWorld(p, 0, -p.ld / 2 + 1.6); circ.push([a, b, 2, 5]); }
@@ -356,6 +374,9 @@ class World {
       switch (p.type) {
         case 'saw': if (ahead && ry < 4.5 && ry > -1 && Math.hypot(lx - Haz.sawX(p, t), lz) < 3.4) return 'SAWED'; break;
         case 'spikes': if (ahead && ry < 1.8 && Haz.spikeH(p, t) > .5 && Math.abs(lx) < p.lw / 2 + .6 && Math.abs(lz) < p.ld / 2 + .6) return 'SPIKED'; break;
+        case 'flame': if (ahead && Haz.flame(p, t) && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + 1.5) return 'TOASTED'; break;
+        case 'minefield': if (ahead && Haz.mines(p).some(([mx, mz]) => Math.hypot(lx - mx, lz - mz) < 2.4)) return 'MINED'; break;
+        case 'gate': if (ahead && Haz.gate(p, t) < .5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < 2.5) return 'GATED'; break;
         case 'shredder': if (ahead && ry < 1.5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + 1) return 'SHREDDED'; break;
         case 'crusher': if (Haz.crushY(p, t) < 2.2 && ry < 2.2 && Math.abs(lx) < p.lw / 2 - .4 && Math.abs(lz) < p.ld / 2 - .4) return 'CRUSHED'; break;
         case 'tnt': if (ahead && !p.exploded && Math.hypot(lx, lz) < 4.5 && ry < 3) return 'BLOWN UP'; break;
@@ -382,6 +403,22 @@ class World {
         out.push({ dmg: 22, why: 'SPIKED', pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2), dv: [0, 6, 0] });
       if (p.type === 'shredder' && ry < 1.5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + .6 && ready(p, 1.5))
         out.push({ dmg: 8, why: 'SHREDDED', pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2) });
+    }
+    for (const p of this.near(car.x, car.z)) {
+      const [lx, lz] = toLocal(p, car.x, car.z), ry = car.y - p.by;
+      if (p.type === 'flame' && Haz.flame(p, t) === 1 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + 1 && ry < 7 && ready(p, 1))
+        out.push({ dmg: 9, why: 'TOASTED', fire: 4, dv: [0, 3, 0] });
+      if (p.type === 'minefield') {
+        p.armT = p.armT || [];
+        Haz.mines(p).forEach(([mx, mz], i) => {
+          if ((p.armT[i] || 0) > t || Math.hypot(lx - mx, lz - mz) > 2 || ry > 2.2) return;
+          p.armT[i] = t + 6;
+          const [wx, wz] = toWorld(p, mx, mz);
+          out.push({ dmg: 20, why: 'MINED', dv: [(car.x - wx) * 2, 15, (car.z - wz) * 2], boom: [wx, p.by + .5, wz], pop: [Math.random() * 4 | 0] });
+        });
+      }
+      if (p.type === 'sideram' && p.hitT > gameClock() - .05 && ready(p, .8)) out.push({ dmg: 14, why: 'RAMMED' });
+      if (p.type === 'barrels' && (car.cd['b' + p.id + 0] > t + .95 || car.cd['b' + p.id + 1] > t + .95) && ready(p, .9)) out.push({ dmg: 10, why: 'BARRELLED' });
     }
     for (const b of this.balls) if (!b.hit && Math.hypot(b.x - car.x, b.z - car.z) < 2.2 && Math.abs(car.y - b.y) < 2.4) {
       b.hit = true; b.life = 0;
@@ -457,14 +494,35 @@ class World {
         }
         case 'fan':
           if (Math.abs(lx) < p.lw / 2 && lz > -p.ld / 2 + 3 && lz < p.ld / 2 + 2 && ry < 7) {
-            const k = 44 * dt * kb * (1 - (lz + p.ld / 2) / (p.ld + 2) * .45);
+            const k = 56 * dt * kb * (1 - (lz + p.ld / 2) / (p.ld + 2) * .45);
             car.vel = [car.vel[0] + p.sin * k, car.vel[1], car.vel[2] + p.cos * k];
           }
           break;
         case 'spring':
           if (Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 && ry < 1.9 && t > cd) {
-            car.vel = [car.vel[0] * 1.05, Math.max(car.vel[1], 24), car.vel[2] * 1.05];
+            car.vel = [car.vel[0] * 1.05, Math.max(car.vel[1], 28), car.vel[2] * 1.05];
             car.cd[p.id] = t + .8; p.hitT = gameClock(); fx && fx('spring', p, car);
+          }
+          break;
+        case 'sideram': { // the ram head shoots out along the piece
+          const e = Haz.ram(p, t), hz = -p.ld / 2 + 2.6 + e * (p.ld - 4.2);
+          if (Math.abs(lx) < 2.6 && Math.abs(lz - hz) < 1.9 && ry < 3.6 && e > .05 && t > cd) {
+            car.vel = [car.vel[0] + p.sin * 30 * kb, car.vel[1] + 6 * kb, car.vel[2] + p.cos * 30 * kb];
+            car.w = [car.w[0], car.w[1] + (Math.random() - .5) * 6, car.w[2]];
+            car.cd[p.id] = t + .8; p.hitT = gameClock(); fx && fx('ram', p, car);
+          }
+          break;
+        }
+        case 'barrels':
+          for (let k = 0; k < 2; k++) {
+            const u = Haz.barrel(p, t, k); if (u < 0) continue;
+            const bz = p.ld / 2 + 1 + u * 42, dx = lx, dz = lz - bz;
+            if (Math.abs(dx) < 2.8 && Math.abs(dz) < 2.2 && ry < 3.2 && t > (car.cd['b' + p.id + k] || 0)) {
+              car.cd['b' + p.id + k] = t + 1;
+              const sx = Math.sign(dx) || 1;
+              car.vel = [car.vel[0] + p.sin * 15 * kb + p.cos * sx * 5, car.vel[1] + 7 * kb, car.vel[2] + p.cos * 15 * kb - p.sin * sx * 5];
+              fx && fx('barrel', p, car);
+            }
           }
           break;
         case 'tnt':
@@ -485,6 +543,16 @@ class World {
 
   updateHazards(t, dt, fx, cars) {
     for (const p of this.pieces) {
+      if (p.type === 'tesla') {
+        const u = (t + p.ph) % 2.6;
+        if (u < p.lastU) { // a zap
+          let best = null, bd = 19;
+          for (const c of cars || []) { if (!c.alive || c.finished) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd && Math.abs(c.y - p.by) < 10) { bd = d; best = c; } }
+          if (best) { p.zapT = t; p.zapTo = best.id; fx && fx('zap', p, best); }
+        }
+        p.lastU = u;
+        continue;
+      }
       if (p.type === 'turret') {
         const u = (t + p.ph) % 3.2, firing = u > 1.6;
         let best = null, bd = 46;
@@ -531,7 +599,7 @@ class World {
     }
     const ADD = { saw: [5, 3], spikes: [4, 2], crusher: [4, 2], tnt: [8, 4], pit: [0, 2], cannon: [0, 1.5], wrecking: [3, 1], windmill: [3, 1.5],
       fan: [1.2, 0], bumper: [0, 2], wall: [0, 1.2], wall2: [0, 1.2], mud: [2, 0], sand: [3, 0], ice: [2, 0], boost: [-.6, 0], ramp: [1.2, 0], spring: [-.2, 0],
-      shredder: [4, 1], turret: [0, 2.5], magnet: [0, 3], lava: [6, 1], glue: [3, 0], megaramp: [3, 0], bridge: [0, 0], launcher: [6, 0] };
+      shredder: [4, 1], flame: [4, 1], tesla: [0, 3], minefield: [5, 1], sideram: [3, 1], barrels: [2, 1.5], gate: [2, 0], turret: [0, 2.5], magnet: [0, 3], lava: [6, 1], glue: [3, 0], megaramp: [3, 0], bridge: [0, 0], launcher: [6, 0] };
     for (const p of this.pieces) {
       const [inner, ring] = ADD[p.type] || [0, 0];
       for (const [c, r] of this.cellsUnder(p, 3)) cost[r][c] += ring;
@@ -941,8 +1009,8 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       const h = Haz.spikeH(p, t);
       plate(p.lw, p.ld);
       stripes(D, L, p.lw, hd - .1, .3, .14, 10); stripes(D, L, p.lw, -hd + .1, .3, .14, 10);
-      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++)
-        D('cone', L(i * 1.45, h * .8, j * 1.45, .8, h * 1.6 + .02, .8), h > .5 ? '#e6ebf2' : '#8a93a3', h > .5 ? .1 : 0, 1, 4);
+      for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++)
+        D('cone', L(i * (p.lw - 1.4) / 6, h * .8, j * (p.ld - 1.4) / 4, .8, h * 1.6 + .02, .8), h > .5 ? '#e6ebf2' : '#8a93a3', h > .5 ? .1 : 0, 1, 4);
       break;
     }
     case 'crusher': {
@@ -1014,8 +1082,8 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       for (let k = 0; k < 3; k++) {
         const ang = a + k * 2.094;
         for (let s = 0; s < 4; s++) {
-          const r0 = 1.4 + s * 1.55 + .75;
-          D('box', L(Math.cos(ang) * r0, 1.3, Math.sin(ang) * r0, 1.6, 1.3, .7, -ang), s % 2 ? '#ffffff' : PAL.red, 0, 1, 4);
+          const r0 = 1.4 + s * (MILL_R - 1.4) / 4 + .9;
+          D('box', L(Math.cos(ang) * r0, 1.3, Math.sin(ang) * r0, (MILL_R - 1.4) / 4 + .05, 1.3, .7, -ang), s % 2 ? '#ffffff' : PAL.red, 0, 1, 4);
         }
       }
       break;
@@ -1031,6 +1099,95 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       D('cyl', M4.mul(hub, M4.S(4.8, 1.3, 4.8)), '#0b0d12');
       for (let k = 0; k < 4; k++) D('box', M4.chain(hub, M4.RY(t * 18 + k * Math.PI / 2), M4.T(1.1, .2, 0), M4.RX(.5), M4.S(2, .1, .9)), PAL.steel, 0, 1, 4);
       D('box', L(0, .6, -hd + 1.6, 3, 1.2, 2), PAL.dark);
+      break;
+    }
+    case 'flame': {
+      const st = Haz.flame(p, t);
+      plate(p.lw, p.ld);
+      stripes(D, L, p.lw, hd - .05, .3, .14, 14); stripes(D, L, p.lw, -hd + .05, .3, .14, 14);
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const x = -hw + (i + .5) * p.lw / n;
+        D('cyl', L(x, .45, 0, 1.1, .5, 1.1), '#3a3f4a', 0, 1, 4);
+        D('cyl', L(x, .72, 0, .7, .08, .7), st === -1 ? '#ff8a1f' : '#15171c', st === -1 ? (now * 10 | 0) % 2 : 0);
+        if (st === 1) for (let k = 0; k < 5; k++) {
+          const f = ((now * 3 + k / 5 + i * .13) % 1), h = .8 + f * 6.5, r = (1.4 - f) * 1.3;
+          D('sphere', L(x + Math.sin(now * 13 + k + i) * .25 * f, h, Math.cos(now * 11 + k) * .2 * f, r, r * 1.3, r), f < .35 ? '#fff0a0' : f < .7 ? '#ffb02a' : '#ff5a14', 1, (1 - f) * .95, 0);
+        }
+      }
+      break;
+    }
+    case 'tesla': {
+      const zap = Math.max(0, 1 - (t - (p.zapT ?? -9)) * 5);
+      plate(4, 4); D('cyl', L(0, .9, 0, 2.4, 1.4, 2.4), '#3a3f4a', 0, 1, 4);
+      D('cyl', L(0, 3.6, 0, .9, 4.4, .9), '#b87333', .05, 1, 4);
+      for (let k = 0; k < 4; k++) D('cyl', L(0, 2 + k * 1.1, 0, 1.9 - k * .2, .25, 1.9 - k * .2), '#2a2d33', 0, 1, 4);
+      D('sphere', L(0, 6.4, 0, 2.2, 2.2, 2.2), '#c9d1dc', .1 + zap * .9, 1, 4);
+      for (let k = 0; k < 3; k++) { const a = now * 9 + k * 2.1; D('box', L(Math.cos(a) * 1.3, 6.4 + Math.sin(a * 1.7) * .6, Math.sin(a) * 1.3, .9, .06, .06, a), '#9fe7ff', 1, .5 + .5 * Math.sin(now * 40 + k)); }
+      if (zap > 0 && G.cars[p.zapTo]) { // the bolt: a jagged line to the car it zapped
+        const c = G.cars[p.zapTo], [ax, az] = toWorld(p, 0, 0), A = [ax, by + 6.4, az], Bp = [c.x, c.y + .6, c.z];
+        let prev = A;
+        for (let k = 1; k <= 8; k++) {
+          const f = k / 8, P = k === 8 ? Bp : [A[0] + (Bp[0] - A[0]) * f + (Math.random() - .5) * 2, A[1] + (Bp[1] - A[1]) * f + (Math.random() - .5) * 1.6, A[2] + (Bp[2] - A[2]) * f + (Math.random() - .5) * 2];
+          const d = v3.sub(P, prev), l = v3.len(d), m = v3.mul(v3.add(P, prev), .5);
+          GL.draw('box', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.18, .18, l)), '#bff4ff', zap, 1, 0, false);
+          prev = P;
+        }
+      }
+      break;
+    }
+    case 'minefield': {
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        D('cyl', L(sx * (hw - .3), 1.2, sz * (hd - .3), .18, 2.4, .18), '#9aa3b2');
+        D('box', L(sx * (hw - .3), 2.3, sz * (hd - .3), 1.4, 1, .06, sx * .4), PAL.red, .2);
+      }
+      for (const sz of [-1, 1]) D('box', L(0, 1.6, sz * (hd - .3), p.lw - .6, .12, .04), PAL.yellow, .2);
+      for (const sx of [-1, 1]) D('box', L(sx * (hw - .3), 1.6, 0, .04, .12, p.ld - .6), PAL.yellow, .2);
+      Haz.mines(p).forEach(([mx, mz], i) => {
+        const armed = !(p.armT && p.armT[i] > t);
+        if (!armed) { D('cyl', L(mx, .04, mz, 3, .06, 3), '#1a1512'); return; }
+        D('lowsphere', L(mx, .05, mz, 1.6, .5, 1.6), '#6b4d33');
+        D('cyl', L(mx, .18, mz, .9, .14, .9), '#3a3f4a', 0, 1, 4);
+        D('sphere', L(mx, .3, mz, .22, .22, .22), (now * 2 + i * .3) % 1 < .2 ? '#ff3b2f' : '#5a1a14', (now * 2 + i * .3) % 1 < .2 ? 1 : 0);
+      });
+      break;
+    }
+    case 'sideram': {
+      const e = Haz.ram(p, t), hz = -hd + 2.6 + e * (p.ld - 4.2), kick = Math.max(0, 1 - (now - p.hitT) * 4);
+      D('box', L(0, .06, 0, 1.4, .1, p.ld), '#1b1b1b');
+      for (let k = 0; k < 6; k++) D('box', L(0, .12, -hd + 3 + k * (p.ld - 4) / 5, 1.2, .04, .4, 0), PAL.yellow, .3);
+      D('box', L(0, 1.6, -hd + 1.2, 3.6, 3.2, 2.4), '#3a3f4a', 0, 1, 4);
+      D('box', L(0, 3.25, -hd + 1.2, 3.8, .2, 2.6), PAL.yellow, 0, 1, 4);
+      beacon(1.4, 3.4, -hd + 1.2, e > 0 && e < 1);
+      D('cyl', B(M4.T(0, 1.6, (-hd + 1.2 + hz) / 2), M4.RX(Math.PI / 2), M4.S(.8, Math.max(.1, hz - (-hd + 1.2)), .8)), PAL.steel, 0, 1, 4);
+      D('box', L(0, 1.6, hz, 4.6, 3.2, 1.2), '#e2262f', .1 + kick * .6, 1, 4);
+      stripes(D, L, 4.4, hz + .62, 1.6, 2.6, 6);
+      break;
+    }
+    case 'barrels': {
+      plate(5, 5);
+      D('box', L(0, 2.2, -.6, 4.4, 3.8, 3), '#3a6b3a', 0, 1, 4);
+      D('wedge', L(0, .7, 1.6, 4, 1.2, 1.8), '#4a5160', 0, 1, 4);
+      for (let k = 0; k < 3; k++) D('cyl', B(M4.T(-1.2 + k * 1.2, 4.6, -.6), M4.RZ(Math.PI / 2), M4.S(1.2, 3.4, 1.2)), k % 2 ? '#c4262e' : '#2f8cff', 0, 1, 4);
+      for (let k = 0; k < 2; k++) {
+        const u = Haz.barrel(p, t, k); if (u < 0) continue;
+        const bz = hd + 1 + u * 42, fade = u > .9 ? 1 - (u - .9) * 10 : 1;
+        const [wx, wz] = toWorld(p, 0, bz), gy = G.world.groundAt(wx, wz), y = (isFinite(gy) ? gy : by) + 1.25;
+        const R = M4.chain(M4.T(wx, y, wz), M4.RY(yaw), M4.RX(u * 42 / 1.25), M4.RZ(Math.PI / 2));
+        GL.draw('cyl', M4.mul(R, M4.S(2.5, 3.2, 2.5)), k ? '#c4262e' : '#2f8cff', alpha * fade, 0, 4);
+        for (const s2 of [-1, 1]) GL.draw('cyl', M4.mul(R, M4.TRS(0, s2 * 1.1, 0, 0, 2.6, .25, 2.6)), '#2a2d33', alpha * fade, 0, 4);
+      }
+      break;
+    }
+    case 'gate': {
+      const up = Haz.gate(p, t), a = up * Math.PI * .47;
+      D('box', L(-hw + .6, 1, 0, 1.4, 2, 1.4), '#3a3f4a', 0, 1, 4);
+      D('box', L(hw - .3, .6, 0, .4, 1.2, .4), '#9aa3b2');
+      beacon(-hw + .6, 2.1, 0, up > 0 && up < 1 && (now * 6 | 0) % 2);
+      const arm = B(M4.T(-hw + .6, 1.6, 0), M4.RZ(a));
+      const n = 8;
+      for (let k = 0; k < n; k++) GL.draw('box', M4.mul(arm, M4.TRS((k + .5) * (p.lw - .8) / n, 0, 0, 0, (p.lw - .8) / n + .01, .45, .35)), k % 2 ? '#ffffff' : '#e2262f', alpha, .05, 4);
+      GL.draw('sphere', M4.mul(arm, M4.TRS(p.lw - .8, 0, 0, 0, .5, .5, .5)), '#ff3b2f', alpha, up < .1 ? 1 : .2, 4);
       break;
     }
     case 'bumper': {

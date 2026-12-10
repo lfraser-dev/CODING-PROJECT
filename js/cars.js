@@ -412,6 +412,7 @@ function drawCar(car, world) {
   const C = (m, col, mat = 4, emis = 0) => GL.draw('cyl', m, col, 1, emis, mat);
   const style = car.style || 0, mesh = carMeshes()[style];
   const gold = paint === '#ffd23b';
+  if (car === G.follow && G.fpMode === 'car') { drawCrew(car, base); return; }   // in the driver's seat: just the cockpit
   GL.draw(mesh.body, base, paint, 1, gold ? .25 : 0, GL.MAT.GLOSS);
   if (mesh.glass) GL.draw(mesh.glass, base, '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
   if (style !== 5) B(P(0, -.36, 0, 1.7, .12, 3.6), black, 0);                    // underbody

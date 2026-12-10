@@ -1,6 +1,6 @@
 # TOTALLY LEGAL RACING SIMULATOR
 
-A 3D party racer where the players build the track, and your co-driver has a gun. Race across floating islands to the finish line. If you make it, you pick a trap card and build it into the course (a buzz saw, a car cannon, a plank bridge to skip a corner) and then grab a weapon: a pistol, a sniper rifle, an RPG. Then everyone races again. Your crew are wobbly little people: the co-driver leans out of the window to shoot, and they both go flying when you get wrecked. Win coins and spend them in the garage on new cars, paint and hats. You can play solo against AI or online with friends.
+A 3D party racer where the players build the track, and your co-driver has a gun. Race across floating islands to the finish line. If you make it, you pick one card: either a trap to build into the course (a buzz saw, flame jets, a Tesla coil, a plank bridge to skip a corner) or a weapon for your co-driver (a pistol, a sniper rifle, sticky bombs, an RPG). Then everyone races again. Your crew are wobbly little people: the co-driver leans out of the window to shoot, and they both go flying when you get wrecked. Win coins and spend them in the garage on new cars, paint and hats. You can play solo against AI or online with friends.
 
 **Play:** open `index.html` in a browser. There's no build step and nothing to install. It has its own WebGL2 renderer with sun shadows and a sky, and all the sound is generated with WebAudio.
 
@@ -14,38 +14,49 @@ For testing on one computer without internet, add `?net=local` to the address an
 
 ## How a round works
 
-1. **Race.** 4 cars race along a long track with hills, banked corners, jumps and rides. You get 100 seconds. **Round 1 is a clean run** with nothing placed on the track (but everyone is armed).
-2. **Draft.** Everyone who reached the finish picks, fastest first: one of **6 trap cards**, then one of **3 weapon cards** underneath (while any are left). Once a card is taken, nobody else can have it. Rare cards are marked. If you've still got bullets in your gun you can keep it instead.
-3. **Build.** Everyone who picked places their piece at the same time, within 20 seconds. Pieces go **anywhere**, at **any angle**. R / Q / E turn them 15° at a time. A **blue** outline means the piece can go there. A **red** outline means it can't, and a note says why. Ramps, the Mega Ramp, the Plank Bridge and the Car Cannon can **hang off the edge**: only their back end needs to be on the road, so you can point them across a corner, or from one lane to another.
+1. **Race.** 4 cars race along a long track with hills, banked corners, jumps and rides. You get 120 seconds. **Round 1 is a clean run** with nothing placed on the track (but everyone is armed).
+2. **Draft.** Everyone who reached the finish picks **one** card, fastest first: one of **6 traps**, **or** one of the **3 weapons** underneath. Once a card is taken, nobody else can have it. Rare cards are marked. Take a weapon and you don't build anything that round.
+3. **Build.** Everyone who picked a trap places it at the same time, within 20 seconds. Pieces go **anywhere**, at **any angle**. R / Q / E turn them 15° at a time. A **blue** outline means the piece can go there. A **red** outline means it can't, and a note says why. Ramps, the Mega Ramp, the Plank Bridge and the Car Cannon can **hang off the edge**: only their back end needs to be on the road, so you can point them across a corner, or from one lane to another.
 4. Race again on the new track.
 
 If nobody finishes a race, everyone picks next round.
 
 ## Weapons
 
-Weapons come from the draft, not the shop. You keep yours until the mag is empty, across rounds.
+Weapons come from the draft, not the shop. You keep yours until the mag is empty, across rounds; picking a new one swaps it.
 
 | Gun | Shots | What it does |
 |---|---|---|
-| Pistol | 6 | Hit a tyre to pop it, hit the driver to knock them out (they stop driving for a moment) |
-| Sniper Rifle | 3 | Dead accurate and long range. Tyre: popped. Driver: out cold for 3 seconds |
+| Pistol | 6 | Pop a tyre, or knock the driver out (they stop driving for a moment) |
+| Magnum | 2 | Two huge shots that shove the whole car sideways |
+| Sniper Rifle | 3 | Dead accurate, long range, with a scope in first person. Driver: out cold for 3 seconds |
 | Shotgun | 4 | Close range spray that shoves cars about |
+| Taser | 3 | Fries the engine: no power for 2 seconds |
+| Flare Gun | 3 | Sets the car on fire |
+| Net Launcher | 2 | Throws a heavy net over a car and drags it to a crawl |
 | Grenade Launcher | 4 | Lobs bouncing grenades that go off a second later |
+| Sticky Bombs | 3 | Sticks a bomb to a car. Three seconds later, boom |
 | RPG | 2 | A rocket with a huge blast that sends cars flying |
 | Harpoon Gun | 3 | Hooks a car: they get dragged back, you get pulled forward |
 
-**Hold Space or right-click** and your co-driver leans out of the window holding the gun. A white icon of the gun appears next to him, with one white bullet curving round it for each round left in the mag. Aim with the mouse and **click to fire**. Against the AI, aiming puts the game in **bullet time**. Online it stays real time. **F** fires a quick shot straight at the nearest car in front, without aiming.
+**Hold Space or right-click** and your co-driver leans out of the window holding the gun. A white icon of the gun appears next to him with its rounds curving round it, one per shot left; each shot pops a round out of the arc. Aim with the mouse and **click to fire**. **F** fires a quick shot straight at the nearest car in front.
 
-Shots hit what they hit: tyres pop, a hit on the driver knocks them out, a hit on the co-driver stops them shooting for a few seconds, and anything else just does damage.
+**Bullet time:** against the AI, aiming slows everything down: the colour drains, letterbox bars slide in, and you can watch your bullets fly. The ring round the crosshair shows how much bullet time is left; it refills when you stop aiming. Online it stays real time.
+
+**First person:** press **V** to switch to the cockpit camera: you sit in the driver's seat with the dash, dials, wheel and your hands, and the co-driver in the seat next to you. Aim from the cockpit and you look down the co-driver's gun in first person, with the sniper rifle zooming through a scope.
+
+Shots hit what they hit: tyres pop, a shot to the driver's head knocks them out, a shot to the co-driver stops them shooting for a few seconds, and anything else just does damage.
 
 ## Damage and lasting effects
 
 Cars have health now. Most traps hurt you instead of killing you outright, and what they do sticks:
 
 - **Popped tyres** (Spike Trap, Tyre Shredder, gunshots): that corner sits low on its rim, throws sparks and has half the grip, for the rest of the race.
-- **Fire** (Lava Splash, TNT): you keep burning for a few seconds after you get out.
+- **Fire** (Lava Splash, TNT, Flame Jets, Flare Gun): you keep burning for a few seconds after you get out.
 - **Coated tyres**: mud, ice, glue and sand stay on your tyres for a couple of seconds after you leave a splash.
 - **Knocked out**: a shot to the driver's head and the car coasts with nobody steering.
+- **Engine fried** (Taser, Tesla Coil): no power for a moment.
+- **Netted**: dragging a heavy net, you crawl along for a few seconds.
 - **Dazed**: big hits and harpoons make the steering wobble.
 - **Bits fall off**: bumpers and panels fly off as you take damage, then you start smoking, then you catch fire. At zero health you're wrecked and your crew goes flying.
 
@@ -79,8 +90,8 @@ The cars are proper rigid bodies. Each wheel has its own suspension, the tyres h
 | Left click | Fire |
 | F | Quick shot at the nearest car in front |
 | C (hold) | Look back |
+| V | Camera: chase / far / cockpit (aim first-person from the cockpit) |
 | H | Horn |
-| V | Switch camera: chase / far / bonnet |
 | M | Rear-view mirror on/off |
 | Esc | Back to menu |
 
@@ -88,7 +99,9 @@ The cars are proper rigid bodies. Each wheel has its own suspension, the tyres h
 
 **Building:** use the mouse to aim, click to place, **R** / right-click / **Q** / **E** to turn, **W A S D** to move the camera and scroll to zoom.
 
-## Cards
+## Trap cards
+
+Traps are big and strong: one well-placed trap really changes a track.
 
 | Deadly | Knock-back | Surfaces & blocks | Helpful & shortcuts |
 |---|---|---|---|
@@ -97,9 +110,11 @@ The cars are proper rigid bodies. Each wheel has its own suspension, the tyres h
 | 📌 Tyre Shredder | 💨 Wind Fan | 🧊 Ice Splash (super slippy but fast) | 🛫 Mega Ramp |
 | 🔨 Crusher | 🔵 Bumper | 🍯 Glue Puddle (sticky) | 🌉 Plank Bridge (lay it across a gap) |
 | 🎯 Cannon | 🧲 Big Magnet (drags cars in) | 🧱 Block / Long Wall | 🚀 Car Cannon (fires you across the map) |
-| 🔫 Auto Turret | | | 🦘 Spring Pad |
-| 🌋 Lava Splash (sets you on fire) | | | 💣 Bomb (rare, clears pieces) |
-| 🕳️ Pit (rare) · 🧨 TNT (rare) | | | |
+| 🔫 Auto Turret | 🥊 Side Ram (punches cars the way it points) | 🚧 Boom Gate (drops across the road, time it) | 🦘 Spring Pad |
+| 🔥 Flame Jets (sets you alight) | 🛢️ Barrel Roller (rolls barrels down the road) | | 💣 Bomb (rare, clears pieces) |
+| ⚡ Tesla Coil (zaps the nearest car's engine) | | | |
+| 🚩 Minefield (seven mines that re-arm) | | | |
+| 🌋 Lava Splash · 🕳️ Pit (rare) · 🧨 TNT (rare) | | | |
 
 ## Keeping it fair
 
