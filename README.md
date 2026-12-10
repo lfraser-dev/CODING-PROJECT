@@ -14,7 +14,7 @@ For testing on one computer without internet, add `?net=local` to the address an
 
 ## How a round works
 
-1. **Race.** 4 cars race along a long track with hills, banked corners, jumps and rides. You get 120 seconds. **Round 1 is a clean run** with nothing placed on the track (but everyone is armed).
+1. **Race.** 4 cars race along a long track with hills, banked corners, jumps and rides. You get 120 seconds. **Round 1 is a clean run** with nothing placed on the track and nobody armed yet.
 2. **Draft.** Everyone who reached the finish picks **one** card, fastest first: one of **6 traps**, **or** one of the **3 weapons** underneath. Once a card is taken, nobody else can have it. Rare cards are marked. Take a weapon and you don't build anything that round.
 3. **Build.** Everyone who picked a trap places it at the same time, within 20 seconds. Pieces go **anywhere**, at **any angle**. R / Q / E turn them 15° at a time. A **blue** outline means the piece can go there. A **red** outline means it can't, and a note says why. Ramps, the Mega Ramp, the Plank Bridge and the Car Cannon can **hang off the edge**: only their back end needs to be on the road, so you can point them across a corner, or from one lane to another.
 4. Race again on the new track.
