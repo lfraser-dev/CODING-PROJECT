@@ -74,15 +74,28 @@ function drawPerson(M, o) {
     arm(-1, h); arm(1, v3.add(h, [-.15, -.05, -.1]));
     const G0 = M4.chain(M4.T(...h), M4.RY(Math.atan2(aim[0], aim[2])), M4.RX(-Math.atan2(aim[1], Math.hypot(aim[0], aim[2]))));
     const g = (n, m, c, e = 0) => GL.draw(n, M4.mul(M, M4.mul(G0, m)), c, 1, e, 4);
+    const fl = o.flash;
     switch (o.gun) {
-      case 'minigun':
-        g('cyl', M4.chain(M4.T(0, 0, .1), M4.RX(Math.PI / 2), M4.S(.32, .5, .32)), '#3a3f4a');
-        for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + (o.spin || 0); g('cyl', M4.chain(M4.T(Math.cos(a) * .09, Math.sin(a) * .09, .55), M4.RX(Math.PI / 2), M4.S(.06, .8, .06)), '#15171c'); }
-        if (o.flash) g('sphere', M4.TRS(0, 0, 1.05, 0, .35, .35, .5), '#ffd27a', 1);
-        break;
-      case 'paint': g('box', M4.TRS(0, 0, .25, 0, .2, .26, .7), '#33e6ff'); g('sphere', M4.TRS(0, .26, .1, 0, .3, .3, .3), '#ff3ccf'); g('cyl', M4.chain(M4.T(0, .02, .7), M4.RX(Math.PI / 2), M4.S(.12, .4, .12)), '#15171c'); break;
-      case 'harpoon': g('cyl', M4.chain(M4.T(0, 0, .45), M4.RX(Math.PI / 2), M4.S(.14, 1.2, .14)), '#7a5232'); g('cone', M4.chain(M4.T(0, 0, 1.15), M4.RX(Math.PI / 2), M4.S(.22, .35, .22)), '#c9d1dc'); break;
-      case 'blunder': g('cyl', M4.chain(M4.T(0, 0, .35), M4.RX(Math.PI / 2), M4.S(.16, .8, .16)), '#7a5232'); g('cone', M4.chain(M4.T(0, 0, .85), M4.RX(-Math.PI / 2), M4.S(.42, .35, .42)), '#c9a23a'); break;
+      case 'pistol':
+        g('box', M4.TRS(0, .02, .22, 0, .16, .2, .55), '#2a2d33'); g('box', M4.TRS(0, -.14, .05, 0, .14, .3, .16), '#5a4232');
+        if (fl) g('sphere', M4.TRS(0, .02, .6, 0, .3, .3, .4), '#ffd27a', 1); break;
+      case 'sniper':
+        g('cyl', M4.chain(M4.T(0, 0, .6), M4.RX(Math.PI / 2), M4.S(.09, 1.7, .09)), '#15171c'); g('box', M4.TRS(0, -.02, -.05, 0, .16, .24, .8), '#6b4a2e');
+        g('cyl', M4.chain(M4.T(0, .2, .25), M4.RX(Math.PI / 2), M4.S(.14, .55, .14)), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, 0, 1.5, 0, .35, .35, .5), '#ffd27a', 1); break;
+      case 'shotgun':
+        for (const sx of [-.06, .06]) g('cyl', M4.chain(M4.T(sx, 0, .5), M4.RX(Math.PI / 2), M4.S(.11, 1.1, .11)), '#2a2d33');
+        g('box', M4.TRS(0, -.05, -.05, 0, .18, .22, .6), '#7a5232');
+        if (fl) g('sphere', M4.TRS(0, 0, 1.15, 0, .5, .5, .6), '#ffd27a', 1); break;
+      case 'grenade':
+        g('cyl', M4.chain(M4.T(0, .02, .45), M4.RX(Math.PI / 2), M4.S(.3, .9, .3)), '#4a6b3a'); g('cyl', M4.chain(M4.T(0, -.12, .1), M4.RZ(Math.PI / 2), M4.S(.42, .3, .42)), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, 0, 1, 0, .4, .4, .4), '#ffd27a', 1); break;
+      case 'rpg':
+        g('cyl', M4.chain(M4.T(0, .05, .25), M4.RX(Math.PI / 2), M4.S(.26, 1.7, .26)), '#4a6b3a'); g('cone', M4.chain(M4.T(0, .05, 1.25), M4.RX(Math.PI / 2), M4.S(.32, .5, .32)), '#8a8f98');
+        g('box', M4.TRS(0, -.18, .2, 0, .1, .26, .12), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, .05, -.75, 0, .6, .6, .6), '#c9c9c9', .3); break;
+      case 'harpoon':
+        g('cyl', M4.chain(M4.T(0, 0, .45), M4.RX(Math.PI / 2), M4.S(.14, 1.2, .14)), '#7a5232'); g('cone', M4.chain(M4.T(0, 0, 1.15), M4.RX(Math.PI / 2), M4.S(.22, .35, .22)), '#c9d1dc'); break;
     }
   } else if (o.arm === 'rest') {
     arm(-1, [-.22, .42 + Math.sin((o.t || 0) * 3) * .03, .38]); arm(1, [.22, .42, .38]);
@@ -94,21 +107,35 @@ function drawPerson(M, o) {
 function shadeHex(hex, f) { const c = hexRGB(hex); return '#' + c.map(v => Math.round(Math.min(1, v * f) * 255).toString(16).padStart(2, '0')).join(''); }
 
 // both people in a car
+// where the co-driver sits right now (car-local), given how far they're leaning out
+function coSeat(car) {
+  const st = SEATS[car.style] || SEATS[0], L = car.lean || 0;
+  return st.solo ? [0, st.y + .55 + L * .35, st.z - 1.25] : [st.x + L * .85, st.y + L * .35, st.z];
+}
+// the two heads, car-local (used for hit-testing shots)
+function crewHeads(car) {
+  const st = SEATS[car.style] || SEATS[0], c = coSeat(car);
+  return [[-st.x, st.y + 1.02 * st.sc, st.z], [c[0], c[1] + 1.02 * st.sc, c[2]]];
+}
 function drawCrew(car, base) {
   const st = SEATS[car.style] || SEATS[0], sc = st.sc, look = car.look || (car.look = { skin2: SKINS[(car.id * 3 + 1) % 5] });
   const wob = car.wob || [0, 0, 0, 0];
+  const ko = car.koT > 0, coko = car.cokoT > 0;
   const seat = (x, y, z) => M4.chain(base, M4.T(x, y, z), M4.S(sc, sc, sc));
-  drawPerson(seat(-st.x, st.y, st.z), { col: car.color, skin: car.skin || SKINS[car.id % 5], hat: car.hat || 'helmet', wob: [wob[0], wob[1]], arm: 'wheel', steer: car.steer });
+  drawPerson(seat(-st.x, st.y, st.z), { col: car.color, skin: car.skin || SKINS[car.id % 5], hat: car.hat || 'helmet', wob: ko ? [.35 * Math.sin(G.clock * 3), .3] : [wob[0], wob[1]], arm: ko ? 'rest' : 'wheel', steer: car.steer });
+  if (ko) stars(M4.mul(base, M4.T(-st.x, st.y + 1.55 * sc, st.z)));
   // the co-driver: leans out of the window to shoot
-  const L = car.lean || 0, side = st.solo ? 0 : 1;
-  const cx = st.solo ? 0 : st.x + L * .85, cy = (st.solo ? st.y + .55 : st.y) + L * .35, cz = st.solo ? st.z - 1.25 : st.z;
-  let aim = [0, 0, 1];
-  const tg = car.gunTarget >= 0 && G.cars[car.gunTarget];
-  if (tg) aim = v3.norm(qrot(qconj(car.q), v3.sub(tg.pos, car.pos)));
-  else if (L > .1) aim = G.lookBack && car.human ? [0, 0, -1] : [.15 * side, .05, 1];
+  const L = car.lean || 0, side = st.solo ? 0 : 1, [cx, cy, cz] = coSeat(car);
+  let aim = [.15 * side, .05, 1];
+  if (car.aimPt) aim = v3.norm(qrot(qconj(car.q), v3.sub(car.aimPt, v3.add(car.pos, qrot(car.q, [cx, cy + .8, cz])))));
   const M = M4.chain(base, M4.T(cx, cy, cz), M4.RZ(-L * .45 * side), M4.S(sc, sc, sc));
-  drawPerson(M, { col: shadeHex(car.color, .75), skin: look.skin2, hat: car.hat2 || 'cap', wob: [wob[2], wob[3]], arm: L > .25 ? 'gun' : 'rest',
-    aim: v3.norm(qrot([0, Math.sin(L * .45 * side / 2), 0, Math.cos(L * .45 * side / 2)], aim)), gun: car.load ? car.load.gun : 'minigun', spin: (G.clock * 30 * (car.spin || 0)), flash: car.firing && (G.clock * 30 | 0) % 2, t: G.clock });
+  drawPerson(M, { col: shadeHex(car.color, .75), skin: look.skin2, hat: car.hat2 || 'cap', wob: coko ? [-.3, .35] : [wob[2], wob[3]], arm: L > .25 && car.gun && !coko ? 'gun' : 'rest',
+    aim: v3.norm(qrot([0, Math.sin(L * .45 * side / 2), 0, Math.cos(L * .45 * side / 2)], aim)), gun: car.gun ? car.gun.type : 'pistol', flash: (car.flashT || 0) > 0, t: G.clock });
+  if (coko) stars(M4.mul(base, M4.T(cx, cy + 1.55 * sc, cz)));
+}
+// little stars going round a knocked-out head
+function stars(M) {
+  for (let k = 0; k < 4; k++) { const a = G.clock * 4 + k * Math.PI / 2; GL.draw('sphere', M4.mul(M, M4.TRS(Math.cos(a) * .45, Math.sin(a * 2) * .05, Math.sin(a) * .45, 0, .13, .13, .13)), '#ffe14d', 1, 1, 0, false); }
 }
 
 // springy heads: driven by how hard the car speeds up, brakes and turns

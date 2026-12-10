@@ -9,14 +9,15 @@ const IINV = [1 / 1.8, 1 / 2.0, 1 / 1.1];
 // the monster truck sits on long legs and huge wheels
 const MONSTER_WHEELS = [[-1.15, -.5, 1.45, 1], [1.15, -.5, 1.45, 1], [-1.15, -.5, -1.4, 0], [1.15, -.5, -1.4, 0]];
 // spd: top speed, acc: pick-up, grip, wt: weight (heavier = harder to knock about), hp: how much damage it takes
+// every car drives exactly the same: the garage is looks only
 const CAR_STATS = [
-  { spd: 1,    acc: 1,    grip: 1,    wt: 1,    hp: 100, price: 0,   desc: 'All-rounder. Good at everything, great at nothing.' },
-  { spd: 1.05, acc: 1.06, grip: .9,   wt: 1.15, hp: 115, price: 0,   desc: 'Big engine, loose back end. Fast in a straight line.' },
-  { spd: .95,  acc: 1.08, grip: 1.06, wt: .85,  hp: 85,  price: 0,   desc: 'Light and grippy. Loves the air, hates getting hit.' },
-  { spd: .93,  acc: .9,   grip: .95,  wt: 1.35, hp: 140, price: 0,   desc: 'A brick. Slow, but shrugs off hits and shoves people.' },
-  { spd: .92,  acc: .96,  grip: 1,    wt: 1.55, hp: 165, price: 350, desc: 'Huge wheels, huge weight. Bounces over everything.' },
-  { spd: 1.13, acc: 1.14, grip: 1.18, wt: .78,  hp: 70,  price: 450, desc: 'Fastest thing here. Made of paper.' },
-  { spd: .9,   acc: .88,  grip: .92,  wt: 1.45, hp: 155, price: 250, desc: 'Plays a tune. Built like a tank. Nobody suspects it.' },
+  { price: 0,   desc: 'The classic. Low, sleek and pointy.' },
+  { price: 0,   desc: 'A big lump of American steel with a bonnet scoop.' },
+  { price: 0,   desc: 'Roll cage, fat tyres, no roof.' },
+  { price: 0,   desc: 'A boxy van. Room for the whole crew.' },
+  { price: 350, desc: 'Massive wheels and a pickup bed.' },
+  { price: 450, desc: 'A long thin race car. Your co-driver rides on the back.' },
+  { price: 250, desc: 'Giant cone on the roof. Press H for the tune.' },
 ];
 
 const SKILL = {
@@ -54,7 +55,7 @@ function makeCar(id, name, color, human, skill) {
 }
 
 function resetCar(car, x, z, h, world) {
-  car.wh = car.style === 4 ? MONSTER_WHEELS : WHEELS; car.rest = car.style === 4 ? 1.0 : PH.REST;
+  car.wh = WHEELS; car.rest = PH.REST;
   const g = world.groundAt(x, z);
   Object.assign(car, {
     pos: [x, (isFinite(g) ? g : 0) + .9, z], vel: [0, 0, 0], q: qyaw(h), w: [0, 0, 0],
@@ -102,21 +103,21 @@ function stepCar(car, inp, world, dt, now) {
   car.throttle = inp.throttle; car.handbrake = !!inp.handbrake;
   const steerA = -car.steer * (.6 - .38 * Math.min(1, sp / 42));
   let surf = world.surfaceAt(car.pos[0], car.pos[2]);
-  const st = CAR_STATS[car.style] || CAR_STATS[0], WH = car.wh || WHEELS, REST = car.rest || PH.REST;
+  const WH = car.wh || WHEELS, REST = car.rest || PH.REST;
   // splashes stick to your tyres for a bit after you leave them
   if (surf && (surf.type === 'mud' || surf.type === 'ice' || surf.type === 'glue' || surf.type === 'sand')) { car.coat = surf.type; car.coatT = 2.5; }
   const coated = !surf && car.coatT > 0 ? car.coat : null;
   if (surf && surf.type === 'lava') car.fireT = Math.max(car.fireT || 0, 3);
   // latGrip: sideways grip, lonGrip: grip for speeding up/braking
-  let latGrip = st.grip, lonGrip = 1, drive = st.acc, drag = 0, vmax = PH.VMAX * st.spd, roll = .025;
-  const spiky = car.load && car.load.body === 'spikes';
+  let latGrip = 1, lonGrip = 1, drive = 1, drag = 0, vmax = PH.VMAX, roll = .025;
   if (surf) {
     if (surf.type === 'grass') { latGrip *= .82; lonGrip = .82; drag = .5; }
-    if (surf.type === 'ice') { latGrip = spiky ? .3 : .1; lonGrip = .7; drive *= 1.15; vmax *= 1.25; roll = .004; }
+    if (surf.type === 'ice') { latGrip = .1; lonGrip = .7; drive *= 1.15; vmax *= 1.25; roll = .004; }
     if (surf.type === 'mud') { latGrip = .3; lonGrip = .75; drive *= .9; }
     if (surf.type === 'sand') { latGrip *= .85; lonGrip = .9; drive *= .4; drag = 1.7; }
     if (surf.type === 'glue') { drive *= .3; drag = 2.6; }
     if (surf.type === 'lava') { drive *= .55; drag = 1.2; }
+    if (surf.type === 'bouncy') { latGrip *= .8; }
   }
   if (coated === 'mud' || coated === 'ice') latGrip *= .55;
   if (coated === 'glue') { drive *= .65; drag = .8; }
@@ -166,6 +167,13 @@ function stepCar(car, inp, world, dt, now) {
     car.wspin[i] += vf * dt / PH.WR;
   }
   car.contacts = contacts;
+  // the bouncy castle: every time you touch down it throws you back up
+  car.bounceT = (car.bounceT || 0) - dt;
+  if (surf && surf.type === 'bouncy' && contacts && car.bounceT <= 0) {
+    car.vel = [car.vel[0], Math.max(car.vel[1], 6.5), car.vel[2]];
+    car.bounceT = .75;
+    if (typeof G !== 'undefined' && car === G.follow && typeof SFX !== 'undefined') SFX.boing();
+  }
   car.airT = contacts ? 0 : (car.airT || 0) + dt;
   F[1] -= PH.G * (contacts ? 1 : .72);   // floatier jumps
   // stability: damp spinning when you're not asking to turn (unless drifting)
@@ -297,6 +305,16 @@ function aiDrive(car, world, t, dt) {
   if (jump) target = 46;
   let throttle = sp < target ? 1 : sp > target + 4 ? -.7 : .25;
   if (Math.abs(diff) > 1.2 && sp > 10) throttle = -.4;
+  // drawbridges: either hit them fast enough to jump the gap, or wait for them to come down
+  if (here && world.track.dbs.length) for (let k = 0; k < world.track.dbs.length; k++) {
+    const d = world.track.dbs[k], ahead = d.s0 - here.s;
+    if (ahead > 0 && ahead < 45 && here.p.db < 0) {
+      const T = world.track, v = Math.max(sp, 22), a = T.dbA(k, T.time), a2 = T.dbA(k, T.time + ahead / v), a3 = T.dbA(k, T.time + (ahead + d.s1 - d.s0) / v);
+      const risky = a > .05 || a2 > .05 || a3 > .05;
+      if (risky && sp < 28) throttle = ahead < 20 ? -1 : Math.min(throttle, 0);
+      else if (!risky) throttle = 1;
+    }
+  }
 
   ai.think -= dt; ai.brakeT -= dt; ai.goT -= dt;
   if (ai.think <= 0) {
@@ -341,43 +359,6 @@ function drawWheel(base, car, i, r, wide) {
   GL.draw('cyl', M4.mul(m, M4.S(r * 1.25, wide + .03, r * 1.25)), popped ? '#7a808a' : '#2a2e36');
   GL.draw('cyl', M4.mul(m, M4.S(r * 1.05, wide + .05, r * 1.05)), '#c4ccd8', 1, 0, 4);
   for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.2566), M4.T(r * .3, 0, 0), M4.S(r * .6, wide + .08, .12)), '#8a93a3', 1, 0, 4);
-}
-
-// what you've bolted on: you can see someone's loadout before they use it
-const ROOF = [[.88, -.65], [.98, -.5], [1.56, -.25], [1.34, -.9], [1.4, .15], [1.0, -1.05], [1.32, -1.9]];
-function drawLoadout(car, base, P, B, C, style) {
-  const L = car.load; if (!L) return;
-  const dark = '#2a2d33', steel = '#c9d1dc', [ry, rz] = ROOF[style] || ROOF[0];
-  if (L.heavy === 'cannon') { // a little roof turret, it swings round to whoever it's aiming at
-    const tg = car.gunTarget >= 0 && G.cars[car.gunTarget];
-    let yaw = G.lookBack && car.human ? Math.PI : 0;
-    if (tg) { const d = qrot(qconj(car.q), v3.sub(tg.pos, car.pos)); yaw = Math.atan2(d[0], d[2]); }
-    car.turret = (car.turret ?? yaw) + wrapA(yaw - (car.turret ?? yaw)) * .15;
-    const T = M4.chain(base, M4.T(0, ry, rz), M4.RY(car.turret));
-    GL.draw('cyl', M4.mul(T, M4.S(.9, .3, .9)), dark, 1, 0, 4);
-    GL.draw('sphere', M4.mul(T, M4.TRS(0, .3, 0, 0, .8, .55, .8)), '#4a5160', 1, 0, 4);
-    GL.draw('cyl', M4.chain(T, M4.T(0, .35, .55 - (car.recoil || 0) * .3), M4.RX(Math.PI / 2), M4.S(.26, 1.1, .26)), '#15171c', 1, 0, 4);
-  } else if (L.heavy === 'mines') {
-    B(P(0, .25, -2.35, 1.1, .45, .35), '#4a5160'); for (const s of [-1, 1]) B(P(s * .3, .25, -2.53, .25, .25, .05), '#ff3b2f', 4, (G.clock * 3 | 0) % 2);
-  } else if (L.heavy === 'smoke') {
-    for (const s of [-1, 1]) C(M4.chain(base, M4.T(s * .55, ry - .05, rz - .2), M4.S(.35, .6, .35)), '#9aa0a8', 4);
-  } else if (L.heavy === 'strip') {
-    B(P(0, .15, -2.38, 1.6, .18, .2), dark); for (let k = 0; k < 6; k++) GL.draw('cone', M4.mul(base, M4.TRS(-.65 + k * .26, .32, -2.38, 0, .12, .2, .12)), steel, 1, 0, 4);
-  }
-  const WH = car.wh || WHEELS;
-  if (L.body === 'spikes') for (let i = 0; i < 4; i++) { // spikes sticking out of the hubs
-    const wh = WH[i], s = Math.sign(wh[0]), y = wh[1] - ((car.rest || PH.REST) - car.comp[i]) + .45;
-    const m = M4.chain(base, M4.T(wh[0] * 1.08 + s * .35, y, wh[2]), M4.RX(car.wspin[i]), M4.RZ(-s * Math.PI / 2));
-    GL.draw('cone', M4.mul(m, M4.S(.22, .55, .22)), steel, 1, 0, 4);
-  } else if (L.body === 'armour') {
-    for (const s of [-1, 1]) for (const z of [-1.1, 0, 1.1]) B(P(s * 1.13, .1, z, .08, .5, 1), '#6c727c');
-  } else if (L.body === 'ram') {
-    const z = style === 4 ? 2.6 : style === 5 ? 2.5 : 2.4;
-    B(P(0, -.1, z, 2.2, .18, .2), steel); for (const s of [-1, 0, 1]) B(P(s * .7, -.1, z - .2, .15, .15, .4), steel);
-    GL.draw('wedge', M4.mul(base, M4.TRS(0, .05, z + .15, Math.PI, 2.1, .5, .35)), '#4a5160', 1, 0, 4);
-  } else if (L.body === 'jacks') {
-    for (let i = 0; i < 4; i++) { const wh = WH[i]; B(P(wh[0] * .7, .05, wh[2] * .9, .18, .5, .18), '#ffd23a'); }
-  }
 }
 
 // smooth car shells (built once): [z, centreY, halfHeight, halfWidth, topTaper]
@@ -545,7 +526,6 @@ function drawCar(car, world) {
       break;
     }
   }
-  drawLoadout(car, base, P, B, C, style);
   if (car.boostT > 0) for (const s of [-1, 1]) {
     const f = M4.chain(base, M4.T(s * .5, -.05, -2.5 - Math.random() * .4), M4.RX(-Math.PI / 2), M4.S(.55, 1.6 + Math.random() * .8, .55));
     GL.draw('cone', f, '#ff8a1f', .9, 1, 0, false);

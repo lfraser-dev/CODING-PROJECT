@@ -116,6 +116,7 @@ function segDist(px, pz, ax, az, bx, bz) {
   let k = l2 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0; k = Math.max(0, Math.min(1, k));
   return Math.hypot(px - ax - k * dx, pz - az - k * dz);
 }
+const BOULDER_R = 4.6;
 function wrapAng(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 function hash2(a, b) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
 
@@ -265,7 +266,7 @@ class World {
     }
     const inf = this.track.info(x, z);
     if (!inf) return null;
-    if (inf.p.lava && inf.al > inf.p.w && inf.al < inf.p.E) return { type: 'lava' };
+    if (inf.p.bouncy && inf.al < inf.p.E) return { type: 'bouncy' };
     if (inf.p.surf && inf.al < inf.p.E) return { type: inf.p.surf };
     return !inf.road ? { type: 'grass' } : null;
   }
@@ -279,8 +280,6 @@ class World {
   surfaceVel(x, z) {
     const i = this.track.info(x, z);
     if (!i || i.gap) return null;
-    if (i.disc) { const tt = i.disc; return [tt.w * (z - tt.cz), 0, -tt.w * (x - tt.cx)]; }
-    if (i.p.conv && i.al < i.p.w) { const d = Math.floor(i.s / 14) % 2 ? 7.5 : -7.5; return [i.p.tz * d, 0, -i.p.tx * d]; }
     if (i.p.roller < 0) return null;
     const ro = this.track.rollers[i.p.roller], hl = Math.hypot(ro.tx, ro.tz), v = ro.w * ro.R;
     return [-ro.tz / hl * v, 0, ro.tx / hl * v];
@@ -290,8 +289,8 @@ class World {
     const T = this.track, inf = T.info(x, z);
     // low rails along the edges (none near the finish)
     if (inf && !inf.gap && !inf.inside && (inf.p.rail || inf.p.tunnel) && inf.al < inf.p.E + 2.5 && !(inf.b === 0 || inf.b === T.S.length - 1)) {
-      const top = inf.y + (inf.p.tunnel ? 7.5 : 1.1);
-      if (y < top && y > top - 5) {
+      const top = inf.y + (inf.p.tunnel ? 7.5 : inf.p.bouncy ? 3.6 : 1.1);
+      if (y < top && y > top - 6) {
         const sg = Math.sign(inf.lat) || 1;
         return { nx: -sg * inf.p.tz, nz: sg * inf.p.tx, pen: inf.al - inf.p.E + .05 };
       }
@@ -345,6 +344,11 @@ class World {
 
   // what kills a car whose centre is at (x, y, z) at race time t; '' if nothing
   deadlyAt(x, z, y, t, ahead = 0) {
+    if (!ahead && this.track.dbs.length) { const inf = this.track.info(x, z); if (inf && inf.p.db >= 0 && y < this.track.dbs[inf.p.db].y - 8) return 'FELL IN THE MOAT'; }
+    if (ahead) for (let k = 0; k < this.track.boulders.length; k++) {
+      const b = this.boulderAt(k, t + ahead);
+      if (b && Math.hypot(b.x - x, b.z - z) < BOULDER_R + 2.5) return 'SQUASHED';
+    }
     const nearP = this.near(x, z); if (!nearP.length && !this.balls.length) return '';
     const gy = nearP.length ? this.track.height(x, z) : 0;
     for (const p of nearP) {
@@ -387,13 +391,29 @@ class World {
   }
 
   // knock-back toys and launch pads; fx(kind, piece, car) reports events to the game
+  // the boulder rolls down its stretch of road every 11 seconds, weaving side to side
+  boulderAt(k, t) {
+    const T = this.track, B = T.boulders[k], per = 11, u = ((t + k * 4.3) % per) / (per - 2.5);
+    if (u > 1 || u < 0) return null;
+    const s = B.s0 + u * (B.s1 - B.s0), p = T.sampleAt(s), lat = Math.sin(u * 7 + k) * p.w * .45;
+    const x = p.x + p.tz * lat, z = p.z - p.tx * lat, drop = Math.max(0, 1 - u * 25) * 30;
+    return { x, z, y: T.height(x, z) + BOULDER_R + drop, roll: (s - B.s0) / BOULDER_R, ang: p.ang, u };
+  }
   interact(car, t, dt, fx) {
     car.cd = car.cd || {};
     const kb = car.kb || 1;
-    const inf = this.track.info(car.x, car.z);
-    if (inf && inf.p.wind && inf.al < inf.p.E + 2) { // gusty crosswind
-      const g = (Math.sin(t * .8 + inf.s * .015) * .65 + Math.sin(t * 2.3 + inf.s * .05) * .35) * 20 * dt * kb;
-      car.vel = [car.vel[0] + inf.p.tz * g, car.vel[1], car.vel[2] - inf.p.tx * g];
+    for (let k = 0; k < this.track.boulders.length; k++) {
+      const b = this.boulderAt(k, t); if (!b) continue;
+      const d = [car.x - b.x, car.y - b.y, car.z - b.z], l = Math.hypot(...d);
+      if (l < BOULDER_R + 1.5 && l > .01) {
+        const n = d.map(v => v / l), pen = BOULDER_R + 1.5 - l;
+        car.pos = [car.pos[0] + n[0] * pen, car.pos[1] + Math.max(0, n[1]) * pen, car.pos[2] + n[2] * pen]; car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
+        if (t > (car.cd['b' + k] || 0)) {
+          car.cd['b' + k] = t + .8;
+          car.vel = [car.vel[0] + n[0] * 18 * kb, car.vel[1] + 8 * kb, car.vel[2] + n[2] * 18 * kb];
+          fx && fx('boulder', { x: b.x, y: b.y, z: b.z }, car);
+        }
+      }
     }
     for (const p of this.magnets || []) {
       const dx = p.x - car.x, dz = p.z - car.z, d = Math.hypot(dx, dz);
@@ -517,13 +537,7 @@ class World {
       for (const [c, r] of this.cellsUnder(p, 3)) cost[r][c] += ring;
       for (const [c, r] of this.cellsUnder(p, 0)) cost[r][c] = Math.max(.4, cost[r][c] + inner);
     }
-    // the AI keeps off lava verges and centres itself on belts
-    for (let r = 0; r < T.h; r++) for (let c = 0; c < T.w; c++) {
-      if (!T.walkable(c, r)) continue;
-      const i = T.info((c + .5) * CELL, (r + .5) * CELL); if (!i) continue;
-      if (i.p.lava && i.al > i.p.w - 1) cost[r][c] += 12;
-      if ((i.p.wind || i.p.conv) && i.al > i.p.w * .5) cost[r][c] += 2;
-    }
+
     const heap = [];
     const push = (d, c, r) => { heap.push([d, c, r]); let i = heap.length - 1; while (i > 0) { const pi = (i - 1) >> 1; if (heap[pi][0] <= heap[i][0]) break; [heap[pi], heap[i]] = [heap[i], heap[pi]]; i = pi; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, rr = l + 1; let m = i;
@@ -553,7 +567,7 @@ class World {
   buildTerrain(only = -1) {
     const T = this.track, S = T.S, N = S.length;
     const mk = () => ({ p: [], n: [], c: [] });
-    const road = mk(), ground = mk(), lavaM = mk();
+    const road = mk(), ground = mk();
     const spinRoad = T.spins.map(mk), spinGround = T.spins.map(mk);
     if (only >= 0) { const sp = T.spins[only]; for (let i = sp.i0; i <= sp.i1; i++) S[i].bank = T.spinBank(S[i], T.time); }
     const pits = this.pieces.filter(p => p.type === 'pit');
@@ -567,13 +581,13 @@ class World {
     const pt = (p, lat, dy = 0) => [p.x + p.tz * lat, p.y + T.prof(p, lat, p.bank) + dy, p.z - p.tx * lat];
     const H = hexRGB, asphalt = H('#3a3f49'), white = H('#eceff2'), red = H('#e8323f'), dark = H('#16181d');
     const th = T.theme, g1 = H(th.grass[0]), g2 = H(th.grass[1]), dirt = H(th.dirt[0]), dirt2 = H(th.dirt[1]), lip = H(th.lip);
-    const lv1 = H('#ff5a14'), lv2 = H('#ffb02a'), belt = H('#24272e'), belt2 = H('#30343d'), pitC = H('#15161a'), disc = H('#2a2d36');
+    const bc = [H('#ff4d5e'), H('#ffd23a'), H('#2f8cff'), H('#3ddc84')];
     const yel = H('#f0b429'), blk = H('#2a2d33'), dash = H('#d9dde2');
     const ice1 = H('#bfe6ff'), ice2 = H('#d8f1ff'), snow = H('#f2f7fb'), sand1 = H('#dcb877'), sand2 = H('#cfa964'), sandG = H('#c79a55');
     const blue = H('#2f8cff'), tube1 = H('#ffd23a'), tube2 = H('#2a2d33');
     for (let i = 0; i < N - 1; i++) {
       const a = S[i], b = S[i + 1];
-      if (a.gap || b.gap || (a.roller >= 0 && b.roller >= 0)) continue;
+      if (a.gap || b.gap || (a.roller >= 0 && b.roller >= 0) || (a.db >= 0 && b.db >= 0)) continue;
       const sp = a.spin >= 0 && b.spin >= 0 ? a.spin : -1;
       if (only >= 0 ? sp !== only : sp >= 0) continue;
       for (const pass of [sp >= 0 ? 1 : 0]) {
@@ -586,7 +600,6 @@ class World {
         if (pits.some(p => inRect(p, mx, mz))) continue;
         const lat = (f0 + f1) * (a.E + b.E) / 2, al = Math.abs(lat), w = (a.w + b.w) / 2, s = a.s + 1, hk = hash2(i, k);
         let col;
-        if (al > w && a.lava) { quad(lavaM, A0, B0, B1, A1, hk < .55 ? lv1 : lv2, [0, 1, 0]); continue; }
         if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : (hk < .5 ? g1 : g2);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
         else if (al > w - 1.4) col = sp >= 0 ? ((Math.floor(s / 4) % 2) ? tube1 : tube2) : a.bankMul > 1 ? ((Math.floor(s / 4) % 2) ? blue : white) : (Math.floor(s / 4) % 2) ? red : white;
@@ -596,9 +609,7 @@ class World {
         else if (al < .5 && Math.floor(s / 6) % 2 === 0 && s > 8) col = dash;
         else if (Math.abs(s - 8) < 1) col = white;
         else if (a.kick) col = (Math.floor(s / 2) % 2) ? yel : blk;
-        else if (a.pist) col = pitC;
-        else if (a.conv) col = Math.floor(s / 14) % 2 ? belt : belt2;
-        else if (a.tt >= 0) col = disc;
+        else if (a.bouncy) col = bc[(Math.floor(s / 4) + Math.floor((lat + 40) / 5)) % 4];
         else col = asphalt;
         if (a.pipe && al < w && Math.floor(s / 10) % 2 && al > w * .3 && al < w * .34) col = H('#ff3b4f');
         quad(al > w || a.surf ? Gd : R, A0, B0, B1, A1, col, [0, 1, 0]);
@@ -629,15 +640,13 @@ class World {
     }
     this.meshes.road = GL.upload(road, this.meshes.road);
     this.meshes.ground = GL.upload(ground, this.meshes.ground);
-    this.meshes.lava = GL.upload(lavaM, this.meshes.lava);
     T.spins.forEach((_, k) => this.buildTerrain(k));
   }
 
   buildDecor() {
     const T = this.track, S = T.S, N = S.length;
     const mk = () => ({ p: [], n: [], c: [] });
-    const th = T.theme, glow = mk(), discs = T.tts.map(mk);
-    this.pistons = []; this.belts = []; this.winds = [];
+    const th = T.theme, glow = mk();
     const d = mk(), glass = mk(), roof = mk(), spinDecor = T.spins.map(mk), tube = T.spins.map(mk), drum = T.rollers.map(mk);
     const addTo = (dst, name, m, col) => GL.addPrim(dst, name, m, col);
     const add = (name, m, col) => GL.addPrim(d, name, m, col);
@@ -649,7 +658,7 @@ class World {
     };
     for (let i = 0; i < N - 1; i++) {
       const a = S[i], b = S[i + 1];
-      if (a.gap || b.gap || a.roller >= 0) continue;
+      if (a.gap || b.gap || a.roller >= 0 || (a.db >= 0 && b.db >= 0)) continue;
       const sp = a.spin >= 0 ? a.spin : -1, dst = sp >= 0 ? spinDecor[sp] : d;
       if (a.pipe > .5 && i % 10 === 0) { // slalom gates down the icy halfpipe
         const sg = (i / 10) % 2 ? 1 : -1, [x, y, z] = edge(a, sg * a.w * .32), col = sg > 0 ? '#ff3b4f' : '#2f8cff';
@@ -670,39 +679,21 @@ class World {
         } else if (a.rail && a.pipe) {
           span(dst, A, B, .55, 1.1, .7, (i >> 1) % 2 ? '#dff3ff' : '#bfe6ff');
         } else if (a.rail && !a.pipe) {
-          if (th.neon) span(glow, A, B, .8, .35, .3, (i >> 1) % 2 ? th.rail : '#ff3ccf');
-          else span(dst, A, B, .8, .35, .3, (i >> 1) % 2 ? (sp >= 0 ? '#ffd23a' : th.rail) : '#f2f2f2');
+          if (a.bouncy) { // fat inflatable walls instead of a rail
+            const o = sg * (a.E + .6), [x0, y0, z0] = edge(a, o), [x1, y1, z1] = edge(b, o);
+            addTo(dst, 'sphere', M4.chain(M4.T((x0 + x1) / 2, (y0 + y1) / 2 + 1.2, (z0 + z1) / 2), M4.RY(a.ang), M4.S(2.6, 3, 2.6)), (i >> 1) % 2 ? '#ff4d5e' : '#ffd23a');
+            if (i % 8 === 0) { addTo(dst, 'cyl', M4.TRS(x0, y0 + 2.6, z0, 0, 2.6, 5.2, 2.6), '#2f8cff'); addTo(dst, 'cone', M4.TRS(x0, y0 + 6.2, z0, 0, 3, 2, 3), '#ff4d5e'); }
+          } else span(dst, A, B, .8, .35, .3, (i >> 1) % 2 ? (sp >= 0 ? '#ffd23a' : th.rail) : '#f2f2f2');
           if (i % 2 === 0) addTo(dst, 'box', M4.TRS(A[0], A[1] + .4, A[2], 0, .22, .8, .22), '#9aa3b2');
         }
-        if (a.wind && i % 12 === 0) { // windsocks
-          const [x, y, z] = edge(a, sg * (a.E + 1.2));
-          add('cyl', M4.TRS(x, y + 3, z, 0, .25, 6, .25), '#e9ecf1');
-          this.winds.push({ x, y: y + 5.6, z, ang: a.ang, s: a.s, tx: a.tz, tz: -a.tx });
-        }
-        if (a.lava && i % 3 === 0 && hash2(i, sg * 5) < .5) { // rocks poking out of the lava
-          const [x, y, z] = edge(a, sg * (a.w + 1.5 + hash2(i, sg) * (a.E - a.w - 3))), r = .8 + hash2(sg, i) * 1.3;
-          add('lowsphere', M4.TRS(x, y - .3, z, hash2(i, 2) * 6, r * 2, r, r * 1.6), '#2a2220');
-        }
-        if (!a.tunnel && !a.pipe && !a.lava && sp < 0 && a.tt < 0 && Math.abs(a.bank) < .1 && hash2(i * 1.7, sg) < .06 && a.s > 20) {
+        if (!a.tunnel && !a.pipe && !a.bouncy && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && hash2(i * 1.7, sg) < .06 && a.s > 20) {
           const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .8 + hash2(sg, i) * .6;
-          if (th.cactus) {
-            add('cyl', M4.TRS(x, y + 2.2 * s, z, 0, .9 * s, 4.4 * s, .9 * s), th.tree[0]);
-            add('sphere', M4.TRS(x, y + 4.4 * s, z, 0, .9 * s, .9 * s, .9 * s), th.tree[0]);
-            for (const k of [-1, 1]) { add('cyl', M4.TRS(x + k * .9 * s, y + 2.4 * s, z, 0, 1.2 * s, .5 * s, .5 * s), th.tree[1]); add('cyl', M4.TRS(x + k * 1.35 * s, y + 3 * s, z, 0, .6 * s, 1.6 * s, .6 * s), th.tree[1]); }
-          } else {
-            add('cyl', M4.TRS(x, y + 1.2 * s, z, 0, .6 * s, 2.4 * s, .6 * s), th.trunk);
-            const tc = th.neon ? (q => addTo(glow, 'cone', ...q)) : (q => add('cone', ...q));
-            tc([M4.TRS(x, y + 3.4 * s, z, 0, 4 * s, 3.4 * s, 4 * s), th.tree[0]]);
-            tc([M4.TRS(x, y + 5 * s, z, 0, 3 * s, 2.8 * s, 3 * s), th.tree[1]]);
-            tc([M4.TRS(x, y + 6.4 * s, z, 0, 1.9 * s, 2.2 * s, 1.9 * s), th.tree[2]]);
-          }
+          add('cyl', M4.TRS(x, y + 1.2 * s, z, 0, .6 * s, 2.4 * s, .6 * s), th.trunk);
+          add('cone', M4.TRS(x, y + 3.4 * s, z, 0, 4 * s, 3.4 * s, 4 * s), th.tree[0]);
+          add('cone', M4.TRS(x, y + 5 * s, z, 0, 3 * s, 2.8 * s, 3 * s), th.tree[1]);
+          add('cone', M4.TRS(x, y + 6.4 * s, z, 0, 1.9 * s, 2.2 * s, 1.9 * s), th.tree[2]);
           this.trees.set(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096, [x, z]);
           this.addStatic(x, z, .75 * s, y - 2, y + 8);
-        }
-        if (th.neon && a.rail && i % 15 === 0) { // lamp posts
-          const [x, y, z] = edge(a, sg * (a.E + 1));
-          add('cyl', M4.TRS(x, y + 4, z, 0, .3, 8, .3), '#2a2b44');
-          addTo(glow, 'sphere', M4.TRS(x, y + 8.3, z, 0, 1, 1, 1), sg > 0 ? '#33e6ff' : '#ff3ccf');
         }
       }
       if (a.tunnel) { // glass roof, ribs, lights, icicles
@@ -733,14 +724,7 @@ class World {
         const lat = (hash2(i, 10) - .5) * a.E * 1.6, [x, , z] = edge(a, lat), s = 3 + hash2(i, 11) * 6;
         add('cone', M4.chain(M4.T(x, a.y - 7 - s * .9, z), M4.RX(Math.PI), M4.S(s * .9, s * 2, s * .9)), th.dirt[1]);
       }
-      if (a.pist && i % 3 === 0) { // pop-up floor blocks: one per 6x6 cell
-        const u = Math.floor(a.s / 6);
-        if (a.s - u * 6 < 2) for (let v = Math.floor((-a.w + 60) / 6); (v + 1) * 6 - 60 <= a.w + .01; v++) {
-          const sc = (u + .5) * 6, lc = (v + .5) * 6 - 60, q = T.sampleAt(sc);
-          this.pistons.push({ s: sc, lat: lc, x: q.x + q.tz * lc, y: q.y, z: q.z - q.tx * lc, ang: q.ang });
-        }
-      }
-      if (a.conv && i % 3 === 0) this.belts.push({ p: a, dir: Math.floor(a.s / 14) % 2 ? 1 : -1 });
+
     }
     // log rollers: a striped drum (spins), end caps, and pylons holding the axle
     T.rollers.forEach((ro, k) => {
@@ -785,19 +769,23 @@ class World {
       }
     });
     this.meshes.drum = drum.map(x => GL.upload(x));
-    // turntables: a striped disc with a lit rim
-    T.tts.forEach((tt, k) => {
-      const D = discs[k], K = 24;
-      GL.addPrim(D, 'cyl', M4.TRS(tt.cx, tt.cy - .45, tt.cz, 0, tt.R * 2, .6, tt.R * 2), '#30343f');
-      for (let j = 0; j < K; j++) {
-        const a = j / K * Math.PI * 2;
-        GL.addPrim(D, 'box', M4.chain(M4.T(tt.cx, tt.cy + .02, tt.cz), M4.RY(a), M4.T(tt.R * .5, 0, 0), M4.S(tt.R, .06, 2 * Math.PI * tt.R / K * .45)), j % 2 ? (th.neon ? '#a14bff' : '#ffd23a') : (th.neon ? '#33e6ff' : '#2f8cff'));
-        GL.addPrim(D, 'sphere', M4.TRS(tt.cx + Math.cos(a) * (tt.R - .6), tt.cy + .15, tt.cz + Math.sin(a) * (tt.R - .6), 0, .5, .3, .5), '#fff3b0');
+    // drawbridges: castle gate towers at each hinge, and a moat underneath
+    this.water = [];
+    T.dbs.forEach(db => {
+      const a = S[db.i0], b = S[db.i1], m = S[(db.i0 + db.i1) >> 1], len = db.s1 - db.s0;
+      for (const q of [a, b]) for (const sg of [-1, 1]) {
+        const [x, , z] = edge(q, sg * (q.E + 3.2)), y = db.y;
+        add('cyl', M4.TRS(x, y + 4, z, 0, 5.4, 16, 5.4), '#b9b2a6');
+        for (let k = 0; k < 6; k++) { const ang = k / 6 * Math.PI * 2; add('box', M4.TRS(x + Math.cos(ang) * 2.4, y + 12.6, z + Math.sin(ang) * 2.4, -ang, 1.2, 1.4, 1.2), '#a8a094'); }
+        add('cone', M4.TRS(x, y + 15.2, z, 0, 6, 5, 6), '#e2262f');
+        add('cyl', M4.TRS(x, y + 19, z, 0, .12, 3, .12), '#5a4232');
+        add('box', M4.chain(M4.T(x, y + 19.9, z), M4.RY(q.ang + Math.PI / 2), M4.T(.8, 0, 0), M4.S(1.6, 1, .05)), sg > 0 ? '#2f8cff' : '#ffd23a');
+        add('box', M4.TRS(x, y - 6, z, q.ang, 5, 20, 5), '#9a9387');
       }
-      GL.addPrim(D, 'cyl', M4.TRS(tt.cx, tt.cy + .1, tt.cz, 0, 5, .3, 5), '#e9ecf1');
-      add('cone', M4.chain(M4.T(tt.cx, tt.cy - 9, tt.cz), M4.RX(Math.PI), M4.S(tt.R * 1.4, 16, tt.R * 1.4)), th.dirt[1]);
+      for (const q of [a, b]) add('box', M4.TRS(q.x, db.y - 4, q.z, q.ang, q.E * 2 + 4, 8, 1.6), '#9a9387');   // the abutments
+      this.water.push({ x: m.x, z: m.z, y: db.y - 9, ang: m.ang, w: m.E * 2 + 16, l: len + 8 });
+      add('box', M4.TRS(m.x, db.y - 11.5, m.z, m.ang, m.E * 2 + 18, 4, len + 10), '#6b5d4c');
     });
-    this.meshes.discs = discs.map(x => GL.upload(x));
     // a grandstand full of wobbly fans by the start, and bunting along the first stretch
     {
       const p = S[Math.min(N - 1, 14)], sg = -1, off = p.E + 9;
@@ -841,27 +829,6 @@ class World {
       }
     }
     const cx = T.w * CELL / 2, cz = T.h * CELL / 2, R = Math.max(T.w, T.h) * CELL * .75;
-    const back = th.back;
-    for (let i = 0; i < 26 && back !== 'islands'; i++) {
-      const a = i / 26 * Math.PI * 2 + hash2(i, 21), rr = R + 120 + hash2(i, 22) * 260;
-      const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, h = 90 + hash2(i, 23) * 170, w = h * (.7 + hash2(i, 24) * .5), y0 = T.minY - 70;
-      if (back === 'peaks') {
-        add('cone', M4.TRS(x, y0 + h / 2, z, a, w, h, w), '#7b8594');
-        add('cone', M4.TRS(x, y0 + h * .82, z, a, w * .38, h * .36, w * .38), '#f4f8fc');
-      } else if (back === 'mesas') {
-        add('cyl', M4.TRS(x, y0 + h * .3, z, a, w * .9, h * .6, w * .7), '#b5623a');
-        add('cyl', M4.TRS(x, y0 + h * .62, z, a, w * .7, 6, w * .55), '#d9844f');
-      } else if (back === 'volcano') {
-        add('cone', M4.TRS(x, y0 + h / 2, z, a, w * 1.3, h, w * 1.3), '#2b211e');
-        addTo(glow, 'cyl', M4.TRS(x, y0 + h * .93, z, 0, w * .16, 2, w * .16), '#ff6a1f');
-        if (i % 3 === 0) addTo(glow, 'box', M4.TRS(x + w * .18, y0 + h * .6, z, a, 3, h * .7, 2), '#ff8a1f');
-      } else if (back === 'neon') {
-        const K = 20, rad = 30 + hash2(i, 25) * 30, ry = T.midY + 40 + hash2(i, 26) * 80;
-        for (let k = 0; k < K; k++) { const b = k / K * Math.PI * 2; addTo(glow, 'box', M4.chain(M4.T(x, ry, z), M4.RY(a), M4.RZ(b), M4.T(rad, 0, 0), M4.S(2, 2 * Math.PI * rad / K + .2, 2)), i % 2 ? '#ff3ccf' : '#33e6ff'); }
-        add('box', M4.TRS(x, y0 + h / 2, z, a, 18, h, 18), '#141532');
-        addTo(glow, 'box', M4.TRS(x, y0 + h, z, a, 19, 2, 19), i % 3 ? '#a14bff' : '#33e6ff');
-      }
-    }
     for (let i = 0; i < 18; i++) {
       const a = i / 18 * Math.PI * 2 + hash2(i, 1), rr = R + 40 + hash2(i, 2) * 160;
       const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, y = T.midY - 30 + hash2(i, 3) * 70, s = 14 + hash2(i, 4) * 26;
@@ -894,28 +861,27 @@ class World {
     GL.draw(m.ground, I, [1, 1, 1], 1, 0, GL.MAT.GROUND);
     GL.draw(m.decor, I, [1, 1, 1], 1, 0, GL.MAT.PLAIN);
     if (m.glow.count) GL.draw(m.glow, I, [1, 1, 1], 1, .85, GL.MAT.PLAIN);
-    if (m.lava.count) GL.draw(m.lava, I, [1, 1, 1], 1, .75 + .15 * Math.sin(t * 2), GL.MAT.PLAIN, false);
     const T = this.track;
-    T.tts.forEach((tt, k) => GL.draw(m.discs[k], M4.chain(M4.T(tt.cx, 0, tt.cz), M4.RY(tt.w * t), M4.T(-tt.cx, 0, -tt.cz)), [1, 1, 1], 1, .05, GL.MAT.PLAIN));
-    for (const b of this.pistons) {
-      const h = T.pistH(b.s, b.lat, t), H = h + .8;
-      GL.draw('box', M4.TRS(b.x, b.y + h - H / 2, b.z, b.ang, 5.7, H, 5.7), (Math.floor(b.s / 6) + Math.floor(b.lat / 6)) % 2 ? '#ffd23a' : '#3a3f4a', 1, 0, 4);
-      if (h > .2) GL.draw('box', M4.TRS(b.x, b.y + h + .02, b.z, b.ang, 4.2, .06, 4.2), '#1b1b1b', 1, 0, 0, false);
-    }
-    for (const b of this.belts) { // chevrons sliding sideways
-      const p = b.p, off = ((t * 7.5 * b.dir) % 6 + 6) % 6;
-      for (let lat = -p.w + off; lat < p.w; lat += 6) {
-        const x = p.x + p.tz * lat, z = p.z - p.tx * lat;
-        GL.draw('box', M4.TRS(x, p.y + .06, z, p.ang + Math.PI / 2 + b.dir * .5, 2.4, .05, .5), '#ffd23a', 1, .3, 0, false);
+    for (const w of this.water) GL.draw('box', M4.TRS(w.x, w.y, w.z, w.ang, w.w, .4, w.l), '#3aa8f0', .85, .15 + .05 * Math.sin(t * 2), GL.MAT.GLOSS, false);
+    T.dbs.forEach((db, k) => { // two wooden leaves hinged at the ends, lifted on chains
+      const a = T.dbA(k, t), Lf = (db.s1 - db.s0) / 2;
+      for (const [q, flip] of [[T.S[db.i0], 0], [T.S[db.i1], Math.PI]]) {
+        const W = q.E * 2, H = M4.chain(M4.T(q.x, db.y, q.z), M4.RY(q.ang + flip), M4.RX(-a));
+        for (let j = 0; j < 6; j++) GL.draw('box', M4.mul(H, M4.TRS(0, -.35, Lf * (j + .5) / 6, 0, W, .7, Lf / 6 - .08)), j % 2 ? '#a8744a' : '#946339', 1, 0, 4);
+        for (const sg of [-1, 1]) {
+          GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .2), .3, Lf / 2, 0, .35, .7, Lf)), '#5a4232', 1, 0, 4);
+          const tip = M4.xform(H, sg * (W / 2 - .3), .3, Lf), top = [q.x + q.tz * sg * (q.E + 3.2) * (flip ? -1 : 1), db.y + 11, q.z - q.tx * sg * (q.E + 3.2) * (flip ? -1 : 1)];
+          const d = v3.sub(top, tip), l = v3.len(d), mid = v3.mul(v3.add(top, tip), .5);
+          GL.draw('box', M4.chain(M4.T(...mid), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.22, .22, l)), '#3a3f4a', 1, 0, 0);
+        }
+        GL.draw('box', M4.mul(H, M4.TRS(0, .05, Lf - .4, 0, W, .12, .6)), '#ffd23a', 1, .2, 0, false);
       }
-    }
-    for (const w of this.winds) { // windsocks swing with the gusts, and streaks fly across
-      const g = Math.sin(t * .8 + w.s * .015) * .65 + Math.sin(t * 2.3 + w.s * .05) * .35;
-      GL.draw('cone', M4.chain(M4.T(w.x, w.y, w.z), M4.RY(Math.atan2(w.tx * Math.sign(g), w.tz * Math.sign(g))), M4.RX(Math.PI / 2 - .2 * (1 - Math.abs(g))), M4.S(1, 3.2, 1)), '#ff6a1f', 1, .1, 0);
-      for (let k = 0; k < 3; k++) {
-        const u = ((t * .9 + hash2(w.s, k)) % 1) * 2 - 1, dir = Math.sign(g) || 1, hgt = 1 + hash2(k, w.s) * 5;
-        GL.draw('box', M4.TRS(w.x - w.tx * u * 26 * dir, w.y - 4 + hgt, w.z - w.tz * u * 26 * dir, Math.atan2(-w.tz, w.tx), 4, .08, .08), '#ffffff', .5 * (1 - Math.abs(u)), 1, 0, false);
-      }
+    });
+    for (let k = 0; k < T.boulders.length; k++) {
+      const b = this.boulderAt(k, t); if (!b) continue;
+      const R = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(b.roll));
+      GL.draw('sphere', M4.mul(R, M4.S(BOULDER_R * 2, BOULDER_R * 2, BOULDER_R * 2)), '#8d877c', 1, 0, 4);
+      for (let j = 0; j < 6; j++) GL.draw('sphere', M4.mul(R, M4.TRS(Math.cos(j * 2.1) * BOULDER_R * .8, Math.sin(j * 1.3) * BOULDER_R * .7, Math.sin(j * 2.1) * BOULDER_R * .75, 0, 2.4, 1.6, 2.2)), j % 2 ? '#7a7469' : '#a39d92', 1, 0, 4);
     }
     GL.draw(m.clouds, I, [1, 1, 1], 1, .55, GL.MAT.PLAIN, false);
     if (m.glass.count && !noRoof) GL.draw(m.glass, I, [1, 1, 1], .42, .25, GL.MAT.GLOSS, false);

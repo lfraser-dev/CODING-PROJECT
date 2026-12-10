@@ -59,15 +59,36 @@
     #hp { position: fixed; bottom: 66px; left: 50%; transform: translateX(-50%); width: 240px; height: 12px; border-radius: 6px; background: rgba(13,18,32,.8); overflow: hidden; box-shadow: 0 0 0 2px rgba(255,255,255,.15); }
     #hp i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #3ddc84, #b6f36a); transition: width .15s; }
     #hp.low i { background: linear-gradient(90deg, #ff3346, #ff8a1f); }
-    #slots { position: fixed; bottom: 14px; left: 14px; display: flex; gap: 8px; }
-    #slots .sl { position: relative; width: 66px; height: 66px; border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; font-size: 28px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
-    #slots .sl kbd { font-size: 11px; margin-top: 2px; background: #2b3450; }
-    #slots .sl .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.6); }
-    #slots .sl .ht { position: absolute; left: 0; bottom: 0; height: 4px; background: #ff6a1f; }
+    /* your gun: bottom-left box, the white icon by the co-driver, the crosshair */
+    .gsvg { width: 64px; height: 32px; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+    .gsvg.sm { width: 32px; height: 16px; display: inline-block; vertical-align: middle; }
+    #wbox { position: fixed; bottom: 14px; left: 14px; display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: var(--panel); border-radius: 14px; max-width: 360px; }
+    #wbox b { font-family: Bungee, Impact, sans-serif; font-size: 14px; }
+    #wbox small { display: block; font-size: 11px; opacity: .75; margin-top: 3px; }
+    .ammo { display: flex; gap: 3px; margin-top: 4px; }
+    .ammo i { width: 6px; height: 15px; background: #fff; border-radius: 3px 3px 1px 1px; box-shadow: 0 1px 2px rgba(0,0,0,.5); }
+    .ammo i.spent { opacity: .18; }
+    #gunui { position: fixed; width: 100px; height: 64px; margin: -32px 0 0 -50px; pointer-events: none; z-index: 5; }
+    #gunui .gsvg { position: absolute; left: 18px; top: 16px; }
+    #gunui i { position: absolute; width: 7px; height: 17px; background: #fff; border-radius: 4px 4px 1px 1px; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+    #xhair { position: fixed; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; z-index: 6; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+    #xhair::before, #xhair::after { content: ''; position: absolute; background: #fff; left: 50%; top: 50%; }
+    #xhair::before { width: 2px; height: 46px; margin: -23px 0 0 -1px; } #xhair::after { width: 46px; height: 2px; margin: -1px 0 0 -23px; }
+    #hitmark { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-family: Bungee, Impact, sans-serif; font-size: 26px; color: #fff; text-shadow: 0 3px 0 #e2262f; pointer-events: none; opacity: 0; z-index: 6; }
+    #hitmark.go { animation: hm .7s; }
+    @keyframes hm { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.4); } 70% { opacity: 1; transform: translate(-50%, -60%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -70%); } }
+    body.bt #game { filter: saturate(.55) contrast(1.1); }
+    body.bt::after { content: 'BULLET TIME'; position: fixed; top: 178px; left: 50%; transform: translateX(-50%); font-family: Bungee, Impact, sans-serif; color: #fff; letter-spacing: 4px; opacity: .8; text-shadow: 0 2px 6px rgba(0,0,0,.6); pointer-events: none; }
+    #wcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
+    .wlbl { font-family: Bungee, Impact, sans-serif; font-size: 13px; letter-spacing: 1px; opacity: .7; margin: 12px 0 2px; text-align: left; }
+    .wcard { background: #222033; --k: #ffffff; }
+    .wcard .gsvg { float: right; width: 72px; height: 36px; }
+    #draft:not(.wstage) .wcard { opacity: .55; }
+    #draft.wstage #cards .card:not(.taken) { opacity: .55; }
+    #wkeep { margin-top: 8px; font-size: 14px; } #wkeep button { padding: 6px 12px; font-size: 13px; margin-left: 8px; }
     #splat { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
     #splat i { position: absolute; border-radius: 48% 52% 45% 55%; opacity: .85; animation: drip 3.2s forwards; filter: blur(1px); }
     @keyframes drip { 0% { transform: scale(.3); } 10% { transform: scale(1); } 80% { opacity: .8; } 100% { transform: scale(1) translateY(80px); opacity: 0; } }
-    #smokeFx { background: rgba(150,156,165,.75); transition: opacity .3s; opacity: 0; }
     #feed { bottom: 96px !important; }
     #menu .tag { opacity: .85; margin: 10px 0 18px; }
     .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
@@ -177,8 +198,8 @@
       </div>
       <div id="buildTag" style="position:absolute;right:14px;bottom:10px;font-size:11px;opacity:.4"></div>
       <div class="help">
-        Drive <kbd>W A S D</kbd> or a gamepad · <kbd>Shift</kbd> drift · <kbd>Space</kbd> co-driver shoots · <kbd>E</kbd> heavy weapon · <kbd>Q</kbd> body (jump jacks)<br>
-        <kbd>C</kbd> look back (and shoot behind) · <kbd>V</kbd> camera · <kbd>M</kbd> mirror · <kbd>H</kbd> horn<br>
+        Drive <kbd>W A S D</kbd> or a gamepad · <kbd>Shift</kbd> drift · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>M</kbd> mirror · <kbd>H</kbd> horn<br>
+        Got a gun? Hold <kbd>Space</kbd> or right-click to lean out and aim (bullet time vs AI), click to fire, <kbd>F</kbd> quick shot<br>
         Flipped? Steer left/right to rock it back over (5 seconds or you're out)<br>
         Build anywhere: <b>mouse</b> to aim, <kbd>R</kbd> / right-click / <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>W A S D</kbd> to move, scroll to zoom<br>
         Round 1 is a clean run. 
@@ -219,7 +240,7 @@
   <div id="garage" class="layer hide">
     <div class="panel">
       <h2 class="title">GARAGE <span class="coins">💰 0</span></h2>
-      <div id="gTabs"><button data-t="cars">CARS</button><button data-t="weapons">WEAPONS</button><button data-t="look">LOOK</button></div>
+      <div id="gTabs"><button data-t="cars">CARS</button><button data-t="look">LOOK</button></div>
       <div id="gList"></div>
       <div id="gMsg"></div>
       <div class="row"><button class="big" id="gDone">DONE</button></div>
@@ -231,7 +252,11 @@
       <h2 class="title" id="draftTitle">PICK A CARD</h2>
       <div id="draftSub"></div>
       <div id="order"></div>
+      <div class="wlbl">TRAPS</div>
       <div id="cards"></div>
+      <div class="wlbl">WEAPONS · yours until the mag's empty</div>
+      <div id="wcards"></div>
+      <div id="wkeep"></div>
       <div class="timer"><i id="pickBar"></i></div>
     </div>
   </div>
@@ -248,12 +273,14 @@
   <div id="clock" class="panel hide"></div>
   <div id="roundtag" class="panel hide"></div>
   <div id="big" class="layer hide"></div>
-  <div id="keys" class="panel hide"><kbd>Shift</kbd> drift · <kbd>Space</kbd> shoot · <kbd>E</kbd> heavy · <kbd>Q</kbd> hop · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>Esc</kbd> menu</div>
+  <div id="keys" class="panel hide"><kbd>Shift</kbd> drift · <kbd>Space</kbd>/right-click aim · click fire · <kbd>F</kbd> quick shot · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>Esc</kbd> menu</div>
   <div id="speed" class="hide"></div>
   <div id="hp" class="hide"><i id="hpFill"></i></div>
-  <div id="slots" class="hide"></div>
+  <div id="wbox" class="panel hide"></div>
+  <div id="gunui" class="hide"></div>
+  <div id="xhair" class="hide"></div>
+  <div id="hitmark"></div>
   <div id="splat"></div>
-  <div id="smokeFx" class="layer"></div>
 
   <div id="results" class="layer hide">
     <div class="panel">
@@ -279,7 +306,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-10-i';
+    window.BUILD = '2026-12-10-j';
     for (const f of ['gl', 'track', 'pieces', 'cars', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
   </script>
