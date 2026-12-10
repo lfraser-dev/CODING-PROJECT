@@ -46,8 +46,7 @@ function resetCar(car, x, z, h, world) {
   Object.assign(car, {
     pos: [x, (isFinite(g) ? g : 0) + .9, z], vel: [0, 0, 0], q: qyaw(h), w: [0, 0, 0],
     comp: [0, 0, 0, 0], contact: [false, false, false, false], wspin: [0, 0, 0, 0], slip: [0, 0, 0, 0], cpt: [null, null, null, null],
-    steer: 0, alive: true, finished: false, dead: '', finishT: 0, boostT: 0, flipT: 0, hit: 0, throttle: 0, handbrake: false,
-    safe: { x, z, h, t: 0 }, contacts: 0,
+    steer: 0, alive: true, finished: false, dead: '', finishT: 0, boostT: 0, downT: 0, hit: 0, throttle: 0, handbrake: false, contacts: 0, cd: {},
   });
   car.x = x; car.z = z; car.y = car.pos[1];
 }
@@ -143,6 +142,8 @@ function stepCar(car, inp, world, dt, now) {
     Tq = v3.add(Tq, v3.mul(rt, inp.throttle * 2.4));
     Tq = v3.add(Tq, v3.mul(up, -inp.steer * 2.4));
     Tq = v3.add(Tq, v3.mul(v3.cross(up, [0, 1, 0]), 2.2));
+    // on your side or roof: rock it back over with the steering
+    if (car.touch && up[1] < .6 && inp.steer) { Tq = v3.add(Tq, v3.mul(fw, inp.steer * 16)); car.vel[1] += 4 * dt; }
   }
   car.vel = v3.add(car.vel, v3.mul(F, dt));
   car.w = v3.add(car.w, v3.mul(Iw(car, Tq), dt));
@@ -153,10 +154,10 @@ function stepCar(car, inp, world, dt, now) {
   const ql = Math.hypot(...q); car.q = q.map(v => v / ql);
 
   // body vs ground
-  car.hit = 0;
+  car.hit = 0; car.touch = false;
   for (const c of CORNERS) {
     const P = v3.add(car.pos, qrot(car.q, c)), g = world.groundAt(P[0], P[2]);
-    if (isFinite(g) && P[1] < g && P[1] > g - 2) car.hit = Math.max(car.hit, contact(car, P, world.normalAt(P[0], P[2]), g - P[1], .1, .55));
+    if (isFinite(g) && P[1] < g + .05 && P[1] > g - 2) { car.touch = true; if (P[1] < g) car.hit = Math.max(car.hit, contact(car, P, world.normalAt(P[0], P[2]), g - P[1], .1, .55)); }
   }
   // body vs walls, rails, posts, bumpers, trees
   for (const c of SIDEPTS.concat(CORNERS)) {
@@ -168,23 +169,9 @@ function stepCar(car, inp, world, dt, now) {
   }
   car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
 
-  // remember a safe spot, and flip back over if stuck upside down
+  // upside down or on its side for too long = out
   const upNow = qrot(car.q, [0, 1, 0]);
-  car.safe.t += dt;
-  const sc = Math.floor(car.x / CELL), sr = Math.floor(car.z / CELL);
-  if (contacts === 4 && upNow[1] > .85 && car.safe.t > .25 && world.track.isRoad(sc, sr) && !world.track.jumpZone[sr][sc] && !world.pieceAt(sc, sr) && !world.deadlyAt(car.x, car.z, car.y, now)) {
-    car.safe = { x: car.x, z: car.z, h: heading(car), t: 0 };
-  }
-  if (upNow[1] < .3 && sp < 8) car.flipT += dt; else car.flipT = 0;
-  if (car.flipT > 1.3) respawn(car, world);
-}
-
-function respawn(car, world) {
-  const s = car.safe;
-  const g = world.groundAt(s.x, s.z);
-  car.pos = [s.x, (isFinite(g) ? g : car.pos[1]) + 1.2, s.z]; car.vel = [0, 0, 0]; car.w = [0, 0, 0]; car.q = qyaw(s.h);
-  car.flipT = 0; car.respawned = true;
-  car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
+  if (upNow[1] < .35) car.downT += dt; else car.downT = Math.max(0, car.downT - dt * 2);
 }
 
 // cars as three spheres each
@@ -273,6 +260,7 @@ function aiDrive(car, world, t, dt) {
       if (here) ai.goT = .2;
     }
   }
+  if (qrot(car.q, [0, 1, 0])[1] < .6) return { throttle: 0, steer: 1 }; // flipped: rock it back
   if (!car.contacts) { // in the air: keep it level
     const f = qrot(car.q, [0, 0, 1]);
     return { throttle: f[1] < -.12 ? -.6 : f[1] > .2 ? .6 : 0, steer: 0 };
@@ -280,40 +268,99 @@ function aiDrive(car, world, t, dt) {
   let waiting = false;
   if (ai.goT > 0) throttle = 1;
   else if (ai.brakeT > 0) { throttle = sp > 2 ? -1 : 0; waiting = true; }
-  if (!waiting && sp < 2.5) { ai.stuck += dt; ai.stuckAll = (ai.stuckAll || 0) + dt; } else { ai.stuck = 0; if (sp > 16) ai.stuckAll = 0; }
-  if (ai.stuck > 1.0) { ai.reverse = 1.1; ai.stuck = 0; }
-  if (ai.stuckAll > 4.5) { ai.stuckAll = 0; ai.reverse = 0; respawn(car, world); }
+  if (!waiting && sp < 2.5) ai.stuck += dt; else ai.stuck = 0;
+  if (ai.stuck > 1.0) { ai.reverse = 1.1 + Math.random() * .5; ai.stuck = 0; }
   if (ai.reverse > 0) { ai.reverse -= dt; throttle = -1; steer = -steer; }
   return { throttle, steer: Math.max(-1, Math.min(1, steer)), handbrake: false };
 }
 
 // ---------------- drawing ----------------
+function shade(hex, f) { const c = hexRGB(hex); return [Math.min(1, c[0] * f), Math.min(1, c[1] * f), Math.min(1, c[2] * f)]; }
+const CAR_STYLES = ['Sport', 'Muscle', 'Buggy', 'Van'];
+
+function drawWheel(base, car, i, r, wide) {
+  const wh = WHEELS[i], y = wh[1] - (PH.REST - car.comp[i]) + PH.WR;
+  const steer = wh[3] ? -car.steer * (.5 - .3 * Math.min(1, speedOf(car) / 40)) : 0;
+  const m = M4.chain(base, M4.T(wh[0] * 1.08, y, wh[2]), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
+  GL.draw('cyl', M4.mul(m, M4.S(r * 2, wide, r * 2)), '#15171c');
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.25, wide + .03, r * 1.25)), '#2a2e36');
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.05, wide + .05, r * 1.05)), '#c4ccd8', 1, 0, 4);
+  for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.2566), M4.T(r * .3, 0, 0), M4.S(r * .6, wide + .08, .12)), '#8a93a3', 1, 0, 4);
+}
+
 function drawCar(car, world) {
   if (!car.alive) return;
   const base = M4.fromQuat(car.q, car.pos[0], car.pos[1], car.pos[2]);
-  const P = (x, y, z, sx, sy, sz) => M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz));
+  const P = (x, y, z, sx, sy, sz, rx = 0, ry = 0) => rx ? M4.chain(base, M4.T(x, y, z), M4.RX(rx), M4.S(sx, sy, sz)) : M4.mul(base, M4.TRS(x, y, z, ry, sx, sy, sz));
+  const paint = car.color, dk = shade(car.color, .55), glass = '#14202e', chrome = '#d7dde6', black = '#15181f';
   const B = (m, col, mat = 4, emis = 0) => GL.draw('box', m, col, 1, emis, mat);
-  const dark = '#151a24';
-  B(P(0, -.12, 0, 2.05, .48, 4.2), car.color);
-  B(P(0, .2, 1.35, 1.9, .3, 1.4), car.color);
-  B(P(0, .2, -1.55, 1.95, .32, 1.0), car.color);
-  B(P(0, .42, -.25, 1.6, .55, 1.95), '#1a2636');
-  B(P(0, .72, -.3, 1.45, .08, 1.5), car.color);
-  B(P(0, -.25, 2.12, 2.1, .3, .16), dark, 0);
-  B(P(0, -.28, -2.12, 2.0, .3, .14), dark, 0);
-  B(P(0, .78, -2.0, 2.3, .1, .55), dark, 0);
-  for (const s of [-1, 1]) {
-    B(P(s * .75, .5, -1.95, .12, .5, .2), dark, 0);
-    B(P(s * 1.04, -.15, 0, .1, .22, 2.6), '#ffffff', 0);
-    GL.draw('box', P(s * .62, .05, 2.13, .5, .18, .06), '#fff6c8', 1, 1);
-    GL.draw('box', P(s * .7, .05, -2.13, .55, .16, .06), '#ff2a2a', 1, car.throttle < 0 ? 1 : .45);
-  }
-  for (let i = 0; i < 4; i++) {
-    const wh = WHEELS[i], y = wh[1] - (PH.REST - car.comp[i]) + PH.WR;
-    const steer = wh[3] ? -car.steer * (.5 - .3 * Math.min(1, speedOf(car) / 40)) : 0;
-    const w = M4.chain(base, M4.T(wh[0] * 1.06, y, wh[2]), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
-    GL.draw('cyl', M4.mul(w, M4.S(.9, .42, .9)), '#111318');
-    GL.draw('cyl', M4.mul(w, M4.S(.5, .44, .5)), '#b9c2cf', 1, 0, 4);
+  const W = (m, col, mat = 4) => GL.draw('wedge', m, col, 1, 0, mat);
+  const lights = (zf, zr, y, xs) => {
+    for (const s of [-1, 1]) {
+      GL.draw('box', P(s * xs, y, zf, .45, .16, .06), '#fff8d6', 1, 1);
+      GL.draw('box', P(s * xs, y, zr, .5, .14, .06), '#ff2a2a', 1, car.throttle < 0 ? 1 : .45);
+    }
+  };
+  switch (car.style || 0) {
+    case 0: { // Sport: low wedge with a big wing
+      B(P(0, -.2, -.1, 2.1, .45, 3.9), paint);
+      W(P(0, .12, 1.45, 2.0, .3, 1.2, 0, Math.PI), paint);          // sloped nose (wedge flipped to slope down forward)
+      B(P(0, .2, -1.2, 2.0, .4, 1.6), paint);
+      W(P(0, .55, .15, 1.6, .5, 1.1, 0, Math.PI), glass);             // windscreen
+      B(P(0, .58, -.75, 1.55, .45, 1.2), glass);
+      B(P(0, .82, -.7, 1.45, .06, 1.25), paint);
+      B(P(0, .25, -1.25, .5, .06, 1.6), '#ffffff', 4, .05);        // racing stripe
+      for (const s of [-1, 1]) { B(P(s * .85, .9, -2.0, .12, .5, .25), black, 0); B(P(s * 1.07, -.05, .2, .08, .2, 1.4), black, 0); }
+      B(P(0, 1.15, -2.05, 2.4, .1, .6), dk);
+      B(P(0, -.38, 2.05, 2.1, .2, .2), black, 0);
+      lights(2.0, -2.06, .05, .65);
+      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .42, .42);
+      break;
+    }
+    case 1: { // Muscle: long hood, stripes, chrome
+      B(P(0, -.15, 0, 2.15, .55, 4.3), paint);
+      B(P(0, .2, 1.2, 2.05, .2, 1.8), paint);
+      B(P(0, .36, 1.1, .7, .14, 1.0), black, 0);                    // hood scoop
+      B(P(0, .52, -.55, 1.8, .55, 1.6), glass);
+      B(P(0, .82, -.6, 1.75, .08, 1.5), paint);
+      for (const s of [-1, 1]) B(P(s * .3, .32, .3, .25, .02, 4.1), '#f4f4f4', 4, .05);
+      B(P(0, -.3, 2.18, 2.2, .22, .14), chrome, 4);
+      B(P(0, -.3, -2.18, 2.2, .22, .14), chrome, 4);
+      for (const s of [-1, 1]) GL.draw('cyl', P(s * .6, -.45, -2.25, .18, .4, .18, Math.PI / 2), chrome, 1, 0, 4);
+      lights(2.16, -2.16, .02, .7);
+      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .45, .5);
+      break;
+    }
+    case 2: { // Buggy: open frame, roll cage, chunky wheels
+      B(P(0, -.25, 0, 1.6, .3, 3.6), dk);
+      W(P(0, .05, 1.5, 1.5, .4, 1.0, 0, Math.PI), paint);
+      B(P(0, .1, -1.35, 1.7, .5, 1.1), paint);
+      B(P(0, .1, -.1, .9, .5, .9), black, 0);                      // seat
+      for (const sx of [-1, 1]) {
+        B(P(sx * .75, .75, .3, .12, 1.4, .12), '#e6e9ee', 4);
+        B(P(sx * .75, .75, -.8, .12, 1.4, .12), '#e6e9ee', 4);
+        B(P(sx * .75, 1.45, -.25, .12, .12, 1.2), '#e6e9ee', 4);
+      }
+      B(P(0, 1.45, .3, 1.6, .12, .12), '#e6e9ee', 4);
+      B(P(0, 1.45, -.8, 1.6, .12, .12), '#e6e9ee', 4);
+      for (let k = -1; k <= 1; k++) GL.draw('box', P(k * .45, 1.55, .32, .3, .18, .1), '#fff8d6', 1, 1);
+      lights(1.95, -1.92, -.05, .55);
+      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .5, .6);
+      break;
+    }
+    default: { // Van: tall box with a roof rack
+      B(P(0, .25, -.2, 2.1, 1.35, 3.9), paint);
+      W(P(0, -.05, 1.95, 2.05, .7, .6, 0, Math.PI), paint);
+      B(P(0, .55, 1.32, 1.9, .55, .1), glass);
+      for (const s of [-1, 1]) { B(P(s * 1.06, .6, .55, .04, .45, .9), glass); B(P(s * 1.06, .6, -.9, .04, .45, 1.8), glass); }
+      B(P(0, -.1, 0, 2.14, .14, 3.95), dk);
+      B(P(0, 1.02, -.3, 1.8, .08, 2.8), '#2a2e36', 0);
+      for (const z of [-1.4, -.3, .8]) B(P(0, 1.12, z, 1.9, .1, .1), '#9aa3b2', 4);
+      B(P(0, -.35, 2.12, 2.1, .25, .16), black, 0);
+      lights(2.1, -2.16, 0, .7);
+      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .45, .5);
+      break;
+    }
   }
   if (car.boostT > 0) for (const s of [-1, 1]) {
     const f = M4.chain(base, M4.T(s * .5, -.05, -2.5 - Math.random() * .4), M4.RX(-Math.PI / 2), M4.S(.55, 1.6 + Math.random() * .8, .55));

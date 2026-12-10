@@ -51,6 +51,7 @@ const SFX = (() => {
     fall() { tone(700, .9, 'triangle', .12, 90); },
     cannon() { noise(.25, .25, 700); tone(90, .2, 'sine', .2, 50); },
     crash(k) { noise(.25 + k * .3, .15 + k * .35, 600 + k * 1400); tone(90, .2, 'sine', .15 * k, 45); },
+    spring() { tone(200, .35, 'sine', .2, 900); tone(400, .2, 'triangle', .08, 1200, .05); },
     bump() { tone(300, .12, 'sine', .15, 600); },
     finish() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'square', .09, null, i * .08)); },
     tick() { tone(1500, .03, 'square', .04); },

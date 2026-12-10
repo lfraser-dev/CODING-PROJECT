@@ -6,12 +6,12 @@ const QS = new URLSearchParams(location.search);
 const FAST = Math.max(1, +QS.get('fast') || 1);
 const COLORS = ['#2f8cff', '#ff4d5e', '#3ddc84', '#ffc533'];
 const BOTS = ['Bolt', 'Nitro', 'Rusty', 'Zippy', 'Dash', 'Turbo', 'Sprocket', 'Vroomba', 'Gravel', 'Skid'];
-const KIND_COL = { deadly: '#ff3346', block: '#9aa3b2', help: '#3ddc84', bomb: '#ff8a1f' };
+const KIND_COL = { deadly: '#ff3346', knock: '#b36bff', block: '#9aa3b2', help: '#3ddc84', bomb: '#ff8a1f' };
 const RACE_TIME = 75, PICK_TIME = 12, PLACE_TIME = 20, STEP = 1 / 240;
 const SKY = { top: hexRGB('#3478d1'), hor: hexRGB('#cfe6ff'), sun: [1.05, .98, .88] };
 
 const G = {
-  phase: 'menu', mapIdx: 0, skill: 'normal', target: 10, spectate: false,
+  phase: 'menu', mapIdx: 0, skill: 'normal', target: 10, spectate: false, style: 0,
   world: null, cars: [], round: 0, clock: 0, hz: 0, phaseT: 0, acc: 0,
   deck: [], pickers: [], pickIdx: 0, placers: [], finishers: [], dry: 0,
   cursor: null, rot: 0, mouse: [0, 0], particles: [], skids: [],
@@ -44,14 +44,12 @@ function buildMenu() {
   mk('mapBtns', TRACKS.map((m, i) => [m.name, i]), () => G.mapIdx, v => { G.mapIdx = v; loadMap(v); });
   mk('skillBtns', [['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']], () => G.skill, v => G.skill = v);
   mk('ptsBtns', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
+  mk('carBtns', CAR_STYLES.map((n, i) => [n, i]), () => G.style, v => G.style = v);
   $('mapDesc').textContent = TRACKS[G.mapIdx].desc;
 }
 
 function loadMap(i) {
-  const T = buildTrack(TRACKS[i]);
-  T.minY = Math.min(...T.S.map(s => s.y));
-  T.midY = T.S.reduce((a, s) => a + s.y, 0) / T.S.length;
-  G.world = new World(T);
+  G.world = new World(buildTrack(TRACKS[i]));
   G.skids = [];
 }
 
@@ -61,14 +59,18 @@ function startGame(spectate) {
   loadMap(G.mapIdx);
   const names = BOTS.slice().sort(() => Math.random() - .5);
   G.cars = [];
+  const styles = [0, 1, 2, 3].filter(k => k !== G.style).sort(() => Math.random() - .5);
   for (let i = 0; i < 4; i++) {
     const human = !spectate && i === 0;
-    G.cars.push(makeCar(i, human ? 'YOU' : names[i], COLORS[i], human, G.skill));
+    const car = makeCar(i, human ? 'YOU' : names[i], COLORS[i], human, G.skill);
+    car.style = human ? G.style : styles.pop() ?? i;
+    G.cars.push(car);
   }
   G.round = 1; G.finishers = []; G.dry = 0;
   $('feed').innerHTML = '';
   show('menu', false); show('win', false);
-  goDraft(shuffle(G.cars.slice()), 'Opening draft: everyone gets a card');
+  feed('🏁 Round 1 is a clean run: only the track\'s own hazards. Finish to earn a card!');
+  goCountdown();
 }
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -84,7 +86,7 @@ function dealDeck() {
   while (deck.length < 9) {
     let r = Math.random() * total, t = types[0];
     for (const k of types) { r -= PIECES[k].weight; if (r <= 0) { t = k; break; } }
-    if (t === 'bomb' && G.world.pieces.length < 3) continue;
+    if (t === 'bomb' && G.world.pieces.filter(p => !p.perm).length < 3) continue;
     if ((count[t] || 0) >= 2) continue;
     if (PIECES[t].kind === 'deadly' && deadly >= 5) continue;
     if (PIECES[t].kind === 'deadly') deadly++;
@@ -137,11 +139,11 @@ function doPick(car, i) {
 
 function aiChooseCard(car) {
   const free = G.deck.map((d, i) => [d, i]).filter(([d]) => !d.taken);
-  const n = G.world.pieces.length;
+  const n = G.world.pieces.filter(p => !p.perm).length;
   let best = free[0], bs = -1;
   for (const [d, i] of free) {
     const k = PIECES[d.type].kind;
-    let s = Math.random() * 2.2 + ({ deadly: 1.5, block: 1.3, help: 1.1, bomb: n > 8 ? 2.4 : .3 })[k];
+    let s = Math.random() * 2.2 + ({ deadly: 1.5, knock: 1.6, block: 1.1, help: 1.1, bomb: n > 8 ? 2.4 : .3 })[k];
     if (G.dry && k === 'bomb') s += 2;
     if (G.dry && k === 'deadly') s -= 1.5;
     if (s > bs) { bs = s; best = [d, i]; }
@@ -159,6 +161,8 @@ function updateDraft(dt) {
 }
 
 // ---------------- placement ----------------
+// pieces go anywhere; by default they line up with the road under the cursor, R / Q / E turn them 15° at a time
+const ROT_STEP = Math.PI / 12;
 function fitDist() {
   const T = G.world.track, aspect = innerWidth / innerHeight, tf = Math.tan(25 * Math.PI / 180);
   return Math.max(T.h * CELL / 2 / tf, T.w * CELL / 2 / (tf * aspect)) * .95;
@@ -172,17 +176,14 @@ function goPlace() {
   G.pc = { x: T.w * CELL / 2, z: T.h * CELL / 2, dist: fitDist() * .8 };
   show('placebar', true);
   $('placeT1').innerHTML = me ? `Place your ${PIECES[me.type].icon} ${PIECES[me.type].name}` : 'The others are building…';
-  $('placeT2').innerHTML = me ? 'Click to place · <kbd>R</kbd> / right-click to rotate · <kbd>W A S D</kbd> move · scroll to zoom<br><b style="color:#58a8ff">blue</b> = OK, <b style="color:#ff5566">red</b> = not here'
+  $('placeT2').innerHTML = me ? 'Click to place anywhere · <kbd>R</kbd> / right-click / <kbd>Q</kbd> <kbd>E</kbd> to turn · <kbd>W A S D</kbd> move · scroll to zoom<br><b style="color:#58a8ff">blue</b> = OK, <b style="color:#ff5566">red</b> = not here'
     : 'Watch where they put things. <kbd>W A S D</kbd> move · scroll to zoom';
 }
 
-function anchorFor(type, cell, rot) {
-  const [W, D] = dims(type, rot);
-  return [cell[0] - Math.floor((W - 1) / 2), cell[1] - Math.floor((D - 1) / 2)];
-}
+function roadYaw(x, z) { const i = G.world.track.info(x, z); return i ? i.p.ang : 0; }
 
-function commitPlace(pl, c, r, rot) {
-  const res = G.world.place(pl.type, c, r, rot, pl.car);
+function commitPlace(pl, x, z, yaw) {
+  const res = G.world.place(pl.type, x, z, yaw, pl.car);
   pl.done = true;
   if (res.bomb) { boom(res.x, res.y + 2, res.z, '#ff8a1f', 70); SFX.boom(); G.shake = .5; }
   else SFX.place();
@@ -196,78 +197,62 @@ function feed(html) {
   setTimeout(() => d.remove(), 7000);
 }
 
-// the AI's idea of the racing line
-function currentRoute(w) {
-  const T = w.track, g = T.grid[1], D = w.dist, out = [];
-  let c = Math.floor(g.x / CELL), r = Math.floor(g.z / CELL);
-  for (let i = 0; i < 800; i++) {
-    out.push([c, r]);
-    if (T.at(c, r) === 'F') break;
-    let best = null, bd = D[r][c];
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      const nc = c + dc, nr = r + dr;
-      if (nr >= 0 && nr < T.h && nc >= 0 && nc < T.w && D[nr][nc] < bd) { bd = D[nr][nc]; best = [nc, nr]; }
-    }
-    if (!best) break; [c, r] = best;
-  }
-  return out;
-}
-
 function aiPlace(pl) {
-  const w = G.world, T = w.track, route = currentRoute(w);
-  const onRoute = new Map(route.map(([c, r], i) => [c + ',' + r, i]));
-  const kind = PIECES[pl.type].kind;
-  const offLine = kind !== 'help' && Math.random() < .35; // sometimes just put it somewhere
+  const w = G.world, T = w.track, kind = PIECES[pl.type].kind, def = PIECES[pl.type];
   let best = null, bs = -Infinity;
-  for (let i = 0; i < 220; i++) {
-    const rot = Math.random() * 4 | 0;
-    let cell;
-    if (pl.type === 'bomb' && w.pieces.length) { const p = w.pieces[Math.random() * w.pieces.length | 0]; cell = [p.c + (Math.random() * 3 | 0) - 1, p.r + (Math.random() * 3 | 0) - 1]; }
-    else { const k = route[Math.random() * route.length | 0], spread = offLine ? 6 : 3; cell = [k[0] + (Math.random() * (spread * 2 + 1) | 0) - spread, k[1] + (Math.random() * (spread * 2 + 1) | 0) - spread]; }
-    const [c, r] = anchorFor(pl.type, cell, rot);
-    if (w.checkPlace(pl.type, c, r, rot)) continue;
-    const cells = footprint(pl.type, c, r, rot);
+  const mine = w.pieces.filter(p => !p.perm);
+  for (let i = 0; i < 160; i++) {
+    let x, z, yaw;
+    if (pl.type === 'bomb') {
+      if (!mine.length) break;
+      const p = mine[Math.random() * mine.length | 0]; x = p.x + (Math.random() - .5) * 6; z = p.z + (Math.random() - .5) * 6; yaw = 0;
+    } else {
+      const smp = T.S[45 + (Math.random() * (T.S.length - 60) | 0)];
+      if (T.noBuildS(smp.s)) continue;
+      const lat = (Math.random() * 2 - 1) * smp.w * (kind === 'help' ? .5 : .75);
+      x = smp.x + smp.tz * lat; z = smp.z - smp.tx * lat;
+      yaw = smp.ang;
+      if (pl.type === 'cannon' || pl.type === 'fan') yaw += (Math.random() < .5 ? 1 : -1) * Math.PI / 2;
+      else if (!def.dir && pl.type !== 'saw' && pl.type !== 'wrecking') yaw += (Math.random() * 7 | 0) * ROT_STEP;
+    }
+    if (w.checkPlace(pl.type, x, z, yaw)) continue;
+    const inf = T.info(x, z);
     let s = Math.random() * 2;
     if (pl.type === 'bomb') {
-      const set = new Set(cells.map(([x, y]) => x + ',' + y));
-      for (const p of w.pieces) if (footprint(p.type, p.c, p.r, p.rot).some(([x, y]) => set.has(x + ',' + y))) s += PIECES[p.type].kind === 'help' ? -1 : 3;
+      const b = makePiece('bomb', x, z, 0, null);
+      for (const p of mine) if (rectsOverlap(b, p, 0)) s += PIECES[p.type].kind === 'help' ? -1 : 3;
     } else {
-      if (!offLine) s += cells.filter(([x, y]) => onRoute.has(x + ',' + y)).length * (kind === 'help' ? 1.2 : 1);
-      if (PIECES[pl.type].dir) {
-        const idx = onRoute.get(cells[0][0] + ',' + cells[0][1]) ?? onRoute.get(cells[cells.length - 1][0] + ',' + cells[cells.length - 1][1]);
-        if (idx !== undefined && route[idx + 2]) {
-          const dx = route[idx + 2][0] - route[idx][0], dz = route[idx + 2][1] - route[idx][1], l = Math.hypot(dx, dz) || 1;
-          const dotv = (dx * Math.sin(rot * Math.PI / 2) + dz * Math.cos(rot * Math.PI / 2)) / l;
-          s += pl.type === 'cannon' ? (Math.abs(dotv) < .3 ? 2 : -1) : dotv * 4;
-        }
+      s += (1 - inf.al / inf.p.w) * (kind === 'help' ? 2 : 1.5);   // closer to the middle of the road
+      if (pl.type === 'fan') { // blow towards the nearer edge
+        const toEdge = -Math.sign(inf.lat || 1), fx = Math.sin(yaw), fz = Math.cos(yaw);
+        s += ((fx * inf.p.tz - fz * inf.p.tx) * toEdge < 0 ? 2 : -2);
       }
     }
-    if (s > bs) { bs = s; best = [c, r, rot]; }
+    if (s > bs) { bs = s; best = [x, z, yaw]; }
   }
   if (!best) best = anyValid(pl.type);
   if (best) commitPlace(pl, ...best); else { pl.done = true; feed(`${dot(pl.car.color)} ${pl.car.name} couldn't fit their ${PIECES[pl.type].name}`); }
 }
 
 function anyValid(type) {
-  const T = G.world.track, opts = [];
-  for (let k = 0; k < 4000 && opts.length < 30; k++) {
-    const c = Math.random() * T.w | 0, r = Math.random() * T.h | 0, rot = Math.random() * 4 | 0;
-    if (!T.isRoad(c, r)) continue;
-    if (!G.world.checkPlace(type, c, r, rot)) opts.push([c, r, rot]);
+  const T = G.world.track;
+  for (let k = 0; k < 300; k++) {
+    const smp = T.S[(Math.random() * T.S.length) | 0], lat = (Math.random() * 2 - 1) * smp.w * .7;
+    const x = smp.x + smp.tz * lat, z = smp.z - smp.tx * lat;
+    if (!G.world.checkPlace(type, x, z, smp.ang)) return [x, z, smp.ang];
   }
-  return opts.length ? opts[Math.random() * opts.length | 0] : null;
+  return null;
 }
 
 function humanPlacement() {
   const pl = G.placers.find(p => p.car.human && !p.done);
   if (!pl || !G.cursor) return null;
-  const [c, r] = anchorFor(pl.type, G.cursor, G.rot);
-  return { pl, c, r, rot: G.rot, why: G.world.checkPlace(pl.type, c, r, G.rot) };
+  const [x, z] = G.cursor, yaw = roadYaw(x, z) + G.rot * ROT_STEP;
+  return { pl, x, z, yaw, why: G.world.checkPlace(pl.type, x, z, yaw) };
 }
 
 function updatePlace(dt) {
   G.phaseT += dt;
-  // pan the build camera
   const k = G.keys, sp = G.pc.dist * 1.1 * dt;
   if (k.has('KeyW') || k.has('ArrowUp')) G.pc.z += sp;
   if (k.has('KeyS') || k.has('ArrowDown')) G.pc.z -= sp;
@@ -275,7 +260,7 @@ function updatePlace(dt) {
   if (k.has('KeyD') || k.has('ArrowRight')) G.pc.x -= sp;
   const T = G.world.track;
   G.pc.x = Math.max(0, Math.min(T.w * CELL, G.pc.x)); G.pc.z = Math.max(-40, Math.min(T.h * CELL, G.pc.z));
-  G.cursor = screenToCell(G.mouse[0], G.mouse[1]);
+  G.cursor = screenToWorld(G.mouse[0], G.mouse[1]);
 
   $('placeBar').style.width = Math.max(0, 100 - G.phaseT / PLACE_TIME * 100) + '%';
   for (const pl of G.placers) if (!pl.car.human && !pl.done && G.phaseT > pl.at) aiPlace(pl);
@@ -292,7 +277,7 @@ function tryHumanPlace() {
   const hp = humanPlacement();
   if (!hp) return;
   if (hp.why) { SFX.nope(); return; }
-  commitPlace(hp.pl, hp.c, hp.r, hp.rot);
+  commitPlace(hp.pl, hp.x, hp.z, hp.yaw);
 }
 
 // ---------------- race ----------------
@@ -301,8 +286,8 @@ function goCountdown() {
   show('placebar', false); show('tip', false);
   const T = G.world.track, order = shuffle(G.cars.slice());
   order.forEach((car, i) => { const g = T.grid[i]; resetCar(car, g.x, g.z, g.h, G.world); car.lastMark = [null, null, null, null]; });
-  G.world.balls = [];
-  G.world.pieces.forEach(p => p.lastShot = null);
+  $('roundtag').textContent = 'ROUND ' + G.round;
+  G.world.resetForRace();
   G.finishers = []; G.skids = [];
   G.follow = human() || G.cars[0];
   G.cam.yaw = G.follow ? heading(G.follow) : 0;
@@ -344,6 +329,7 @@ function updateRace(dt) {
       else if (car.human) inp = humanInput();
       else inp = aiDrive(car, G.world, t, STEP);
       stepCar(car, inp, G.world, STEP, t);
+      if (!counting) G.world.interact(car, t, STEP, onFx);
     }
     collideCars(G.cars);
     if (!counting) for (const car of G.cars) {
@@ -351,11 +337,12 @@ function updateRace(dt) {
       const why = G.world.deadlyAt(car.x, car.z, car.y, t);
       if (why) kill(car, why);
       else if (car.y < G.world.track.minY - 30) kill(car, 'FELL OFF');
+      else if (car.downT > 5) kill(car, 'FLIPPED');
       else if (G.world.track.at(Math.floor(car.x / CELL), Math.floor(car.z / CELL)) === 'F') finish(car);
     }
   }
   if (G.acc > STEP * 4) G.acc = 0;
-  G.world.updateHazards(G.hz, dt, (kind, x, y, z) => { if (kind === 'cannon') { SFX.cannon(); puff(x, y, z); } });
+  G.world.updateHazards(G.hz, dt, onFx);
   carEffects(dt);
 
   if (G.phase === 'race') {
@@ -372,7 +359,32 @@ function updateRace(dt) {
   const f = G.follow;
   if (me && f === me) SFX.engine(speedOf(f), f.alive && !f.finished && !counting ? 1 : .4); else SFX.engine(0, 0);
   renderStandings();
-  if (me && me.alive) $('speed').textContent = Math.round(speedOf(me) * 3.6) + ' km/h';
+  if (me && me.alive) {
+    $('speed').textContent = Math.round(speedOf(me) * 3.6) + ' km/h';
+    if (me.downT > .6 && !me.finished) { big(`FLIP IT BACK!<small>steer left/right to rock it · ${Math.ceil(5 - me.downT)}</small>`); G.flipMsg = true; }
+    else if (G.flipMsg) { G.flipMsg = false; big(''); }
+  }
+}
+
+function onFx(kind, p, car, at) {
+  if (kind === 'cannon') { SFX.cannon(); puff(...at); }
+  else if (kind === 'knock') { SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
+  else if (kind === 'spring') SFX.spring();
+  else if (kind === 'tnt') {
+    const y = p.by + 2;
+    boom(p.x, y, p.z, '#ff3b1f', 90); SFX.boom(); G.shake = Math.max(G.shake, .9);
+    for (const c of G.cars) {
+      if (!c.alive || c.finished) continue;
+      const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (d < 5.5) kill(c, 'BLOWN UP');
+      else if (d < 18) {
+        const k = 1 - d / 18;
+        c.vel = [c.vel[0] + dx / d * 30 * k, c.vel[1] + 16 * k, c.vel[2] + dz / d * 30 * k];
+        c.w = [c.w[0] + (Math.random() - .5) * 8 * k, c.w[1] + (Math.random() - .5) * 8 * k, c.w[2] + (Math.random() - .5) * 8 * k];
+      }
+    }
+    for (const q of G.world.pieces) if (q.type === 'tnt' && !q.exploded && Math.hypot(q.x - p.x, q.z - p.z) < 14) q.fuse = .25;
+  }
 }
 
 function carEffects(dt) {
@@ -397,7 +409,6 @@ function carEffects(dt) {
       car.hit = 0;
     }
     if (car.bumped) { car.bumped = false; SFX.bump(); }
-    if (car.respawned) { car.respawned = false; puff(car.x, car.y, car.z); if (car.human) { big('<small>RESET</small>'); G.msgT = .8; } }
   }
 }
 
@@ -451,7 +462,7 @@ function goResults() {
   }
   G.dry = fin.length ? 0 : G.dry + 1;
   if (G.dry >= 2) {
-    const bad = shuffle(G.world.pieces.filter(p => PIECES[p.type].kind !== 'help')).slice(0, 3);
+    const bad = shuffle(G.world.pieces.filter(p => !p.perm && PIECES[p.type].kind !== 'help')).slice(0, 3);
     if (bad.length) { G.world.removePieces(bad); note += ` 🚧 Road crew cleared ${bad.length} pieces.`; }
     G.dry = 0;
   }
@@ -549,7 +560,7 @@ function updateCamera(dt, aspect) {
   G.VP = M4.mul(P, V); G.iVP = M4.inv(G.VP); G.eye = e; G.focus = focus; G.radius = radius;
 }
 
-function screenToCell(mx, my) {
+function screenToWorld(mx, my) {
   if (!G.iVP) return null;
   const nx = mx / innerWidth * 2 - 1, ny = 1 - my / innerHeight * 2;
   const a = M4.xform(G.iVP, nx, ny, -1), b = M4.xform(G.iVP, nx, ny, 1);
@@ -557,11 +568,10 @@ function screenToCell(mx, my) {
   for (let t = 0, step = 1; t < 2500; t += step) {
     const x = a[0] + d[0] * t, y = a[1] + d[1] * t, z = a[2] + d[2] * t;
     const g = G.world.groundAt(x, z);
-    if (isFinite(g) && y <= g) return [Math.floor(x / CELL), Math.floor(z / CELL)];
+    if (isFinite(g) && y <= g) return [x, z];
     if (y < G.world.track.minY - 20) {
       const k = (G.world.track.midY - a[1]) / d[1]; // fall back to a flat plane
-      const px = a[0] + d[0] * k, pz = a[2] + d[2] * k;
-      return [Math.floor(px / CELL), Math.floor(pz / CELL)];
+      return [a[0] + d[0] * k, a[2] + d[2] * k];
     }
   }
   return null;
@@ -582,25 +592,20 @@ function drawPlacement(t) {
   const hp = humanPlacement();
   if (!hp) return;
   const ok = !hp.why, col = ok ? '#2f8cff' : '#ff3346';
-  const ghost = makePiece(hp.pl.type, hp.c, hp.r, hp.rot, null);
-  const gy = G.world.track.baseHeight(ghost.cx, ghost.cz);
-  ghost.by = isFinite(gy) ? gy : 0;
+  const ghost = makePiece(hp.pl.type, hp.x, hp.z, hp.yaw, null);
+  const T = G.world.track;
+  ghost.by = T.height(hp.x, hp.z);
   drawPiece(ghost, t, .7, G.clock);
-  const th = Math.max(.5, G.pc.dist * .007);
-  const x0 = hp.c * CELL, z0 = hp.r * CELL, x1 = x0 + ghost.W * CELL, z1 = z0 + ghost.D * CELL;
-  const T = G.world.track, Y = (x, z) => T.baseHeight(x, z) + .35;
+  const th = Math.max(.5, G.pc.dist * .007), Y = (x, z) => T.height(x, z) + .3 + th / 2;
   const pulse = .75 + .25 * Math.sin(G.clock * 8);
-  for (const c of footprint(hp.pl.type, hp.c, hp.r, hp.rot)) {
-    const cx = (c[0] + .5) * CELL, cz = (c[1] + .5) * CELL;
-    GL.draw('box', M4.TRS(cx, Y(cx, cz) - .2, cz, 0, CELL - .1, .08, CELL - .1), col, .45 * pulse, 1, 0, false);
-  }
-  for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]])
-    drawBeam(ax, az, bx, bz, Y(ax, az) + th / 2, th, col, .95, 1, Y(bx, bz) + th / 2);
+  GL.draw('box', M4.TRS(hp.x, ghost.by + .2, hp.z, hp.yaw, ghost.lw, .1, ghost.ld), col, .4 * pulse, 1, 0, false);
+  const cs = corners(ghost);
+  for (let i = 0; i < 4; i++) { const [ax, az] = cs[i], [bx, bz] = cs[(i + 1) % 4]; drawBeam(ax, az, bx, bz, Y(ax, az), th, col, .95, 1, Y(bx, bz)); }
   if (PIECES[hp.pl.type].dir) {
-    const [ax, az] = toWorld(ghost, 0, -CELL * .3), [bx, bz] = toWorld(ghost, 0, ghost.ld * .5 + CELL * .6);
-    drawBeam(ax, az, bx, bz, ghost.by + 4, .5, '#ffffff', .9, 1);
-    const [hx, hz] = toWorld(ghost, -1.2, ghost.ld * .5 - .2), [kx, kz] = toWorld(ghost, 1.2, ghost.ld * .5 - .2);
-    drawBeam(hx, hz, bx, bz, ghost.by + 4, .5, '#ffffff', .9, 1); drawBeam(kx, kz, bx, bz, ghost.by + 4, .5, '#ffffff', .9, 1);
+    const [ax, az] = toWorld(ghost, 0, -2), [bx, bz] = toWorld(ghost, 0, ghost.ld * .5 + 3);
+    drawBeam(ax, az, bx, bz, ghost.by + 5, .5, '#ffffff', .9, 1);
+    const [hx, hz] = toWorld(ghost, -1.4, ghost.ld * .5 + 1.2), [kx, kz] = toWorld(ghost, 1.4, ghost.ld * .5 + 1.2);
+    drawBeam(hx, hz, bx, bz, ghost.by + 5, .5, '#ffffff', .9, 1); drawBeam(kx, kz, bx, bz, ghost.by + 5, .5, '#ffffff', .9, 1);
   }
 }
 
@@ -667,9 +672,8 @@ function bindInput() {
   addEventListener('keydown', e => {
     G.keys.add(e.code);
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
-    if (G.phase === 'place' && (e.code === 'KeyR' || e.code === 'KeyE')) { G.rot = (G.rot + 1) % 4; SFX.hover(); }
-    if (G.phase === 'place' && e.code === 'KeyQ') { G.rot = (G.rot + 3) % 4; SFX.hover(); }
-    if (G.phase === 'race' && e.code === 'KeyR') { const me = human(); if (me && me.alive && !me.finished) respawn(me, G.world); }
+    if (G.phase === 'place' && (e.code === 'KeyR' || e.code === 'KeyE')) { G.rot++; SFX.hover(); }
+    if (G.phase === 'place' && e.code === 'KeyQ') { G.rot--; SFX.hover(); }
     if (e.code === 'Space' || e.code === 'Enter') continueFromResults();
     if (e.code === 'Escape' && G.phase !== 'menu') toMenu();
   });
@@ -678,12 +682,12 @@ function bindInput() {
   const cv = $('game');
   addEventListener('mousemove', e => {
     G.mouse = [e.clientX, e.clientY];
-    if (G.phase === 'place') G.cursor = screenToCell(e.clientX, e.clientY);
+    if (G.phase === 'place') G.cursor = screenToWorld(e.clientX, e.clientY);
   });
   cv.addEventListener('mousedown', e => {
     if (G.phase !== 'place') return;
-    G.cursor = screenToCell(e.clientX, e.clientY);
-    if (e.button === 2) { G.rot = (G.rot + 1) % 4; SFX.hover(); }
+    G.cursor = screenToWorld(e.clientX, e.clientY);
+    if (e.button === 2) { G.rot++; SFX.hover(); }
     else if (e.button === 0) tryHumanPlace();
   });
   cv.addEventListener('wheel', e => {
@@ -691,8 +695,8 @@ function bindInput() {
     e.preventDefault();
     const before = G.cursor, f = e.deltaY > 0 ? 1.25 : 1 / 1.25;
     G.pc.dist = Math.max(30, Math.min(fitDist() * 1.15, G.pc.dist * f));
-    if (before && f < 1) { G.pc.x += ((before[0] + .5) * CELL - G.pc.x) * .25; G.pc.z += ((before[1] + .5) * CELL - G.pc.z) * .25; }
-    G.cursor = screenToCell(G.mouse[0], G.mouse[1]);
+    if (before && f < 1) { G.pc.x += (before[0] - G.pc.x) * .25; G.pc.z += (before[1] - G.pc.z) * .25; }
+    G.cursor = screenToWorld(G.mouse[0], G.mouse[1]);
   }, { passive: false });
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('click', () => continueFromResults());
