@@ -5,46 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>HELLWARD</title>
-  <meta name="description" content="HELLWARD: a 2D demon-slaying run-and-gun across four eras of Hell. Rip, tear, hold the gate.">
+  <title>OMNICLASH</title>
+  <meta name="description" content="OMNICLASH: a 2D platform fighter. 8 original fighters, 5 stages, up to 4 players or CPUs.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&display=swap">
   <style>
-    html, body { margin: 0; position: fixed; inset: 0; width: 100%; height: 100%; background: #070404; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    canvas { display: block; position: fixed; left: 0; top: 0; width: 100%; height: 100%; cursor: none; touch-action: none; }
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+    canvas { display: block; }
   </style>
 </head>
 <body>
-  <canvas id="c"></canvas>
-  <script src="js/util.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/art.js"></script>
-  <script src="js/art2.js"></script>
-  <script src="js/bossart.js"></script>
-  <script src="js/weaponart.js"></script>
-  <script src="js/hellguns.js"></script>
-  <script src="js/fxart.js"></script>
-  <script src="js/world.js"></script>
-  <script src="js/scenery.js"></script>
-  <script src="js/weapons.js"></script>
-  <script src="js/entities.js"></script>
-  <script src="js/enemies2.js"></script>
-  <script src="js/enemyart.js"></script>
-  <script src="js/boss.js"></script>
-  <script src="js/newbosses.js"></script>
-  <script src="js/bossredraw.js"></script>
-  <script src="js/objectives.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/modes.js"></script>
-  <script src="js/controls.js"></script>
-  <script src="js/portraits.js"></script>
-  <script src="js/story.js"></script>
-  <script src="js/lighting.js"></script>
-  <script src="js/bossfx.js"></script>
-  <script src="js/demons.js"></script>
-  <script src="js/bosses2.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/eras.js"></script>
+  <canvas id="game"></canvas>
+  <script src="js/core.js"></script>
+  <script src="js/fighter.js"></script>
+  <script src="js/rig.js"></script>
+  <script src="js/roster.js"></script>
+  <script src="js/stages.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

@@ -1,69 +1,56 @@
-# HELLWARD
+# OMNICLASH
 
-A fast 2D demon-slaying run-and-gun that fights its way through four eras of Hell.
+A 2D platform fighter for 2 to 4 players (any mix of humans and CPUs). Rack up damage, then knock your rivals off the screen.
 
-You are **the Warden**, the last of an ancient Order that once held the gates of Hell shut. The Hollow Crown is tearing holes through time, and every era is bleeding. Wake up, pick up a gun and close the gate.
+**Play:** open `index.html` in a browser. There's no build step and nothing to install. It works with keyboards, gamepads and phone touchscreens.
 
-**Play it in a browser:** open `index.html` (no build step, no dependencies). It works with mouse and keyboard, a gamepad, or touch on a phone.
+## How it works
 
-## The eras
+Hits raise a fighter's **damage %**. The higher it gets, the further they fly when hit. Launch someone past the edge of the screen to take one of their **stocks**. The last fighter with stocks left wins.
 
-| Era | Levels | Look | Bosses |
-|---|---|---|---|
-| I • The Retro Age: *The First Breach* | 1–6 | A moon base drawn in chunky pixels | Vexa the Flaying Matron, the Gorge-Mother, the Siege-Strider, Baron Malgrath |
-| II • The Void Age: *Station Eresh* | 7–12 | A research station adrift in space, cold light and scanlines | Pyra the Burning Matron, Prophet Xul, Gorvak the Ironjaw, the Hymn-Engine |
-| III • The Modern Age: *The Burning Earth* | 13–18 | A modern city on fire under a torn sky | Siege-Strider Mk. II, the Matron Sisters, the Echo of Xul, the Hollow Colossus |
-| IV • The Iron Age: *The Warden Citadel* | 19–24 | The Order's storm-lashed iron fortress | Skarn the Unbroken, Mother Carrion, the Siege Cathedral, the Thousand-Maw |
-| The End of All Eras: *The Hollow Throne* | 25–30 | A black sun over the ruins of every age | The Hollow Crown |
+Every fighter has:
+
+- A **double jump**. Boppo and Hexa get extra air jumps.
+- **Attacks** that change with direction, with separate versions on the ground and in the air.
+- **Four specials** (neutral, side, up and down). **Up special is your recovery** for getting back to the stage.
+- A **shield**. Shield + left/right rolls, shield + down dodges in place, shield in the air air-dodges, and shield + attack grabs. Then press a direction to throw.
+- **Ledge grabs**. Fall near a ledge to hang on, then press up to climb, attack to climb with a strike, or jump.
 
 ## Controls
 
-| Action | Keyboard / mouse | Gamepad |
-|---|---|---|
-| Move | A / D | Left stick |
-| Jump, then **double jump** in the air | Space | A |
-| Aim and fire | Mouse, left click (or K) | Right stick, RT |
-| Melee (and **execute** glowing demons) | Right click (or J) | X |
-| Switch weapon | Q, Tab, mouse wheel, or 1–9 | B / RB |
-| War roar (stun and reflect shots) | E | Y |
-| Unleash Fury (when the bar is full) | F | LB |
-| Pause | Esc | Start |
-
-There is no dash. Every control can be rebound under **Controls**.
-
-On a phone, the game asks how you're playing. Touch mode gives you a joystick on the left and buttons on the right, including **SWAP**.
-
-## The arsenal
-
-Guns use ammo, so keep switching weapons. Demons drop ammo when they die, and burning demons drop the most.
-
-When a demon is badly hurt it staggers and **glows orange**. Hit it in melee to **execute** it on the spot; executions drop ammo and health. Kills also build **Fury**. When the bar is full, unleash it for a few seconds of infinite ammo.
-
-| # | Gun | Ammo | Unlocks |
+| | Keys 1 | Keys 2 | Gamepad |
 |---|---|---|---|
-| 1 | Hellbore Pistol | none | start |
-| 2 | Breacher Shotgun | shells | start |
-| 3 | Twin-Bore Scattergun | shells ×2 | level 3 |
-| 4 | Rotary Cannon | bullets | level 5 |
-| 5 | Siege Launcher | rockets | level 7 |
-| 6 | Arc Rifle | cells | level 9 |
-| 7 | Hellfire Projector | fuel | level 11 |
-| 8 | Lancer Railgun | cells ×8 | level 14 |
-| 9 | Singularity Cannon | cells ×20 | level 17 |
-| 10 | Sunbreaker | cells ×30 | level 21 |
+| Move | A / D | ← / → | Stick or D-pad |
+| Up / down | W / S | ↑ / ↓ | Stick |
+| Jump | Space | / | A or Y |
+| Attack | J | , | X (or flick the right stick) |
+| Special | K | . | B |
+| Shield / dodge / grab | L or Left Shift | Right Shift | Bumpers / triggers |
+| Pause | Esc | Backspace | Start |
 
-Melee weapons: the **Ripsaw** chainsaw, the **Crusher Hammer**, the **Breaker Gauntlet** and the **Ember Blade**.
+On a phone, drag anywhere on the left half to move. The ATK, SPC, JUMP and SHLD buttons are on the right.
 
-Pickups: red flasks restore health, iron crates restore ammo, blue ward-shards add a pip of armour that soaks hits, and fury shards fill the Fury bar.
+## The fighters
 
-## The bestiary
+All eight are original characters.
 
-Ghouls, Husk Troopers, Hexeye snipers, shielded Bulwarks, leaping Cinderlings, Heralds, Hexpriests, Gnawers, Wisps, Ashbats, Bloatlings, Branders, Flayers, and the **Gloomsac**, a floating bile-spitting sac crowned with bone.
+| Fighter | Style | Specials |
+|---|---|---|
+| **Aurex**, the Iron Paladin | Heavy power-armoured crusader | Bolt Volley, Chain Rush, Jump-Pack Ascent, Aegis Slam |
+| **Rook**, the Drop Trooper | Orbital shock trooper | Rifle Burst, Frag Grenade, Jet Booster, Orbital Beacon (a strike from orbit) |
+| **Zippa**, the Lightning Courier | Fastest fighter in the game | Spark Shot, Bolt Dash, Updraft Kick, Static Drill / dive kick |
+| **Boppo**, the Bounce Bot | Spring robot with a triple jump | Bounce Ball, Spring Punch, Coil Launch, Ground Pound |
+| **Grumm**, the Stone Titan | Huge, slow and very hard to launch | Boulder Toss, Landslide Charge (super armour), Pillar Rise, Quake Stomp |
+| **Saya**, the Wandering Blade | Longest reach | Wind Slash (chargeable), Flash Step, Rising Moon, Counter |
+| **Hexa**, the Ember Witch | Floaty caster | Ember Orb (chargeable), Hex Bolt (homing), Blink, Rune Trap |
+| **Kestrel**, the Sky Ranger | Archer | Charged Arrow (aim up/down), Hook Shot, Gale Leap, Arrow Rain |
 
-## Modes
+## Stages
 
-The game has the campaign, **The Last Stand** (endless waves), a **Boss Gauntlet**, four difficulties (Recruit, Warden, Hellwalker and Damnation) and an Armoury for upgrades.
+- **Sky Citadel**: three platforms above the clouds.
+- **Hive Ruins**: a gothic factory city with a platform that never stops moving.
+- **Orbital Station**: a defence laser sweeps the stage. Crouch, or get above it.
+- **Magma Forge**: lava geysers burst through the floor.
+- **Final Edge**: one flat stage, no platforms.
 
----
-
-HELLWARD is an original game. It is a fan tribute to fast, loud, 90s-style demon shooters, and its characters, names and art are all its own.
+Stage hazards can be switched off on the character select screen. Stocks (1–9) and CPU level (1–9) are set there too.
