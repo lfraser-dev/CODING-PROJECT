@@ -1007,11 +1007,6 @@ function updateCamera(dt, aspect) {
         look = v3.add(eye, v3.sub(v3.mul(fw, 10), v3.mul(up, .55)));
         fov = 74 + Math.min(10, sp * .2); G.fpMode = back > 0 ? 'car' : null;
       }
-    } else if (aimingMe) {                                // aiming in third person: over the co-driver's shoulder
-      const side = qrot(f.q, [1, 0, 0]), fw = [sx, 0, sz];
-      eye = [f.pos[0] + side[0] * 2.4 - fw[0] * 5.5, f.pos[1] + 2.4, f.pos[2] + side[2] * 2.4 - fw[2] * 5.5];
-      look = [f.pos[0] + side[0] * 1.2 + fw[0] * 25, f.pos[1] + 1.4, f.pos[2] + side[2] * 1.2 + fw[2] * 25];
-      fov = 54;
     }
     G.fpWas = mode === 2;
     G.fpZoom = G.fpMode === 'gun' && f.gun.type === 'sniper';

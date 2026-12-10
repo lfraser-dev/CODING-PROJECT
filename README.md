@@ -43,7 +43,7 @@ Weapons come from the draft, not the shop. You keep yours until the mag is empty
 
 **Bullet time:** against the AI, aiming slows everything down: the colour drains, letterbox bars slide in, and you can watch your bullets fly. The ring round the crosshair shows how much bullet time is left; it refills when you stop aiming. Online it stays real time.
 
-**First person:** press **V** to switch to the cockpit camera: you sit in the driver's seat looking over your car's own bonnet, with a slim wheel that turns with your hands, a small speedo and the co-driver beside you. The view is steadied so bumps don't shake it, and the speed and health move to the side so the road stays clear. Aim from the cockpit and you look down the co-driver's gun: the mouse is locked and turns your view like a normal shooter (Esc frees it), and the shot goes exactly where the crosshair is. The sniper rifle zooms through a scope with slower mouse turning. Aiming in the chase camera moves it over the co-driver's shoulder.
+**First person:** press **V** to switch to the cockpit camera: you sit in the driver's seat looking over your car's own bonnet, with a slim wheel that turns with your hands, a small speedo and the co-driver beside you. The view is steadied so bumps don't shake it, and the speed and health move to the side so the road stays clear. Aim from the cockpit and you look down the co-driver's gun: the mouse is locked and turns your view like a normal shooter (Esc frees it), and the shot goes exactly where the crosshair is. The sniper rifle zooms through a scope with slower mouse turning.
 
 Shots hit what they hit: tyres pop, a shot to the driver's head knocks them out, a shot to the co-driver stops them shooting for a few seconds, and anything else just does damage.
 
