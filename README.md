@@ -1,6 +1,6 @@
 # ROAD WORKS
 
-A 3D party racer where the players build the track. Race across floating sky islands to the finish line. If you make it, you pick a card and build something into the course: a wrecking ball, a windmill, a buzz saw, a patch of ice, TNT. Then everyone races again. You can play solo against AI or online with friends.
+A 3D party racer where the players build the track. Race across floating sky islands to the finish line. If you make it, you pick a card and build something into the course: a wrecking ball, a windmill, a buzz saw, a splash of ice, TNT. Then everyone races again. You can play solo against AI or online with friends.
 
 **Play:** open `index.html` in a browser. There's no build step and nothing to install. It has its own WebGL2 renderer with sun shadows and a sky, and all the sound is generated with WebAudio.
 
@@ -24,7 +24,7 @@ If nobody finishes a race, everyone picks next round.
 ## Keeping it fair
 
 - Traps can't be placed right next to other traps.
-- Nothing can be built near the start, the finish, the jumps or inside the spinning tube.
+- Nothing can be built near the start, the finish or the jumps, or on the spinning tube, the log rollers or the icy halfpipes.
 - Blocks, walls, bumpers, cannons and pits can't close off the only way through.
 - There can be at most 22 pieces on the track. When there are more, the road crew takes away the oldest one.
 - If nobody finishes two rounds in a row, the road crew clears 3 pieces.
@@ -41,7 +41,7 @@ First to the target (5, 10 or 15 points) wins.
 
 ## Driving
 
-The cars are proper rigid bodies. Each wheel has its own suspension, the tyres have limited grip (so you can drift), and cars get air off ramps, can roll over and knock each other around. **There are no resets.** If you're upside down or on your side for 5 seconds, you're out. Steer left and right to rock the car back onto its wheels.
+The cars are proper rigid bodies. Each wheel has its own suspension, the tyres have limited grip (so you can drift), and cars get big floaty air off jumps (with air control), can roll over and knock each other around. Steering is quick to turn in and self-centres, and a stability assist stops spins unless you're drifting. **There are no resets.** If you're upside down or on your side for 5 seconds, you're out. Steer left and right to rock the car back onto its wheels.
 
 There are four cars to choose from: **Sport**, **Muscle**, **Buggy** and **Van**. They look different but drive the same.
 
@@ -50,7 +50,12 @@ There are four cars to choose from: **Sport**, **Muscle**, **Buggy** and **Van**
 | W / S or ↑ / ↓ | Accelerate / brake and reverse |
 | A / D or ← / → | Steer (in the air: spin; flipped: rock back over) |
 | Space | Handbrake drift |
+| C (hold) | Look back |
+| V | Switch camera: chase / far / bonnet |
+| M | Rear-view mirror on/off |
 | Esc | Back to menu |
+
+**Gamepad:** left stick steers, RT/A accelerate, LT/B brake, X or RB handbrake, Y look back.
 
 **Building:** use the mouse to aim, click to place, **R** / right-click / **Q** / **E** to turn, **W A S D** to move the camera and scroll to zoom.
 
@@ -58,29 +63,36 @@ There are four cars to choose from: **Sport**, **Muscle**, **Buggy** and **Van**
 
 | Deadly | Knock-back | Surfaces & blocks | Helpful |
 |---|---|---|---|
-| ⚙️ Buzz Saw | ⛓️ Wrecking Ball | 🟤 Mud (slippy) | ⏩ Boost Pad |
-| 🔺 Spike Trap | 🌬️ Windmill | 🏜️ Sand (slow) | 📐 Ramp |
-| 🔨 Crusher | 💨 Wind Fan | 🧊 Ice (super slippy) | 🦘 Spring Pad |
+| ⚙️ Buzz Saw | ⛓️ Wrecking Ball | 🟤 Mud Splash (slippy) | ⏩ Boost Pad |
+| 🔺 Spike Trap | 🌬️ Windmill | 🏜️ Sand Splash (slow) | 📐 Ramp |
+| 🔨 Crusher | 💨 Wind Fan | 🧊 Ice Splash (super slippy but fast) | 🦘 Spring Pad |
 | 🎯 Cannon | 🔵 Bumper | 🧱 Block / Long Wall | 💣 Bomb (rare, clears pieces) |
 | 🕳️ Pit (rare) | | | |
 | 🧨 TNT (rare: blows up when touched) | | | |
 
 ## Tracks
 
-The tracks start empty: no obstacles until players build them. Each one has its own features built into the road.
+The tracks start empty: no obstacles until players build them. Each one has its own features built into the road:
 
-- **Skyway**: a tunnel, a wall-ride bank, the **spinning tube** (the floor rocks side to side), an icy tunnel and three jumps
-- **Twin Peaks**: two huge climbs, a sand trap, a wall ride, the spinning tube, an ice patch and a drop
-- **The Big Drop**: starts 120 m up, with three cliff drops (one about 30 m), an icy tunnel, sand and the spinning tube
-- **Ice Caves**: long stretches of ice, a long icy tunnel and the spinning tube
-- **Sandstorm Canyon**: sand traps, a narrow bridge, a wall ride, a drop, the spinning tube and a tunnel
+- **Spinning tube**: a striped ring tunnel whose floor rocks side to side.
+- **Log roller**: a giant spinning drum you drive along the top of. It pushes you sideways, and the sides drop off into the sky.
+- **Icy halfpipe**: an open-top slalom halfpipe with snowy walls and gates. Ice is slippy but fast.
+- **Tunnels**, **wall-ride banks** and **cliff drops**.
+
+The tracks:
+
+- **Skyway**: a tunnel, a wall ride, the spinning tube, an icy halfpipe, a log roller and three jumps
+- **Twin Peaks**: two huge climbs, a log roller, a wall ride, the spinning tube, an icy halfpipe and a drop
+- **The Big Drop**: starts 120 m up, with three cliff drops (one about 30 m), an icy halfpipe, a log roller and the spinning tube
+- **Ice Caves**: long icy halfpipes, the spinning tube and a log roller
+- **Canyon Rush**: tunnels, a narrow bridge, a log roller, a wall ride, the spinning tube, an icy halfpipe and a drop
 
 There are no barriers past the finish line, so finishers fly straight off the end.
 
 ## Files
 
 - `js/gl.js`: matrices, meshes, shadow-mapped shader, sky
-- `js/track.js`: the five tracks; turns a curved centre line into a smooth banked road with jumps, drops, tunnels, ice, sand and the spinning tube
+- `js/track.js`: the five tracks; turns a curved centre line into a smooth banked road with jumps, drops, tunnels, icy halfpipes, log rollers and the spinning tube
 - `js/pieces.js`: cards, free placement rules, hazards and knock-back pieces, terrain meshes, drawing
 - `js/cars.js`: rigid-body car physics, collisions, AI driver, the four car models
 - `js/net.js`: online rooms (MQTT message server by default, PeerJS with `?net=peer`, BroadcastChannel with `?net=local`)
