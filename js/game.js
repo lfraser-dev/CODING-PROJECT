@@ -133,7 +133,7 @@ function setLocality(car) {
 // ---------------- commands ----------------
 function act(cmd) {
   if (G.mode === 'client') {
-    if (cmd.c === 'dead' || cmd.c === 'fin' || cmd.c === 'tnt') apply(cmd); // our own car: show it now
+    if (cmd.c === 'dead' || cmd.c === 'fin' || cmd.c === 'tnt' || cmd.c === 'crumble') apply(cmd); // our own car: show it now
     Net.send({ t: 'req', cmd });
     return;
   }
@@ -177,6 +177,7 @@ function apply(c) {
     case 'dead': if (car && car.alive && !car.finished) kill(car, c.why, c.by); return;
     case 'fin': if (car && car.alive && !car.finished) finish(car, c.time); return;
     case 'tnt': { const p = G.world.pieces.find(q => q.id === c.piece); if (p && !p.done) explodeTnt(p); return; }
+    case 'crumble': { const p = G.world.pieces.find(q => q.id === c.piece); if (p && p.type === 'crumble' && Haz.crumble(p, G.hz)[0] === 'ok') { p.crT = G.hz; p.crSent = 0; SFX.crumble(); } return; }
     case 'remove': G.world.removePieces(G.world.pieces.filter(p => c.ids.includes(p.id))); feed(`🚧 Nobody's finished in a while, so the road crew cleared ${c.ids.length} pieces`); return;
     case 'results': return goResults(c.fin);
     case 'win': return goWin(car);
@@ -301,6 +302,7 @@ function placeCmd(car, x, z, yaw) { return { c: 'place', car: car.id, x, z, yaw,
 // the host gives every piece its id so they match everywhere
 function hostPlace(cmd) { cmd.id = _pid++; act(cmd); }
 
+function soundBtns() { const m = $('musicBtn'), s = $('soundBtn'); if (m) m.textContent = SFX.musicOn ? '🎵 Music: on' : '🎵 Music: off'; if (s) s.textContent = SFX.allOn ? '🔊 Sound: on' : '🔇 Sound: off'; }
 function feed(html) {
   const d = document.createElement('div'); d.innerHTML = html; $('feed').appendChild(d);
   while ($('feed').children.length > 6) $('feed').firstChild.remove();
@@ -468,6 +470,7 @@ function updateRace(dt) {
       for (const h of G.world.hazardHits(car, t)) {
         if (h.boom) Weap.boomNet(h.boom);
         if (car === G.follow) { G.shake = Math.max(G.shake, .4); if (h.pop) SFX.pop(); else SFX.crash(.7); }
+        if (h.slow) car.vel = [car.vel[0] * h.slow, car.vel[1], car.vel[2] * h.slow];   // spikes and shredders grab your tyres
         Weap.applyHit(car, { d: h.dmg, v: h.dv, pop: h.pop, why: h.why, spin: h.dv ? 2 : 0, fire: h.fire });
         if (!car.alive) break;
       }
@@ -515,11 +518,20 @@ function updateRace(dt) {
     if (live.length) G.follow = live[0];
   }
   const f = G.follow;
-  if (me && f === me) SFX.engine(speedOf(f), f.alive && !f.finished && !counting ? 1 : .4); else SFX.engine(0, 0);
+  if (me && f === me) SFX.engine(speedOf(f), f.alive && !f.finished && !counting ? 1 : .4, counting ? .2 : Math.abs(f.throttle || 0), f.contacts ? Math.max(...f.slip) : 0); else SFX.engine(0, 0);
+  // the crowd: louder near a grandstand, and cheering when cars go past it
+  if (f && G.world.stands && G.world.stands.length) {
+    let near = 0, hype = 0;
+    for (const sd of G.world.stands) {
+      const d = Math.hypot(f.x - sd.x, f.z - sd.z), k = Math.max(0, Math.min(1, 1 - (d - 15) / 110));
+      if (k > near) { near = k; let c = 1e9; for (const o of G.cars) if (o.alive) c = Math.min(c, Math.hypot(o.x - sd.x, o.z - sd.z)); hype = Math.max(0, Math.min(1, 1 - (c - 12) / 45)); }
+    }
+    SFX.crowd(near, hype);
+  } else SFX.crowd(0, 0);
   renderStandings();
   if (me && me.alive) {
     $('speed').textContent = Math.round(speedOf(me) * 3.6) + ' km/h';
-    if (me.downT > .6 && !me.finished) { big(`FLIP IT BACK!<small>steer left/right to rock it · ${Math.ceil(5 - me.downT)}</small>`); G.flipMsg = true; }
+    if (me.downT > .6 && !me.finished) { big(`FLIPPED!<small>hold on, the car's rolling itself back over · or steer to rock it</small>`); G.flipMsg = true; }
     else if (G.flipMsg) { G.flipMsg = false; big(''); }
   }
 }
@@ -698,6 +710,9 @@ function onFx(kind, p, car, at) {
     if (car.local && Math.random() < .7) Weap.applyHit(car, { d: 3.5, v: v3.mul(v3.norm(v3.sub(car.pos, at)), 1.2), why: 'TURRETED' });
   }
   else if (kind === 'tnt') { p.exploded = false; act({ c: 'tnt', piece: p.id }); }
+  else if (kind === 'crumble') act({ c: 'crumble', piece: p.id });
+  else if (kind === 'dozer') { SFX.crash(.8); if (car.local) Weap.applyHit(car, { d: 7, why: 'BULLDOZED' }); if (car === G.follow) G.shake = Math.max(G.shake, .5); }
+  else if (kind === 'twister') { SFX.launch(); if (car.local) Weap.applyHit(car, { d: 8, daze: 1.2, why: 'TWISTED' }); }
   else if (kind === 'grab') { SFX.claw(); if (car === G.follow) { G.shake = Math.max(G.shake, .35); feed('🦾 The claw has got you!'); } }
   else if (kind === 'fling') { SFX.launch(); if (car === G.follow) G.shake = Math.max(G.shake, .5); }
   else if (kind === 'paintShot') { SFX.splat(); }
@@ -754,7 +769,7 @@ function carEffects(dt) {
     if (G.skids.length > 450) G.skids.splice(0, G.skids.length - 450);
     if (car.hit > 9) {
       for (let k = 0; k < 6; k++) G.particles.push({ x: car.x, y: car.y, z: car.z, vx: (Math.random() - .5) * 12, vy: Math.random() * 8, vz: (Math.random() - .5) * 12, life: .35, max: .35, col: '#ffcf5a', s: .2, emis: 1 });
-      if (car === G.follow) { SFX.crash(Math.min(1, car.hit / 25)); G.shake = Math.max(G.shake, Math.min(.5, car.hit / 40)); }
+      if (car === G.follow) { SFX.crash(Math.min(1.3, car.hit / 20)); G.shake = Math.max(G.shake, Math.min(.5, car.hit / 40)); }
       car.hit = 0;
     }
     if (car.bumped) { car.bumped = false; SFX.bump(); }
@@ -776,7 +791,7 @@ function earn(n, why) { n = Math.round(n); if (n <= 0) return; G.stats.coins = (
 function finish(car, time) {
   car.finished = true; car.finishT = time;
   G.finishers.push(car);
-  if (car.human) { big(`FINISHED!<small>${ordinal(G.finishers.length)} place · ${time.toFixed(1)}s</small>`); G.msgT = 2.5; SFX.finish(); earn(25 + [20, 10, 5, 0][G.finishers.length - 1], 'finished'); }
+  if (car.human) { SFX.cheer(); big(`FINISHED!<small>${ordinal(G.finishers.length)} place · ${time.toFixed(1)}s</small>`); G.msgT = 2.5; SFX.finish(); earn(25 + [20, 10, 5, 0][G.finishers.length - 1], 'finished'); }
   else SFX.tick();
 }
 function ordinal(n) { return n + (['th', 'st', 'nd', 'rd'][n] || 'th'); }
@@ -925,7 +940,7 @@ function hostOnMsg(from, m) {
     }
     else if (c.c === 'skip' && owns) act(c);
     else if ((c.c === 'dead' || c.c === 'fin') && owns) act(c);
-    else if (c.c === 'tnt') act(c);
+    else if (c.c === 'tnt' || c.c === 'crumble') act(c);
   }
 }
 function hostOnLeave(id) {
@@ -1139,7 +1154,8 @@ function tick(dt) {
     G.phaseT += dt;
     if ((QS.has('auto') && G.phaseT > 3) || (G.mode === 'host' && G.phaseT > 7)) continueFromResults();
   }
-  if (G.phase !== 'race' && G.phase !== 'countdown') G.world.track.time = G.clock;
+  if (G.phase !== 'race' && G.phase !== 'countdown') { G.world.track.time = G.clock; SFX.crowd(0, 0); }
+  SFX.music(G.phase === 'race' || G.phase === 'countdown' ? 'race' : 'menu');
   updateParticles(dt);
   Weap.frame(dt); updateRags(dt, G.world);
 }
@@ -1184,6 +1200,8 @@ function bindInput() {
     if (G.phase === 'place' && e.code === 'KeyQ') { G.rot--; SFX.hover(); }
     if (e.code === 'KeyV') { G.camMode = (G.camMode + 1) % 3; feed(['📷 Chase camera', '📷 Far camera', '📷 Cockpit (aim to shoot first-person)'][G.camMode]); }
     if (e.code === 'KeyM') { G.mirror = !G.mirror; feed(G.mirror ? '🪞 Mirror on' : '🪞 Mirror off'); }
+    if (e.code === 'KeyN' && !e.repeat) { SFX.init(); feed(SFX.toggleMusic() ? '🎵 Music on' : '🎵 Music off'); soundBtns(); }
+    if (e.code === 'KeyB' && !e.repeat) { SFX.init(); feed(SFX.toggleAll() ? '🔊 Sound on' : '🔇 Sound off'); soundBtns(); }
     if ((e.code === 'Space' && G.phase === 'results') || e.code === 'Enter') continueFromResults();
     if (e.code === 'KeyH' && !e.repeat && (G.phase === 'race' || G.phase === 'countdown')) { const me = human(); if (me) SFX.horn(me.style); }
     if (e.code === 'Escape' && G.phase === 'garage') Shop.close();
@@ -1225,6 +1243,10 @@ function bindInput() {
   $('watchBtn').onclick = () => startSolo(true);
   $('onlineBtn').onclick = () => showOnline();
   $('garageBtn').onclick = () => { SFX.init(); Shop.open('menu'); };
+  $('musicBtn').onclick = () => { SFX.init(); SFX.toggleMusic(); soundBtns(); };
+  $('soundBtn').onclick = () => { SFX.init(); SFX.toggleAll(); soundBtns(); };
+  soundBtns();
+  addEventListener('pointerdown', () => SFX.init(), { once: true });
   $('garageBtn2').onclick = () => { SFX.init(); Shop.open('online'); };
   $('hostBtn').onclick = () => hostRoom();
   $('joinBtn').onclick = () => joinRoom();

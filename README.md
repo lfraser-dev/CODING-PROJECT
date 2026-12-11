@@ -39,7 +39,9 @@ Weapons come from the draft, not the shop. You keep yours until the mag is empty
 | RPG | 2 | A rocket with a huge blast that sends cars flying |
 | Harpoon Gun | 3 | Hooks a car: they get dragged back, you get pulled forward |
 | Cryo Blaster | 3 | Freezes a car in a block of ice for three seconds: almost no grip and hardly any power |
-| Cluster Mortar | 2 | Lobs a shell high into the air that bursts into five bomblets over the target |
+| Cluster Mortar | 2 | Lobs a shell high into the air that bursts into seven bomblets over the target |
+| Shockwave Cannon | 2 | A blast of air in a cone: every car in front gets thrown away from you |
+| Mine Layer | 4 | Drops a mine out the back. It arms after a second and blows up whoever drives over it |
 
 **Hold Space or right-click** and your co-driver leans out of the window holding the gun. A white icon of the gun appears next to him with its rounds curving round it, one per shot left; each shot pops a round out of the arc. Aim with the mouse and **click to fire**. **F** fires a quick shot straight at the nearest car in front.
 
@@ -83,7 +85,7 @@ The garage is looks only. Every car drives exactly the same.
 
 ## Driving
 
-The cars are proper rigid bodies. Each wheel has its own suspension, the tyres have limited grip (so you can drift), and cars get big floaty air off jumps (with air control), can roll over and knock each other around. **There are no resets.** If you're upside down or on your side for 5 seconds, you're out. Steer left and right to rock the car back onto its wheels.
+The cars are proper rigid bodies. Each wheel has its own suspension, the tyres have limited grip (so you can drift), and cars get big floaty air off jumps (with air control), can roll over and knock each other around. **There are no resets.** If you end up on your roof or side, the car hops and rolls itself back over after a second; you can also steer left and right to rock it. Only if it's still stuck after 6 seconds are you out.
 
 | Input | Action |
 |---|---|
@@ -97,6 +99,8 @@ The cars are proper rigid bodies. Each wheel has its own suspension, the tyres h
 | V | Camera: chase / far / cockpit (aim first-person from the cockpit) |
 | H | Horn |
 | M | Rear-view mirror on/off |
+| N | Music on/off |
+| B | All sound on/off |
 | Esc | Back to menu |
 
 **Gamepad:** left stick steers, RT/A accelerate, LT/B brake, X handbrake, LB aim, right stick moves the crosshair, RB fire, Y look back.
@@ -119,6 +123,9 @@ Traps are big and strong: one well-placed trap really changes a track.
 | ⚡ Tesla Coil (zaps the nearest car's engine) | | | |
 | 🚩 Minefield (seven mines that re-arm) | 🦾 Grabber Claw (a crane picks up a car and throws it the way it points) | | |
 | 🚪 Trapdoor (two flaps drop open every few seconds) | 🎨 Paint Cannon (splats your windscreen) | | |
+| 🪨 Crumbling Road (collapses under the first car, rebuilds a few seconds later) | 🚜 Bulldozer Blade (sweeps right across the road, shoving everything off the side) | | |
+| | 💿 Turntable (a spinning disc that turns you round and flings you off at an angle) | | |
+| | 🌪️ Tornado (wanders up and down the road, picks cars up, spins them and throws them) | | |
 | 🌋 Lava Splash · 🕳️ Pit (rare) · 🧨 TNT (rare) | | | |
 
 ## Keeping it fair
@@ -164,9 +171,17 @@ Every track has three hovering grandstands on thrusters beside the road, full of
 - `js/weapons.js`: guns, aiming and hit-testing (tyres, heads, body), grenades and rockets, damage and lasting effects, AI gunners
 - `js/shop.js`: the garage (looks only), coins and saving
 - `js/net.js`: online rooms (MQTT message server by default, PeerJS with `?net=peer`, BroadcastChannel with `?net=local`)
-- `js/audio.js`: generated sound effects
+- `js/audio.js`: all the sound, generated live: an engine with gears, tyre squeal and wind, crunchy crashes, a crowd that cheers near the grandstands, and a little synth band for the music
 - `js/game.js`: game flow, online lobby and sync, cameras, HUD, effects, input
 
 **Updates:** every file loads with a build number (`window.BUILD` in `index.html`, matched by `version.json`), and the menu checks `version.json` and reloads itself when a newer build is online. Nobody has to hard-refresh, and online play refuses to mix different versions. When you change the game, bump the build in both places.
 
 `?fast=4` speeds the game up and `?auto` starts a match with 4 AI drivers. Both are handy for testing.
+
+## Sound
+
+Everything you hear is made live in the browser, with no sound files. The engine has gears: the revs climb, drop on each upshift and climb again, the note opens up when you're on the throttle, and you hear the tyres squeal when you slide and the wind at speed. Crashes are a thump, a crunch of metal and bits rattling away, scaled by how hard you hit. Near a grandstand you hear the crowd murmur, and it swells into cheers and whistles as cars go past. The music is a short loop played by a little synth band: calm in the menus and garage, with drums and an arpeggio once the race starts. **N** turns the music off and on, **B** mutes everything, and there are buttons for both on the main menu. Your choice is remembered.
+
+## Balance
+
+Traps and guns are tuned with a headless simulator that plays hundreds of AI-only races and counts what each trap and gun does: how often a pass through a trap wrecks a car, the damage per pass, each gun's hit rate, damage per shot and kills. The first run showed traps were far too weak (89% of cars finished every race and most traps never wrecked anyone), so the deadly traps now do much more damage, spikes and shredders grab your tyres and slow you right down, knock-back traps hit 45% harder, trapdoors stay open longer and cannonballs fly faster. Guns that rarely hit got bigger hit areas, and weak guns do more damage.

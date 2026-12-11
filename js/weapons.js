@@ -18,6 +18,8 @@ const GUNS = {
   rpg:     { name: 'RPG',              ammo: 2, cd: 1.2, range: 200, round: 'rocket', desc: 'Two rockets. Huge blast that sends cars flying.' },
   harpoon: { name: 'Harpoon Gun',      ammo: 3, cd: .9,  range: 80,  round: 'bolt',   desc: 'Hook a car: they get dragged back, you get pulled forward.' },
   cryo:    { name: 'Cryo Blaster',     ammo: 3, cd: .8,  range: 90,  round: 'cryo',   desc: 'Freezes a car solid for three seconds: no grip, no power, sliding like a fridge.' },
+  shock:   { name: 'Shockwave Cannon', ammo: 2, cd: 1.4, range: 34,  round: 'shock',  desc: 'A blast of air in a cone. Everything in front gets thrown away from you.' },
+  mines:   { name: 'Mine Layer',       ammo: 4, cd: .7,  range: 10,  round: 'mine',   desc: 'Drops a mine behind your car. Anyone who drives over it goes up.' },
   mortar:  { name: 'Cluster Mortar',   ammo: 2, cd: 1.2, range: 130, round: 'mortar', desc: 'Lobs a shell sky high. It bursts into five bomblets over the target.' },
 };
 // gun silhouettes (viewBox 0 0 120 48): white, with a dark outline and shaded details
@@ -33,6 +35,8 @@ const GUN_SVG = {
   sticky:  '<path class="b" d="M10 16h48l4-4h26l6 4v12l-6 4H62l-6 2-5 12H36l5-12H10z"/><circle class="d" cx="80" cy="22" r="6"/><path class="w" d="M80 16v-6" fill="none"/>',
   rpg:     '<path class="b" d="M2 18h80v12H2z"/><path class="b" d="M82 14l14 2 20 8-20 8-14 2z"/><path class="b" d="M28 30h8l-2 12h-8zM50 30h7l-2 9h-7zM16 12h12v6H16z"/><path class="l" d="M6 22h72M96 20l14 4"/>',
   cryo:    '<path class="b" d="M10 15h50l6-4h26l8 6v12l-8 6H66l-6-4H44l-6 14H26l5-14H10z"/><circle class="d" cx="30" cy="22" r="7"/><path class="w" d="M30 15v14M24 18l12 8M36 18l-12 8" fill="none"/><path class="l" d="M68 16h22M68 30h22"/>',
+  shock:   '<path class="b" d="M8 14h40v16H8z"/><path class="b" d="M48 10l12 4v16l-12 4z"/><path class="w" d="M66 12c6 6 6 14 0 20M74 8c9 9 9 19 0 28M82 4c12 12 12 24 0 36" fill="none"/><path class="b" d="M18 30h10l-4 12h-8z"/>',
+  mines:   '<path class="b" d="M10 26c0-9 10-14 24-14s24 5 24 14z"/><path class="b" d="M6 26h56v5H6z"/><circle class="d" cx="34" cy="20" r="3"/><path class="l" d="M64 28h24M80 22l8 6-8 6" fill="none"/>',
   mortar:  '<path class="b" d="M20 30l58-22 6 10-56 22z"/><path class="b" d="M14 30h30l6 6v6H8v-6z"/><circle class="d" cx="30" cy="36" r="3"/><path class="l" d="M30 26l44-17"/>',
   harpoon: '<path class="b" d="M4 20h70v6H4z"/><path class="b" d="M74 14l30 9-30 9 6-9z"/><path class="b" d="M18 26h9l-3 14h-9zM40 26h8l-1 8h-8z"/><path class="l" d="M8 23h62"/>',
 };
@@ -48,6 +52,8 @@ const ROUND_SVG = {
   sticky:  '<circle cx="6" cy="17" r="5.5" class="case"/><path d="M6 11V3" class="ln"/><circle cx="6" cy="3" r="2" class="tip"/>',
   rocket:  '<path d="M6 0c3 3 4 6 4 10H2c0-4 1-7 4-10z" class="tip"/><path d="M2 10h8v14H2z" class="case"/><path d="M2 20l-2 8h4zM10 20l2 8H8z" class="rim"/>',
   cryo:    '<path d="M6 0l5 6-5 6-5-6z" class="tip"/><path d="M3 12h6v15H3z" class="case"/><path d="M1 27h10v2H1z" class="rim"/><path d="M6 3v6M3 6h6" class="ln"/>',
+  shock:   '<path d="M1 4c6 4 6 18 0 22" class="ln" fill="none"/><path d="M5 2c7 6 7 20 0 26" class="tip" fill="none" stroke-width="2.5"/><path d="M9 6c4 4 4 14 0 18" class="ln" fill="none"/>',
+  mine:    '<path d="M0 20c0-6 3-9 6-9s6 3 6 9z" class="tip"/><path d="M-1 20h14v4H-1z" class="case"/><circle cx="6" cy="15" r="1.4" class="rim"/>',
   mortar:  '<path d="M6 0c3 2 5 5 5 9v12H1V9c0-4 2-7 5-9z" class="tip"/><path d="M1 21l-1 8h4zM11 21l1 8H8z" class="rim"/><path d="M1 12h10M1 16h10" class="ln"/>',
   bolt:    '<path d="M6 0l4 7H2z" class="tip"/><path d="M5 7h2v17H5z" class="case"/><path d="M2 24h8l-4 5z" class="rim"/>',
 };
@@ -67,7 +73,7 @@ const Weap = (() => {
   function arm(car) {
     car.maxHp = 100; car.hp = 100; car.pop = [0, 0, 0, 0]; car.parts = 0; car.dmg = 0; car.wOff = -1;
     car.fireT = 0; car.dazeT = 0; car.coatT = 0; car.coat = null; car.koT = 0; car.cokoT = 0;
-    car.stunT = 0; car.netT = 0; car.frzT = 0; car.splatT = 0; car.grab = null; car.gunCd = 0; car.lean = 0; car.aiming = false; car.aimPt = null; car.tether = null; car.flashT = 0; car.aimHold = 0;
+    car.stunT = 0; car.netT = 0; car.frzT = 0; car.splatT = 0; car.grab = null; car.twist = null; car.gunCd = 0; car.lean = 0; car.aiming = false; car.aimPt = null; car.tether = null; car.flashT = 0; car.aimHold = 0;
     car.lastBy = -1; car.lastWhy = ''; car.kb = 1; car.im = 1; car.pairCd = {};
   }
   function give(car, type) { car.gun = GUNS[type] ? { type, ammo: GUNS[type].ammo } : null; }
@@ -81,6 +87,7 @@ const Weap = (() => {
     if (!car.alive || car.finished || !car.local || amt <= 0) return;
     const before = car.hp;
     car.hp -= amt;
+    if (window.STATS_HOOK) STATS_HOOK('dmg', car, Math.min(amt, before), why, by);   // for the balance simulator
     if (by !== undefined && by >= 0) { car.lastBy = by; car.lastByT = G.clock; }
     car.lastWhy = why;
     for (const f of [.7, .45, .2]) if (before > car.maxHp * f && car.hp <= car.maxHp * f) loseBit(car, hitDir);
@@ -217,12 +224,12 @@ const Weap = (() => {
 
   // what a bullet does to whatever it hit: wheels pop, heads get knocked out
   const BULLET = {
-    pistol:  { body: 7,  wheel: 4, driver: [10, 1.8], gunner: [8, 3],   push: 1.5 },
-    sniper:  { body: 22, wheel: 6, driver: [25, 3.2], gunner: [20, 5],  push: 5 },
-    magnum:  { body: 16, wheel: 8, driver: [18, 2.5], gunner: [14, 4],  push: 9 },
-    taser:   { body: 5,  wheel: 5, driver: [6, 1],    gunner: [5, 2],   push: .5, stun: 2 },
-    cryo:    { body: 6,  wheel: 6, driver: [6, .8],   gunner: [5, 1.5], push: .5, frz: 3 },
-    shotgun: { body: 3,  wheel: 2, driver: [4, .8],   gunner: [3, 1.5], push: 2.2 },
+    pistol:  { body: 10, wheel: 6, driver: [14, 2.2], gunner: [10, 3],  push: 2 },
+    sniper:  { body: 30, wheel: 8, driver: [34, 3.5], gunner: [24, 5],  push: 6 },
+    magnum:  { body: 22, wheel: 10, driver: [24, 2.6], gunner: [16, 4], push: 11 },
+    taser:   { body: 8,  wheel: 8, driver: [9, 1.2],  gunner: [7, 2],   push: .5, stun: 2.6 },
+    cryo:    { body: 10, wheel: 10, driver: [10, 1],  gunner: [8, 1.5], push: .5, frz: 3.5 },
+    shotgun: { body: 2.6, wheel: 2, driver: [3.5, .8], gunner: [3, 1.5], push: 2.2 },
   };
   function bulletHit(shooter, r, type, d) {
     if (!r.car) { if (r.zone === 'ground') puff(...r.point); return; }
@@ -241,11 +248,12 @@ const Weap = (() => {
   function fire(car, o, d) {
     const g = car.gun; if (!g || g.ammo <= 0 || car.gunCd > 0 || car.cokoT > 0 || !car.alive || car.finished) return false;
     const G0 = GUNS[g.type], from = gunPos(car);
-    g.ammo--; car.gunCd = G0.cd; car.flashT = .12; car.aimHold = Math.max(car.aimHold || 0, .6);
+    g.ammo--; car.lastGun = g.type; if (window.STATS_HOOK) STATS_HOOK('shot', car, g.type);
+    car.gunCd = G0.cd; car.flashT = .12; car.aimHold = Math.max(car.aimHold || 0, .6);
     const aim = ray(o, d, G0.range, car), at = aim.point;
     car.aimPt = at;
     const dir = v3.norm(v3.sub(at, from));
-    if (car === G.follow || Math.hypot(car.x - G.eye[0], car.z - G.eye[2]) < 90) SFX[g.type]();
+    if (car === G.follow || (G.eye && Math.hypot(car.x - G.eye[0], car.z - G.eye[2]) < 90)) SFX[g.type]();
     if (car === G.follow) G.shake = Math.max(G.shake, g.type === 'rpg' || g.type === 'sniper' ? .3 : .12);
     if (g.type === 'pistol' || g.type === 'sniper' || g.type === 'magnum' || g.type === 'taser' || g.type === 'cryo') {
       const sp = g.type === 'pistol' ? .008 : g.type === 'magnum' ? .004 : 0;
@@ -266,6 +274,21 @@ const Weap = (() => {
     } else if (g.type === 'grenade') {
       const hz = [at[0] - from[0], 0, at[2] - from[2]], hd = Math.hypot(hz[0], hz[2]) || 1, T = Math.max(.35, hd / 34);
       shell({ kind: 'grenade', p: from, v: [hz[0] / T, (at[1] - from[1] + .5 * 20 * T * T) / T, hz[2] / T], by: car.id, real: true });
+    } else if (g.type === 'shock') { // a cone of air: shove everything in front away
+      const f = v3.norm([d[0], 0, d[2]]);
+      for (const c of G.cars) {
+        if (c === car || !c.alive || c.finished) continue;
+        const v = v3.sub(c.pos, from), l = Math.hypot(v[0], v[2]);
+        if (l > G0.range || l < 1 || (v[0] * f[0] + v[2] * f[2]) / l < .86 || Math.abs(v[1]) > 8) continue;
+        const k = 1 - l / (G0.range + 6), n = v3.norm([v[0], 0, v[2]]);
+        hit(c, { d: Math.round(6 + 10 * k), v: [n[0] * (14 + 24 * k), 5 + 6 * k, n[2] * (14 + 24 * k)], daze: .8, why: 'SHOCKWAVED', by: car.id });
+      }
+      for (let k = 0; k < 7; k++) { const a = (k - 3) * .09, c = Math.cos(a), sn = Math.sin(a), dd = [f[0] * c - f[2] * sn, 0, f[0] * sn + f[2] * c];
+        tracer(from, v3.add(from, v3.mul(dd, 26)), '#cfefff', .35, .22); }
+      for (let k = 0; k < 30; k++) { const sp = rnd(18, 40); G.particles.push({ x: from[0], y: from[1], z: from[2], vx: f[0] * sp + rnd(-8, 8), vy: rnd(-1, 3), vz: f[2] * sp + rnd(-8, 8), life: .45, max: .45, col: '#e8f6ff', s: .5, g: -1, grow: 1.5 }); }
+    } else if (g.type === 'mines') { // drop one out the back
+      const P = v3.add(car.pos, qrot(car.q, [0, -.1, -2.9]));
+      shell({ kind: 'mine', p: P, v: v3.add(v3.mul(car.vel, .25), [0, 2, 0]), by: car.id, real: true });
     } else if (g.type === 'mortar') { // a tall lob that bursts above the target
       const hz = [at[0] - from[0], 0, at[2] - from[2]], hd = Math.hypot(hz[0], hz[2]) || 1, T = Math.max(1.3, hd / 38 + .9);
       shell({ kind: 'mortar', p: from, v: [hz[0] / T, (at[1] + 9 - from[1] + .5 * 26 * T * T) / T, hz[2] / T], by: car.id, real: true, aimY: at[1] });
@@ -279,7 +302,7 @@ const Weap = (() => {
         car.tether = { id: r.car.id, t: 1.4 };
         W.ropes.push({ a: car.id, b: r.car.id, life: 1.4 }); send({ k: 'rope', a: car.id, b: r.car.id });
         const n = v3.norm(v3.sub(car.pos, r.car.pos));
-        hit(r.car, { d: 8, v: [n[0] * 13, 4, n[2] * 13], daze: .7, why: 'HARPOONED', by: car.id });
+        hit(r.car, { d: 12, v: [n[0] * 15, 4, n[2] * 15], daze: .9, why: 'HARPOONED', by: car.id });
       } else { W.ropes.push({ a: car.id, bp: r.point, life: .4 }); send({ k: 'rope', a: car.id, bp: r.point.map(r1) }); }
     }
     if (g.ammo <= 0) { car.gun = null; if (car.human) feed(`${gunIcon(g.type, 'sm')} Out of ammo!`); }
@@ -293,8 +316,8 @@ const Weap = (() => {
     send({ k: 'bullet', a: a.map(r1), b: b.map(r1), type });
   }
   function tracer(a, b, col, w, life) { W.tracers.push({ a, b, col, w, life }); send({ k: 'shot', a: a.map(r1), b: b.map(r1), col, w, life }); }
-  const LIFE = { grenade: 1.7, rocket: 2.6, flare: 3, net: 3, sticky: 6, mortar: 6, bomblet: 3 };
-  const GRAV = { grenade: 20, rocket: 0, flare: 6, net: 10, sticky: 14, mortar: 26, bomblet: 22 };
+  const LIFE = { grenade: 1.7, rocket: 2.6, flare: 3, net: 3, sticky: 6, mortar: 6, bomblet: 3, mine: 30 };
+  const GRAV = { grenade: 20, rocket: 0, flare: 6, net: 10, sticky: 14, mortar: 26, bomblet: 22, mine: 20 };
   function shell(s) { W.shells.push({ ...s, life: LIFE[s.kind] }); send({ k: 'shell', kind: s.kind, p: s.p.map(r1), v: s.v.map(r1), by: s.by, ay: s.aimY !== undefined ? r1(s.aimY) : undefined }); }
   function smoke(p, d, n) { for (let k = 0; k < n; k++) G.particles.push({ x: p[0], y: p[1], z: p[2], vx: d[0] * 6 + rnd(-2, 2), vy: d[1] * 6 + rnd(0, 2), vz: d[2] * 6 + rnd(-2, 2), life: .8, max: .8, col: '#d8d8d8', s: .6, g: -1, grow: 2 }); }
 
@@ -353,12 +376,23 @@ const Weap = (() => {
         if (s.life <= 0) { s.dead = true; blast(s.p, 7, 38, 20, s.by, 'STICKY BOMBED', s.real); }
         continue;
       }
+      if (s.kind === 'mine') { // settles on the road, arms, waits
+        const gy = G.world.groundAt(s.p[0], s.p[2]);
+        if (!s.rest) { s.v[1] -= 20 * dt; s.p = v3.add(s.p, v3.mul(s.v, dt)); if (isFinite(gy) && s.p[1] < gy + .15 && s.p[1] > gy - 2) { s.p[1] = gy + .15; s.rest = true; s.armT = 1; } }
+        else s.armT -= dt;
+        if (s.rest && s.armT <= 0) for (const c of G.cars) {
+          if (!c.alive || c.finished || (c.id === s.by && s.life > 26)) continue;
+          if (Math.hypot(c.x - s.p[0], c.z - s.p[2]) < 2.8 && Math.abs(c.y - s.p[1]) < 2.5) { s.dead = true; blast(s.p, 6, 30, 20, s.by, 'MINED', s.real); break; }
+        }
+        if (s.life <= 0 || s.p[1] < G.world.track.minY - 40) s.dead = true;
+        continue;
+      }
       s.v[1] -= GRAV[s.kind] * dt;
       s.p = v3.add(s.p, v3.mul(s.v, dt));
       if (s.kind === 'flare') { G.particles.push({ x: s.p[0], y: s.p[1], z: s.p[2], vx: rnd(-.4, .4), vy: .6, vz: rnd(-.4, .4), life: .7, max: .7, col: '#ff9a7a', s: .5, g: -1, grow: 1.6 }); G.particles.push({ x: s.p[0], y: s.p[1], z: s.p[2], vx: 0, vy: 0, vz: 0, life: .1, max: .1, col: '#ff3b2f', s: .45, emis: 1 }); }
       if (s.kind === 'flare' || s.kind === 'net' || s.kind === 'sticky') {
         let hitCar = null;
-        for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && touches(c, s.p, s.kind === 'net' ? 1 : .5)) hitCar = c;
+        for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && touches(c, s.p, s.kind === 'net' ? 1.6 : 1.1)) hitCar = c;
         const gy2 = G.world.groundAt(s.p[0], s.p[2]), ground = isFinite(gy2) && s.p[1] < gy2 + .2 && s.p[1] > gy2 - 3;
         if (hitCar) {
           if (s.kind === 'sticky') { s.stuck = { id: hitCar.id, off: qrot(qconj(hitCar.q), v3.sub(s.p, hitCar.pos)) }; s.life = 3; SFX.tick(); continue; }
@@ -376,7 +410,7 @@ const Weap = (() => {
         const gy0 = G.world.groundAt(s.p[0], s.p[2]), above = s.p[1] - (isFinite(gy0) ? gy0 : (s.aimY ?? s.p[1] - 20));
         if (s.v[1] < 0 && (above < 11 || s.life < 2.5)) { // burst into bomblets
           s.dead = true; boom(s.p[0], s.p[1], s.p[2], '#ffd23a', 10); SFX.pistol();
-          for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + rnd(0, 1), sp = rnd(4, 8); W.shells.push({ kind: 'bomblet', p: s.p.slice(), v: [s.v[0] * .5 + Math.cos(a) * sp, s.v[1] * .3, s.v[2] * .5 + Math.sin(a) * sp], by: s.by, real: s.real, life: LIFE.bomblet }); }
+          for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + rnd(0, 1), sp = rnd(4, 9); W.shells.push({ kind: 'bomblet', p: s.p.slice(), v: [s.v[0] * .5 + Math.cos(a) * sp, s.v[1] * .3, s.v[2] * .5 + Math.sin(a) * sp], by: s.by, real: s.real, life: LIFE.bomblet }); }
           continue;
         }
         if (s.life <= 0 || s.p[1] < G.world.track.minY - 40) s.dead = true;
@@ -393,12 +427,12 @@ const Weap = (() => {
         else if (s.kind === 'mortar') {}
         else boomIt = true;
       }
-      for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && touches(c, s.p, s.kind === 'grenade' || s.kind === 'bomblet' ? 1 : .4)) boomIt = true;
+      for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && touches(c, s.p, s.kind === 'grenade' || s.kind === 'bomblet' ? 1.6 : .4)) boomIt = true;
       if (s.p[1] < G.world.track.minY - 40) { s.dead = true; continue; }
       if (boomIt) {
         s.dead = true;
-        if (s.kind === 'grenade') blast(s.p, 8, 30, 15, s.by, 'GRENADED', s.real);
-        else if (s.kind === 'bomblet') blast(s.p, 5.5, 17, 10, s.by, 'MORTARED', s.real);
+        if (s.kind === 'grenade') blast(s.p, 9, 36, 17, s.by, 'GRENADED', s.real);
+        else if (s.kind === 'bomblet') blast(s.p, 6.5, 22, 13, s.by, 'MORTARED', s.real);
         else blast(s.p, 9, 42, 24, s.by, 'ROCKETED', s.real);
       }
     }
@@ -459,14 +493,15 @@ const Weap = (() => {
     const out = { aim: false, fire: false };
     const a = car.ai, g = car.gun;
     if (!a || !g || !car.alive || car.finished || G.phase !== 'race' || car.cokoT > 0 || car.koT > 0) return out;
-    const range = Math.min(GUNS[g.type].range, g.type === 'sniper' ? 160 : g.type === 'shotgun' || g.type === 'taser' ? 28 : 70);
+    const range = g.type === 'mines' ? 30 : Math.min(GUNS[g.type].range, g.type === 'sniper' ? 160 : g.type === 'shotgun' || g.type === 'taser' || g.type === 'shock' ? 28 : 70), behind = g.type === 'mines';
     a.shootT = (a.shootT ?? rnd(2, 5)) - dt;
     const fw = qrot(car.q, [0, 0, 1]);
     let tg = null, bd = range;
     for (const c of G.cars) {
       if (c === car || !c.alive || c.finished) continue;
       const d = v3.sub(c.pos, car.pos), l = v3.len(d);
-      if (l < bd && l > 4 && (d[0] * fw[0] + d[2] * fw[2]) / (Math.hypot(d[0], d[2]) || 1) > .7) { bd = l; tg = c; }
+      const cs = (d[0] * fw[0] + d[2] * fw[2]) / (Math.hypot(d[0], d[2]) || 1);
+      if (l < bd && l > 4 && (behind ? cs < -.7 : cs > .7)) { bd = l; tg = c; }
     }
     if (!tg) { a.shootT = Math.max(a.shootT, .4); return out; }
     if (a.shootT < .6) { out.aim = true; out.aimPt = tg.pos; }
@@ -477,7 +512,8 @@ const Weap = (() => {
       if (u < .4) { const wh = WHEELS[Math.random() * 4 | 0]; P = v3.add(tg.pos, qrot(tg.q, [wh[0], wh[1] - .1, wh[2]])); }
       else if (u < .6) P = v3.add(tg.pos, qrot(tg.q, crewHeads(tg)[0]));
       else P = v3.add(tg.pos, [0, .3, 0]);
-      P = v3.add(P, v3.mul(tg.vel, v3.len(v3.sub(P, from)) / ({ rpg: 70, grenade: 34, flare: 55, net: 42, sticky: 46, mortar: 30 }[g.type] || BSPEED[g.type] || 300)));
+      const dist = v3.len(v3.sub(P, from)), lead = g.type === 'mortar' ? Math.max(1.3, dist / 38 + .9) : dist / ({ rpg: 70, grenade: 34, flare: 55, net: 42, sticky: 46 }[g.type] || BSPEED[g.type] || 300);
+      P = v3.add(P, v3.mul(tg.vel, lead));
       const err = bd * (g.type === 'sniper' ? .006 : .02) * (1.6 - a.caution);
       P = v3.add(P, [rnd(-err, err), rnd(-err, err), rnd(-err, err)]);
       out.fire = true; out.o = from; out.d = v3.norm(v3.sub(P, from)); out.aimPt = P;
@@ -510,6 +546,13 @@ const Weap = (() => {
       if (s.kind === 'sticky') {
         GL.draw('sphere', M4.TRS(...s.p, 0, .7, .5, .7), '#2a2d33', 1, 0, 4);
         GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .3, s.p[2], 0, .22, .22, .22), '#ff3b2f', 1, (G.clock * (s.life < 1 && s.stuck ? 12 : 4) | 0) % 2 ? 1 : .1, 0);
+        continue;
+      }
+      if (s.kind === 'mine') {
+        const on = s.rest && s.armT <= 0 && (G.clock * 3 | 0) % 2;
+        GL.draw('cyl', M4.TRS(s.p[0], s.p[1], s.p[2], 0, 1.1, .25, 1.1), '#2a2d33', 1, 0, 4);
+        GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .1, s.p[2], 0, .8, .35, .8), '#4a4f59', 1, 0, 4);
+        GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .3, s.p[2], 0, .22, .22, .22), on ? '#ff3b2f' : '#5a1a1a', 1, on ? 1 : 0, 0);
         continue;
       }
       if (s.kind === 'bomblet') { GL.draw('sphere', M4.TRS(...s.p, 0, .45, .45, .45), '#2a2d33', 1, 0, 4); GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .2, s.p[2], 0, .2, .2, .2), '#ff3b2f', 1, (G.clock * 10 | 0) % 2 ? 1 : .1, 0); continue; }

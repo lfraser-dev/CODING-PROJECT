@@ -152,6 +152,13 @@ function gunModel(M, type, fl) {
         g('cyl', M4.chain(M4.T(0, .03, .4), M4.RX(Math.PI / 2), M4.S(.26, .8, .26)), '#dfe6ee'); g('cyl', M4.chain(M4.T(0, .03, .82), M4.RX(Math.PI / 2), M4.S(.34, .1, .34)), '#33c8ff', .6);
         g('cyl', M4.chain(M4.T(0, .24, .15), M4.RX(Math.PI / 2), M4.S(.2, .4, .2)), '#33c8ff', .3); g('box', M4.TRS(0, -.15, .08, 0, .15, .3, .17), '#2a2d33');
         if (fl) g('sphere', M4.TRS(0, .03, .95, 0, .45, .45, .45), '#bfefff', 1); break;
+      case 'shock':
+        g('box', M4.TRS(0, .05, .25, 0, .3, .3, .7), '#4a505b'); g('cyl', M4.chain(M4.T(0, .05, .72), M4.RX(Math.PI / 2), M4.S(.55, .3, .55)), '#2a2d33');
+        g('cyl', M4.chain(M4.T(0, .05, .88), M4.RX(Math.PI / 2), M4.S(.45, .04, .45)), '#7fd6ff', .7); g('box', M4.TRS(0, -.15, .05, 0, .14, .3, .16), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, .05, 1.2, 0, .9, .9, .5), '#e8f6ff', .6); break;
+      case 'mines':
+        g('box', M4.TRS(0, 0, .1, 0, .45, .35, .55), '#3a4a2e'); g('cyl', M4.TRS(0, .22, .1, 0, .3, .1, .3), '#ff3b2f', .5);
+        g('box', M4.TRS(0, -.2, -.05, 0, .14, .25, .16), '#2a2d33'); break;
       case 'mortar':
         g('cyl', M4.chain(M4.T(0, .15, .3), M4.RX(Math.PI / 2 - .5), M4.S(.36, 1.1, .36)), '#3a4a2e'); g('cyl', M4.chain(M4.T(0, -.12, .02), M4.S(.5, .12, .5)), '#2a2d33');
         g('box', M4.TRS(0, -.16, .2, 0, .12, .28, .14), '#2a2d33');

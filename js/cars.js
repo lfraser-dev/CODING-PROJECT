@@ -252,7 +252,7 @@ function bodyVsSolids(car, world) {
   const hitAt = (lx, lz, nx, nz, pen, bump) => {
     const P = [car.pos[0] + rx * lx + fx * lz, car.pos[1], car.pos[2] + rz * lx + fz * lz];
     car.hit = Math.max(car.hit, contact(car, P, [nx, 0, nz], Math.min(pen, 1.2), .25, .25));
-    if (bump) { const k = bump.perm ? 12 : 24; car.vel = v3.add(car.vel, [nx * k, 4, nz * k]); bump.hitT = gameClock(); car.bumped = true; }
+    if (bump) { const k = bump.perm ? 16 : 34; car.vel = v3.add(car.vel, [nx * k, 7, nz * k]); bump.hitT = gameClock(); car.bumped = true; }
   };
   for (const [cx, cz, r, y0, y1, bump] of circ) {
     if (yHi < y0 || yLo > y1) continue;

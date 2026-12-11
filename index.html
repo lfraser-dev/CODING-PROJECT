@@ -195,6 +195,7 @@
     body.fp #hp { left: auto; right: 24px; bottom: 118px; transform: none; width: 170px; }
     body.fp #keys { opacity: .55; }
     body.fpgun #speed, body.fpgun #hp, body.fpgun #keys { opacity: 0; }
+    .sbtn { background: #2a2f3a !important; font-size: 13px !important; padding: 6px 12px !important; }
     #keys { position: fixed; bottom: 14px; right: 14px; padding: 7px 10px; font-size: 12px; opacity: .8; max-width: 260px; line-height: 1.7; }
     #speedlines { opacity: 0; background: repeating-conic-gradient(from 0deg at 50% 52%, rgba(255,255,255,0) 0deg 3deg, rgba(255,255,255,.55) 3deg 3.25deg);
       -webkit-mask-image: radial-gradient(ellipse at 50% 52%, transparent 38%, black 78%); mask-image: radial-gradient(ellipse at 50% 52%, transparent 38%, black 78%); }
@@ -237,6 +238,7 @@
       <div class="row" id="skillBtns"></div>
       <div class="lbl">Your ride</div>
       <div class="row" style="align-items:center"><span id="rideSum"></span><button id="garageBtn" style="background:#a14bff">🔧 GARAGE</button></div>
+      <div class="row" style="justify-content:center;gap:8px"><button id="musicBtn" class="sbtn"></button><button id="soundBtn" class="sbtn"></button></div>
       <div class="lbl">Points to win</div>
       <div class="row" id="ptsBtns"></div>
       <div class="row" style="margin-top:20px">
@@ -322,7 +324,7 @@
   <div id="clock" class="panel hide"></div>
   <div id="roundtag" class="panel hide"></div>
   <div id="big" class="layer hide"></div>
-  <div id="keys" class="panel hide"><kbd>Shift</kbd> drift · <kbd>Space</kbd>/right-click aim · click fire · <kbd>F</kbd> quick shot · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>Esc</kbd> menu</div>
+  <div id="keys" class="panel hide"><kbd>Shift</kbd> drift · <kbd>Space</kbd>/right-click aim · click fire · <kbd>F</kbd> quick shot · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>N</kbd> music · <kbd>Esc</kbd> menu</div>
   <div id="speed" class="hide"></div>
   <div id="hp" class="hide"><i id="hpFill"></i></div>
   <div id="wbox" class="panel hide"></div>
@@ -359,7 +361,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-11-b';
+    window.BUILD = '2026-12-11-c';
     for (const f of ['gl', 'track', 'pieces', 'cars', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
   </script>

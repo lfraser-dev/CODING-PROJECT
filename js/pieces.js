@@ -38,6 +38,10 @@ const PIECES = {
   trapdoor: { name: 'Trapdoor',     icon: '🚪', lw: 10, ld: 10, kind: 'deadly', weight: 3, desc: 'Two steel flaps that drop open every few seconds. Straight down the hole.' },
   claw:     { name: 'Grabber Claw', icon: '🦾', lw: 8,  ld: 16, kind: 'knock',  weight: 3, desc: 'A crane claw grabs the first car under it, lifts it and throws it the way it points.', dir: true },
   paint:    { name: 'Paint Cannon', icon: '🎨', lw: 4,  ld: 4,  kind: 'knock',  weight: 3, desc: 'Splats passing cars with paint. Covers the windscreen so they can barely see.', block: true },
+  dozer:    { name: 'Bulldozer Blade', icon: '🚜', lw: 20, ld: 9,  kind: 'knock',  weight: 3, desc: 'A huge blade sweeps right across the road and shoves everything off the side.' },
+  turntable:{ name: 'Turntable',    icon: '💿', lw: 16, ld: 16, kind: 'knock',  weight: 3, desc: 'A spinning disc set into the road. Spins you round and flings you off at an angle.' },
+  crumble:  { name: 'Crumbling Road', icon: '🪨', lw: 16, ld: 12, kind: 'deadly', weight: 3, desc: 'Cracked road. It collapses under the first car over it and takes a few seconds to rebuild.' },
+  tornado:  { name: 'Tornado',      icon: '🌪️', lw: 16, ld: 30, kind: 'knock',  weight: 3, desc: 'A twister wanders up and down the road, picks cars up, spins them and throws them.' },
   bomb:     { name: 'Bomb',         icon: '💣', lw: 14, ld: 14, kind: 'bomb',   weight: 2, desc: 'Clears every piece it lands on.' },
 };
 const MAX_PIECES = 22;
@@ -57,7 +61,7 @@ function makePiece(type, x, z, yaw, owner, by = 0, o = {}) {
 }
 // lean a piece to match the road under it (tall swinging things stay upright)
 const UPRIGHT = new Set(['wrecking', 'windmill', 'crusher', 'claw']);
-const HOLE = new Set(['pit', 'trapdoor']);
+const HOLE = new Set(['pit', 'trapdoor', 'crumble']);
 function fitToRoad(p, T) {
   const h = (x, z) => T.height(x, z), e = 3;
   p.by = h(p.x, p.z);
@@ -101,7 +105,7 @@ function rectsOverlap(a, b, m = 0) {
 
 const Haz = {
   sawX(p, t) { return Math.sin(t * 1.2 + p.ph) * (p.lw / 2 - 2.6); },
-  spikeH(p, t) { const u = (t + p.ph) % 3; return u < 1.2 ? 1 : u < 1.4 ? 1 - (u - 1.2) / .2 : u > 2.6 ? .22 : 0; },
+  spikeH(p, t) { const u = (t + p.ph) % 3; return u < 1.6 ? 1 : u < 1.8 ? 1 - (u - 1.6) / .2 : u > 2.6 ? .22 : 0; },
   crushY(p, t) {
     const u = (t + p.ph) % 3.4;
     if (u < 2.2) return 6; if (u < 2.32) return 6 - (u - 2.2) / .12 * 5.3;
@@ -115,7 +119,27 @@ const Haz = {
   ram(p, t) { const u = (t + p.ph) % 3; return u < .12 ? u / .12 : u < .5 ? 1 : u < 1.5 ? 1 - (u - .5) : 0; },
   gate(p, t) { const u = (t + p.ph) % 5; return u < 2 ? 0 : u < 2.6 ? (u - 2) / .6 : u < 4.4 ? 1 : 1 - (u - 4.4) / .6; },   // 0 down, 1 up
   barrel(p, t, k) { const u = (t + p.ph + k * 1.6) % 3.2; return u < 3 ? u / 3 : -1; },
-  door(p, t) { const u = (t + p.ph) % 4.4; return u < 2.6 ? 0 : u < 2.8 ? (u - 2.6) / .2 : u < 4 ? 1 : u < 4.25 ? 1 - (u - 4) / .25 : 0; },   // 0 shut, 1 wide open
+  // the bulldozer blade: rests at one side, sweeps across, rests, sweeps back. x in the piece's frame and its speed
+  dozer(p, t) {
+    const X = p.lw / 2 - 1.2, u = (t + p.ph) % 5.6, E = k => k * k * (3 - 2 * k);
+    if (u < 1.3) return { x: -X, v: 0 };
+    if (u < 2.8) { const k = (u - 1.3) / 1.5; return { x: -X + 2 * X * E(k), v: 2 * X * 6 * k * (1 - k) / 1.5 }; }
+    if (u < 4.1) return { x: X, v: 0 };
+    const k = (u - 4.1) / 1.5; return { x: X - 2 * X * E(k), v: -2 * X * 6 * k * (1 - k) / 1.5 };
+  },
+  spinRate: p => 2.6 * p.spinDir,
+  // crumbling road: 'ok', 'shake' (about to go), 'gone', 'rise' (coming back), with how far through that stage
+  crumble(p, t) {
+    if (p.crT == null) return ['ok', 0];
+    const d = t - p.crT;
+    if (d < 0) return ['ok', 0];
+    if (d < .35) return ['shake', d / .35];
+    if (d < 7) return ['gone', (d - .35) / 6.65];
+    if (d < 8.2) return ['rise', (d - 7) / 1.2];
+    return ['ok', 0];
+  },
+  twister(p, t) { const u = t + p.ph; return [Math.sin(u * .9) * (p.lw / 2 - 3), Math.sin(u * .33) * (p.ld / 2 - 4)]; },
+  door(p, t) { const u = (t + p.ph) % 4.4; return u < 1.9 ? 0 : u < 2.1 ? (u - 1.9) / .2 : u < 4 ? 1 : u < 4.25 ? 1 - (u - 4) / .25 : 0; },   // 0 shut, 1 wide open
   mines(p) { if (!p.mineXY) p.mineXY = Array.from({ length: 7 }, (_, i) => [(hash2(p.id, i) - .5) * (p.lw - 3), (hash2(i, p.id + 7) - .5) * (p.ld - 3)]); return p.mineXY; },
 };
 const WRECK_L = 10, WRECK_TOP = 12.8, MILL_R = 9.5;
@@ -260,6 +284,7 @@ class World {
     let h = inf && inf.inside ? inf.y : -Infinity;
     for (const p of this.near(x, z)) {
       if (p.type === 'pit') { if (isFinite(h) && inRect(p, x, z)) return -Infinity; continue; }
+      if (p.type === 'crumble') { if (isFinite(h) && Haz.crumble(p, this.track.time)[0] === 'gone' && inRect(p, x, z, -.3)) return -Infinity; continue; }
       if (p.type === 'trapdoor') { if (isFinite(h) && Haz.door(p, this.track.time) > .3 && inRect(p, x, z, -.2)) return -Infinity; continue; }
       const top = RAMPY[p.type]; if (!top) continue;
       const [lx, lz] = toLocal(p, x, z);
@@ -299,6 +324,10 @@ class World {
   }
   // the roller's surface moves sideways under you
   surfaceVel(x, z) {
+    for (const p of this.near(x, z)) if (p.type === 'turntable') {
+      const dx = x - p.x, dz = z - p.z, r = Math.hypot(dx, dz);
+      if (r < p.lw / 2 - .3) { const w = Haz.spinRate(p); return [w * dz, 0, -w * dx]; }
+    }
     const i = this.track.info(x, z);
     if (!i || i.gap) return null;
     if (i.p.roller < 0) return null;
@@ -386,6 +415,8 @@ class World {
         case 'gate': if (ahead && Haz.gate(p, t) < .5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < 2.5) return 'GATED'; break;
         case 'shredder': if (ahead && ry < 1.5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + 1) return 'SHREDDED'; break;
         case 'crusher': if (Haz.crushY(p, t) < 2.2 && ry < 2.2 && Math.abs(lx) < p.lw / 2 - .4 && Math.abs(lz) < p.ld / 2 - .4) return 'CRUSHED'; break;
+        case 'crumble': if (ahead && Haz.crumble(p, t)[0] !== 'ok' && Math.abs(lx) < p.lw / 2 + 1 && Math.abs(lz) < p.ld / 2 + 1) return 'CRUMBLED'; break;
+        case 'tornado': if (ahead) { const [tx, tz] = Haz.twister(p, t); if (Math.hypot(lx - tx, lz - tz) < 8) return 'TWISTED'; } break;
         case 'trapdoor': if (ahead && Haz.door(p, t) > .2 && Math.abs(lx) < p.lw / 2 + 1 && Math.abs(lz) < p.ld / 2 + 1) return 'TRAPDOORED'; break;
         case 'tnt': if (ahead && !p.exploded && Math.hypot(lx, lz) < 4.5 && ry < 3) return 'BLOWN UP'; break;
       }
@@ -403,34 +434,34 @@ class World {
     const ready = (p, wait) => { if (t < (cd['h' + p.id] || 0)) return false; cd['h' + p.id] = t + wait; return true; };
     for (const p of this.near(car.x, car.z)) {
       const [lx, lz] = toLocal(p, car.x, car.z), ry = car.y - gy;
-      if (p.type === 'saw' && ry < 4.5 && ry > -1 && Math.hypot(lx - Haz.sawX(p, t), lz) < 3.4 && ready(p, .5)) {
+      if (p.type === 'saw' && ry < 4.5 && ry > -1 && Math.hypot(lx - Haz.sawX(p, t), lz) < 3.8 && ready(p, .5)) {
         const sx = Math.sign(lx - Haz.sawX(p, t)) || 1;
-        out.push({ dmg: 38, why: 'SAWED IN HALF', pop: [Math.random() * 4 | 0], dv: [(p.cos * sx) * 9, 5, (-p.sin * sx) * 9] });
+        out.push({ dmg: 55, why: 'SAWED IN HALF', pop: [Math.random() * 4 | 0], dv: [(p.cos * sx) * 14, 6, (-p.sin * sx) * 14] });
       }
       if (p.type === 'spikes' && ry < 1.8 && Haz.spikeH(p, t) > .5 && Math.abs(lx) < p.lw / 2 + .6 && Math.abs(lz) < p.ld / 2 + .6 && ready(p, .9))
-        out.push({ dmg: 22, why: 'SPIKED', pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2), dv: [0, 6, 0] });
+        out.push({ dmg: 32, slow: .45, why: 'SPIKED', pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2), dv: [0, 6, 0] });
       if (p.type === 'shredder' && ry < 1.5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + .6 && ready(p, 1.5))
-        out.push({ dmg: 8, why: 'SHREDDED', pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2) });
+        out.push({ dmg: 15, slow: .6, why: 'SHREDDED', pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2) });
     }
     for (const p of this.near(car.x, car.z)) {
       const [lx, lz] = toLocal(p, car.x, car.z), ry = car.y - p.by;
       if (p.type === 'flame' && Haz.flame(p, t) === 1 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + 1 && ry < 7 && ready(p, 1))
-        out.push({ dmg: 9, why: 'TOASTED', fire: 4, dv: [0, 3, 0] });
+        out.push({ dmg: 15, why: 'TOASTED', fire: 6, dv: [0, 4, 0] });
       if (p.type === 'minefield') {
         p.armT = p.armT || [];
         Haz.mines(p).forEach(([mx, mz], i) => {
           if ((p.armT[i] || 0) > t || Math.hypot(lx - mx, lz - mz) > 2 || ry > 2.2) return;
           p.armT[i] = t + 6;
           const [wx, wz] = toWorld(p, mx, mz);
-          out.push({ dmg: 20, why: 'MINED', dv: [(car.x - wx) * 2, 15, (car.z - wz) * 2], boom: [wx, p.by + .5, wz], pop: [Math.random() * 4 | 0] });
+          out.push({ dmg: 32, why: 'MINED', dv: [(car.x - wx) * 3.2, 19, (car.z - wz) * 3.2], boom: [wx, p.by + .5, wz], pop: [Math.random() * 4 | 0] });
         });
       }
-      if (p.type === 'sideram' && p.hitT > gameClock() - .05 && ready(p, .8)) out.push({ dmg: 14, why: 'RAMMED' });
-      if (p.type === 'barrels' && (car.cd['b' + p.id + 0] > t + .95 || car.cd['b' + p.id + 1] > t + .95) && ready(p, .9)) out.push({ dmg: 10, why: 'BARRELLED' });
+      if (p.type === 'sideram' && p.hitT > gameClock() - .05 && ready(p, .8)) out.push({ dmg: 20, why: 'RAMMED' });
+      if (p.type === 'barrels' && (car.cd['b' + p.id + 0] > t + .95 || car.cd['b' + p.id + 1] > t + .95) && ready(p, .9)) out.push({ dmg: 16, why: 'BARRELLED' });
     }
-    for (const b of this.balls) if (!b.hit && Math.hypot(b.x - car.x, b.z - car.z) < 2.2 && Math.abs(car.y - b.y) < 2.4) {
+    for (const b of this.balls) if (!b.hit && Math.hypot(b.x - car.x, b.z - car.z) < 3 && Math.abs(car.y - b.y) < 2.8) {
       b.hit = true; b.life = 0;
-      out.push({ dmg: 34, why: 'CANNONBALLED', dv: [b.vx * .7, 7, b.vz * .7], boom: [b.x, b.y, b.z] });
+      out.push({ dmg: 45, why: 'CANNONBALLED', dv: [b.vx * .9, 9, b.vz * .9], boom: [b.x, b.y, b.z] });
     }
     return out;
   }
@@ -456,13 +487,13 @@ class World {
         const [x, z] = toWorld(p, lx + Math.sin(u * 5) * .3 * lift, lz), np = [x, y, z];
         car.vel = v3.mul(v3.sub(np, car.pos), 1 / Math.max(dt, 1e-3)); car.pos = np; car.x = x; car.y = y; car.z = z; car.w = v3.mul(car.w, .8);
         if (u > 2.35) { // let go: fling it the way the claw points
-          car.vel = [p.sin * 17, 5, p.cos * 17]; car.w = [(Math.random() - .5) * 3, (Math.random() - .5) * 2, (Math.random() - .5) * 3];
+          car.vel = [p.sin * 24, 10, p.cos * 24]; car.w = [(Math.random() - .5) * 3, (Math.random() - .5) * 2, (Math.random() - .5) * 3];
           car.grab = null; car.cd[p.id] = t + 2.5; fx && fx('fling', p, car);
         }
         return;
       }
     }
-    const kb = car.kb || 1;
+    const kb = (car.kb || 1) * 1.45;   // balance pass: knock-back traps hit a lot harder
     for (let k = 0; k < this.track.boulders.length; k++) {
       const b = this.boulderAt(k, t); if (!b) continue;
       const d = [car.x - b.x, car.y - b.y, car.z - b.z], l = Math.hypot(...d);
@@ -488,7 +519,7 @@ class World {
           if (d < 3.6) { const n0 = [dx / d, dy / d, dz / d], pen = 3.6 - d; car.pos = [car.pos[0] + n0[0] * pen, car.pos[1] + Math.max(0, n0[1]) * pen, car.pos[2] + n0[2] * pen]; car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2]; }
           if (d < 3.6 && t > cd) {
             const n = [dx / d, dy / d, dz / d];
-            car.vel = [car.vel[0] + (n[0] * 14 + b.vx * 1.1) * kb, car.vel[1] + (7 + Math.max(0, n[1]) * 6) * kb, car.vel[2] + (n[2] * 14 + b.vz * 1.1) * kb];
+            car.vel = [car.vel[0] + (n[0] * 14 + b.vx * 1.1) * kb, car.vel[1] + (10 + Math.max(0, n[1]) * 6) * kb, car.vel[2] + (n[2] * 14 + b.vz * 1.1) * kb];
             car.w = [car.w[0] + (Math.random() - .5) * 6, car.w[1] + (Math.random() - .5) * 6, car.w[2] + (Math.random() - .5) * 6];
             car.cd[p.id] = t + .6; p.hitT = gameClock(); fx && fx('knock', p, car);
           }
@@ -508,7 +539,7 @@ class World {
               const along = Math.max(1, lx * ca + lz * sa), tl = [-sa * p.spinDir, ca * p.spinDir];
               const wx = tl[0] * p.cos + tl[1] * p.sin, wz = -tl[0] * p.sin + tl[1] * p.cos;
               const rx = ca * p.cos + sa * p.sin, rz = -ca * p.sin + sa * p.cos, sp = 10 + along * 2;
-              car.vel = [car.vel[0] + (wx * sp + rx * 4) * kb, car.vel[1] + 5 * kb, car.vel[2] + (wz * sp + rz * 4) * kb];
+              car.vel = [car.vel[0] + (wx * sp + rx * 4) * kb, car.vel[1] + 8 * kb, car.vel[2] + (wz * sp + rz * 4) * kb];
               car.w = [car.w[0], car.w[1] + p.spinDir * 3, car.w[2]];
               car.cd[p.id] = t + .25; fx && fx('knock', p, car);
               break;
@@ -531,7 +562,7 @@ class World {
         case 'sideram': { // the ram head shoots out along the piece
           const e = Haz.ram(p, t), hz = -p.ld / 2 + 2.6 + e * (p.ld - 4.2);
           if (Math.abs(lx) < 2.6 && Math.abs(lz - hz) < 1.9 && ry < 3.6 && e > .05 && t > cd) {
-            car.vel = [car.vel[0] + p.sin * 30 * kb, car.vel[1] + 6 * kb, car.vel[2] + p.cos * 30 * kb];
+            car.vel = [car.vel[0] + p.sin * 34 * kb, car.vel[1] + 9 * kb, car.vel[2] + p.cos * 34 * kb];
             car.w = [car.w[0], car.w[1] + (Math.random() - .5) * 6, car.w[2]];
             car.cd[p.id] = t + .8; p.hitT = gameClock(); fx && fx('ram', p, car);
           }
@@ -552,6 +583,42 @@ class World {
         case 'tnt':
           if (!p.exploded && Math.hypot(lx, lz) < 3.4 && ry < 3) { p.exploded = true; fx && fx('tnt', p, car); }
           break;
+        case 'dozer': { // the blade shoves you the way it's going, hard
+          const b = Haz.dozer(p, t);
+          if (Math.abs(lz) < p.ld / 2 && ry < 3.2 && Math.abs(lx - b.x) < 1.6) {
+            const dir = Math.abs(b.v) > 1 ? Math.sign(b.v) : Math.sign(lx - b.x) || 1, nlx = b.x + dir * 1.65;
+            const [wx, wz] = toWorld(p, nlx, lz); car.pos = [wx, car.pos[1], wz]; car.x = wx; car.z = wz;
+            const sideW = [p.cos * dir, -p.sin * dir], push = Math.max(Math.abs(b.v) * 1.5, 6) + 12;   // local +x in the world
+            const along = car.vel[0] * p.sin + car.vel[2] * p.cos;
+            car.vel = [sideW[0] * push + p.sin * along * .6, Math.max(car.vel[1], 7.5), sideW[1] * push + p.cos * along * .6];
+            car.w = v3.add(car.w, [0, dir * 2, 0]);
+            if (t > cd) { car.cd[p.id] = t + 1; fx && fx('dozer', p, car); }
+          }
+          break;
+        }
+        case 'turntable':
+          { const dx = car.x - p.x, dz = car.z - p.z, r = Math.hypot(dx, dz); if (r < p.lw / 2 - .3 && ry < 1.5) { const w = Haz.spinRate(p); car.w = [car.w[0], car.w[1] + (w - car.w[1]) * Math.min(1, dt * 2.5), car.w[2]];
+            const k = w * w * r * dt * .8; car.vel = [car.vel[0] + dx / (r || 1) * k, car.vel[1], car.vel[2] + dz / (r || 1) * k]; } }
+          break;
+        case 'crumble':
+          if (p.crT == null && inRect(p, car.x, car.z) && ry < 2 && !p.crSent) { p.crSent = t; fx && fx('crumble', p, car); }
+          if (p.crSent && t - p.crSent > 2 && p.crT == null) p.crSent = 0;   // never heard back: try again
+          break;
+        case 'tornado': {
+          const [tx, tz] = Haz.twister(p, t), dl = Math.hypot(lx - tx, lz - tz);
+          if (car.twist && car.twist.id === p.id) {
+            const u = t - car.twist.t0, [cx, cz] = toWorld(p, tx, tz), dx = car.x - cx, dz = car.z - cz, r = Math.hypot(dx, dz) || 1;
+            if (u < 1.3) { // round and round, and up
+              const want = 3.2, tang = [-dz / r * 15, dx / r * 15], pull = (want - r) * 4;
+              car.vel = [tang[0] + dx / r * pull, Math.min(car.vel[1] + 30 * dt, 7), tang[1] + dz / r * pull];
+              car.w = [car.w[0] * .9 + Math.sin(u * 9) * .4, 7, car.w[2] * .9];
+            } else { // and out
+              car.vel = [dx / r * 26 + (-dz / r) * 8, 12, dz / r * 26 + (dx / r) * 8]; car.twist = null; car.cd[p.id] = t + 3;
+              fx && fx('twister', p, car);
+            }
+          } else if (dl < 5 && ry < 12 && t > cd) { car.twist = { id: p.id, t0: t }; }
+          break;
+        }
         case 'claw':
           if (!car.grab && Math.abs(lx) < 3.2 && lz > -p.ld / 2 + 1 && lz < -p.ld / 2 + 7.5 && ry < 3 && t > cd && t > (p.busyT || 0)) {
             car.grab = { id: p.id, t0: t, lx, lz, y0: car.y - p.by }; p.busyT = t + 3.2; p.heldBy = car.id;
@@ -610,7 +677,7 @@ class World {
         if (i !== p.lastShot) {
           p.lastShot = i; p.fired = t;
           const [x, z] = toWorld(p, 0, 2.4);
-          this.balls.push({ x, z, y: p.by + 1.8, vx: p.sin * 22, vz: p.cos * 22, life: 5 });
+          this.balls.push({ x, z, y: p.by + 1.8, vx: p.sin * 30, vz: p.cos * 30, life: 4 });
           fx && fx('cannon', p, null, [x, p.by + 1.8, z]);
         }
       }
@@ -640,7 +707,7 @@ class World {
     }
     const ADD = { saw: [5, 3], spikes: [4, 2], crusher: [4, 2], tnt: [8, 4], pit: [0, 2], cannon: [0, 1.5], wrecking: [3, 1], windmill: [3, 1.5],
       fan: [1.2, 0], bumper: [0, 2], wall: [0, 1.2], wall2: [0, 1.2], mud: [2, 0], sand: [3, 0], ice: [2, 0], boost: [-.6, 0], ramp: [1.2, 0], spring: [-.2, 0],
-      shredder: [4, 1], flame: [4, 1], tesla: [0, 3], minefield: [5, 1], sideram: [3, 1], barrels: [2, 1.5], gate: [2, 0], turret: [0, 2.5], magnet: [0, 3], lava: [6, 1], glue: [3, 0], megaramp: [3, 0], bridge: [0, 0], launcher: [6, 0], trapdoor: [4, 1.5], claw: [3, 1], paint: [0, 2.5] };
+      shredder: [4, 1], flame: [4, 1], tesla: [0, 3], minefield: [5, 1], sideram: [3, 1], barrels: [2, 1.5], gate: [2, 0], turret: [0, 2.5], magnet: [0, 3], lava: [6, 1], glue: [3, 0], megaramp: [3, 0], bridge: [0, 0], launcher: [6, 0], trapdoor: [4, 1.5], claw: [3, 1], paint: [0, 2.5], dozer: [3, 1], turntable: [2, 0], crumble: [3, 1.5], tornado: [3, 1] };
     for (const p of this.pieces) {
       const [inner, ring] = ADD[p.type] || [0, 0];
       for (const [c, r] of this.cellsUnder(p, 3)) cost[r][c] += ring;
@@ -1133,6 +1200,51 @@ function drawPiece(p, t, alpha = 1, now = 0) {
         D('box', L(sx * hw, -3, sz * hd, sx ? .3 : p.lw, 6, sz ? .3 : p.ld), '#120f0e');
         D('box', L(sx * (hw + .2), .08, sz * (hd + .2), sx ? .5 : p.lw + .8, .16, sz ? .5 : p.ld + .8), sx ? PAL.yellow : '#222');
       }
+      break;
+    }
+    case 'dozer': { // rails across the road, a big yellow blade riding them
+      const b = Haz.dozer(p, t), moving = Math.abs(b.v) > .5;
+      for (const sz of [-1, 1]) { D('box', L(0, .12, sz * (hd - .35), p.lw, .24, .5), '#5b6270'); D('box', L(0, .26, sz * (hd - .35), p.lw, .06, .2), '#9aa3b2'); }
+      for (const sx of [-1, 1]) { D('box', L(sx * (hw + .6), 1.3, 0, 1.2, 2.6, p.ld), '#3a3f4a', 0, 1, 4); D('sphere', L(sx * (hw + .6), 2.9, 0, .5, .5, .5), moving ? PAL.red : '#ffb347', moving ? (now * 6 | 0) % 2 : .4, 1, 4); }
+      D('box', L(b.x, 1.5, 0, .9, 2.8, p.ld - 1), PAL.yellow, 0, 1, 4);
+      for (let k = -3; k <= 3; k++) D('box', L(b.x, 1.5 + (k % 2) * .5, k * (p.ld - 1) / 7.5, .95, .35, .7), '#1b1d22', 0, 1, 4);
+      for (const sz of [-1, 1]) D('box', L(b.x, .45, sz * (hd - .35), 1.6, .5, .8), '#2a2d33', 0, 1, 4);
+      D('box', L(b.x - Math.sign(b.x || 1) * .9, 1.2, 0, 1.2, .9, 2.2), '#3a3f4a', 0, 1, 4);   // the ram behind it
+      break;
+    }
+    case 'turntable': { // a big spinning disc: stripes go round with it
+      const a = now * Haz.spinRate(p), R = hw - .2;
+      D('cyl', L(0, .02, 0, R * 2 + .8, .12, R * 2 + .8), '#2a2d33');
+      D('cyl', L(0, .06, 0, R * 2, .1, R * 2), '#5b6270', 0, 1, 4);
+      for (let k = 0; k < 8; k++) { const ang = a + k * Math.PI / 4; D('box', B(M4.T(Math.sin(ang) * R / 2, .12, Math.cos(ang) * R / 2), M4.RY(ang), M4.S(.5, .04, R - .3)), k % 2 ? PAL.yellow : '#ffffff', .1); }
+      for (let k = 0; k < 4; k++) { const ang = a + k * Math.PI / 2 + .4; D('cone', B(M4.T(Math.sin(ang) * R * .8, .14, Math.cos(ang) * R * .8), M4.RY(ang + Math.PI / 2 * Math.sign(Haz.spinRate(p))), M4.RX(Math.PI / 2), M4.S(1.3, 1.6, .05)), PAL.red, .3); }
+      D('cyl', L(0, .15, 0, 2.4, .1, 2.4), '#c9d1dc', 0, 1, 4);
+      break;
+    }
+    case 'crumble': { // cracked slabs that fall away and come back
+      const [st, k] = Haz.crumble(p, t), nx = 4, nz = 3, sw = p.lw / nx, sd = p.ld / nz;
+      for (const [sx, sz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) D('box', L(sx * hw, -5, sz * hd, sx ? .4 : p.lw, 10, sz ? .4 : p.ld), '#5a4030');
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        const h = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1, x = -hw + sw * (i + .5), z = -hd + sd * (j + .5);
+        let y = -.2, rx = 0, rz = 0;
+        if (st === 'shake') { y += Math.sin(now * 60 + i * 3 + j) * .06 * k; rx = (h - .5) * .05 * k; }
+        else if (st === 'gone') { const f = Math.max(0, k * 6.65 - Math.abs(h) * .4); y -= f * f * 13; rx = f * (h - .5) * 4; rz = f * (h + .2) * 3; if (y < -60) continue; }
+        else if (st === 'rise') { y -= (1 - k) * 14; }
+        D('box', M4.mul(base, M4.chain(M4.T(x, y, z), M4.RX(rx), M4.RZ(rz), M4.S(sw - .12, .4, sd - .12))), '#4a4f59', 0, 1, 4);
+        if (st !== 'gone') for (let c = 0; c < 2; c++) D('box', M4.mul(base, M4.chain(M4.T(x + (h - .5) * sw * .5, y + .21, z + (c - .5) * sd * .4), M4.RY(h * 3 + c), M4.S(sw * .6, .02, .08))), '#16181d');
+      }
+      if (st === 'ok') for (const sz of [-1, 1]) stripes(D, L, p.lw, sz * (hd + .2), .02, .05, 10);
+      break;
+    }
+    case 'tornado': { // a swirling funnel that wanders about
+      const [tx, tz] = Haz.twister(p, t);
+      for (let k = 0; k < 9; k++) {
+        const r = 1.2 + k * .55, y = .6 + k * 1.5, ang = now * (5 - k * .25) + k, wob = Math.sin(now * 2 + k) * .4;
+        D('cyl', L(tx + Math.sin(ang) * wob, y, tz + Math.cos(ang) * wob, r * 2, 1.3, r * 2), k % 2 ? '#d7dbe2' : '#aeb5bf', .28, .25, 0);
+      }
+      for (let k = 0; k < 10; k++) { const a = now * 4 + k * .63, r = 2 + (k % 3) * 1.4, y = 1 + (k * 1.7 % 9);
+        D('box', L(tx + Math.sin(a) * r, y, tz + Math.cos(a) * r, .5, .3, .4, a), ['#7a5a3a', '#3a6b3a', '#9aa3b2'][k % 3], 0, 1, 4); }
+      D('cyl', L(tx, .05, tz, 9, .05, 9), '#c9b48a', .25, 0, 0);
       break;
     }
     case 'trapdoor': { // a steel-lined shaft with two hinged flaps that swing down
