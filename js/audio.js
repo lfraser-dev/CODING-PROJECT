@@ -81,7 +81,7 @@ const SFX = (() => {
     if (!ac) return;
     const t = now(), v = Math.abs(speed);
     let g = 0; while (v > GEARS[g + 1] && g < GEARS.length - 2) g++;
-    if (g !== E.gear) { if (g > E.gear && on > .5) E.shiftT = t; E.gear = g; }
+    if (g !== E.gear) { if (g > E.gear && on > .5) { E.shiftT = t; if (throttle > .6 && g > 1) noise(.22, .07, 6000, 0, 'highpass', .8, engBus, 2500); } E.gear = g; }
     const f = Math.min(1, (v - GEARS[g]) / (GEARS[g + 1] - GEARS[g])), rpm = (g === 0 ? .18 : .42) + f * (g === 0 ? .82 : .58);
     const dip = t - E.shiftT < .12 ? .82 : 1;               // the revs drop for a moment on each upshift
     const th = Math.max(0, Math.min(1, throttle)), base = (34 + rpm * 120) * dip;
@@ -103,6 +103,37 @@ const SFX = (() => {
     E.skidF.frequency.setTargetAtTime(1100 + slip * 700 + Math.random() * 200, t, .05);
     E.wind.gain.setTargetAtTime(on ? Math.max(0, (v - 15) / 40) * .18 : 0, t, .2);
     E.windF.frequency.setTargetAtTime(300 + v * 12, t, .2);
+  }
+
+  // ---- other cars' engines: the three nearest get a voice each, by distance and speed ----
+  const OTH = [];
+  function others(list) { // list: [{d (metres), v (m/s), closing (m/s)}], nearest first
+    if (!ac || !BUF.engine_low) return;
+    while (OTH.length < 3) {
+      const src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+      src.buffer = BUF.engine_low; src.loop = true; [src.loopStart, src.loopEnd] = LOOPS.engine_low;
+      f.type = 'lowpass'; f.frequency.value = 1800; g.gain.value = 0; src.connect(f); f.connect(g); g.connect(engBus); src.start(now(), LOOPS.engine_low[0] + OTH.length * .9);
+      OTH.push({ src, g, f });
+    }
+    const t = now();
+    OTH.forEach((o, i) => {
+      const c = list[i];
+      if (!c) { o.g.gain.setTargetAtTime(0, t, .2); return; }
+      const k = Math.max(0, 1 - c.d / 70), dop = 1 + Math.max(-.15, Math.min(.15, c.closing / 120));
+      o.src.playbackRate.setTargetAtTime((.6 + Math.min(1, c.v / 45) * .8) * dop, t, .08);
+      o.g.gain.setTargetAtTime(k * k * .35, t, .1);
+      o.f.frequency.setTargetAtTime(700 + k * 2200, t, .1);
+    });
+  }
+  // scraping along a rail or a wall: a gritty metal grind while you're touching it
+  const SC = {};
+  function scrape(k) {
+    if (!ac) return;
+    if (!SC.g) {
+      SC.f = ac.createBiquadFilter(); SC.f.type = 'bandpass'; SC.f.frequency.value = 2400; SC.f.Q.value = 3;
+      SC.g = ac.createGain(); SC.g.gain.value = 0; SC.f.connect(SC.g); SC.g.connect(sfxBus); loopNoise(SC.f);
+    }
+    const t = now(); SC.g.gain.setTargetAtTime(Math.min(.3, k * .3), t, .04); SC.f.frequency.setTargetAtTime(1800 + Math.random() * 1500, t, .03);
   }
 
   // ---- the crowd: a murmur you hear near the grandstands that swells into cheers ----
@@ -193,13 +224,15 @@ const SFX = (() => {
   }
 
   return {
-    init, engine, crowd, music,
+    init, engine, crowd, music, others, scrape,
     tap() { if (!ac) return null; const d = ac.createMediaStreamDestination(); master.connect(d); return d.stream; },   // for recording a demo
     toggleMusic() { musicOn = !musicOn; save(); if (ac) musicBus.gain.setTargetAtTime(musicOn ? .5 : 0, now(), .1); return musicOn; },
     toggleAll() { allOn = !allOn; save(); if (ac) master.gain.setTargetAtTime(allOn ? .8 : 0, now(), .05); return allOn; },
     get musicOn() { return musicOn; }, get allOn() { return allOn; },
-    beep() { tone(520, .15, 'square', .1); },
-    go() { tone(880, .35, 'square', .12); tone(1320, .35, 'square', .06, null, .05); play('rev', .7, 1, .05, engBus); },
+    beep() { tone(660, .18, 'square', .1); tone(1320, .05, 'sine', .05); },
+    backfire() { for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) { noise(.06, .4, 1600, i * (.05 + Math.random() * .06), 'lowpass', 1, engBus, 200); tone(90, .06, 'square', .12, 50, i * .06); } },
+    land(k) { thump(Math.min(1, k)); noise(.15, .12 * k, 500); if (k > .6) clank(.3 * k, .02); },
+    go() { tone(1320, .45, 'square', .12); tone(1320, .35, 'square', .06, null, .05); play('rev', .7, 1, .05, engBus); },
     pick() { tone(660, .08, 'triangle', .15); tone(990, .12, 'triangle', .12, null, .06); },
     hover() { tone(1200, .03, 'triangle', .04); },
     place() { thump(.5); noise(.1, .12, 2000); clank(.4, .02); },

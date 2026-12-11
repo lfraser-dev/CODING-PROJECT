@@ -6,7 +6,7 @@ const PAINT_PRICE = { '#ffd23b': 200 };
 
 const Shop = (() => {
   const KEY = 'tlrs-save';
-  const fresh = () => ({ coins: 150, own: ['car0', 'car1', 'car2', 'car3', 'none', 'helmet', 'cap'], car: 0, paint: null, hat: 'helmet', skin: 0 });
+  const fresh = () => ({ coins: 150, own: ['car0', 'car1', 'car2', 'car3', 'none', 'helmet', 'cap'], car: 0, paint: null, hat: 'helmet', skin: 0, rim: 'std', livery: 'none', spoiler: 'none', glow: 'none', exhaust: 'std', accent: '#ffffff' });
   let data = fresh(), tab = 'cars';
   delete data.load;
   try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && typeof d === 'object') data = Object.assign(fresh(), d); } catch (e) { /* no storage */ }
@@ -16,6 +16,7 @@ const Shop = (() => {
     if (id.startsWith('car')) return CAR_STATS[+id.slice(3)].price;
     if (id.startsWith('paint')) return PAINT_PRICE[id.slice(5)] || 0;
     if (HATS[id]) return HATS[id].price;
+    if (id.includes(':')) { const [cat, k] = id.split(':'); return MODS[cat] && MODS[cat][k] ? MODS[cat][k][1] : 0; }
     return 0;
   }
   // try to own it: true if you already do or just bought it
@@ -32,7 +33,7 @@ const Shop = (() => {
     const el = $('rideSum'); if (!el) return;
     el.innerHTML = `${CAR_STYLES[data.car]} · ${HATS[data.hat].icon} ${HATS[data.hat].name}`;
   }
-  function cos() { return { style: data.car, paint: data.paint, hat: data.hat, skin: data.skin }; }
+  function cos() { return { style: data.car, paint: data.paint, hat: data.hat, skin: data.skin, rim: data.rim, livery: data.livery, spoiler: data.spoiler, glow: data.glow, exhaust: data.exhaust, accent: data.accent }; }
 
   const bar = (label, v) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.max(6, Math.min(100, v))}%"></b></i></div>`;
   const tag = (id, on) => on ? '<em class="eq">EQUIPPED</em>' : owns(id) ? '<em>OWNED</em>' : `<em class="pr">💰 ${priceOf(id)}</em>`;
@@ -46,6 +47,12 @@ const Shop = (() => {
         const s = CAR_STATS[i], id = 'car' + i;
         h += `<div class="gi ${data.car === i ? 'sel' : ''}" data-act="car" data-v="${i}"><div class="gn">${n} ${tag(id, data.car === i)}</div><div class="gd">${s.desc}</div></div>`;
       });
+    } else if (tab === 'mods') {
+      h += `<div class="gd" style="margin-bottom:6px">Make it yours. Looks only: nothing here changes how the car drives.</div>`;
+      h += `<div class="gh">ACCENT COLOUR</div><div class="sw">` + ACCENTS.map(c => `<span class="${data.accent === c ? 'sel' : ''}" data-act="accent" data-v="${c}" style="background:${c}"></span>`).join('') + `</div>`;
+      for (const [cat, label] of [['rim', 'RIMS'], ['livery', 'LIVERY'], ['spoiler', 'SPOILER'], ['glow', 'UNDERGLOW'], ['exhaust', 'EXHAUST']]) {
+        h += `<div class="gh">${label}</div><div class="hats">` + Object.entries(MODS[cat]).map(([k, [nm]]) => `<div class="gi ${data[cat] === k ? 'sel' : ''}" data-act="mod" data-v="${cat}:${k}"><div class="gn">${nm} ${tag(cat + ':' + k, data[cat] === k)}</div></div>`).join('') + `</div>`;
+      }
     } else {
       h += `<div class="gh">PAINT</div><div class="sw">` + [null, ...PAINTS].map(c => `<span class="${data.paint === c ? 'sel' : ''}" data-act="paint" data-v="${c || ''}" style="background:${c || 'conic-gradient(#2f8cff,#ff4d5e,#3ddc84,#ffc533,#2f8cff)'}" title="${c ? (PAINT_PRICE[c] ? 'Gold 💰' + PAINT_PRICE[c] : '') : 'Team colour'}">${c && PAINT_PRICE[c] && !owns('paint' + c) ? '💰' : ''}</span>`).join('') + `</div>`;
       h += `<div class="gh">SKIN</div><div class="sw">` + SKINS.map((c, i) => `<span class="${data.skin === i ? 'sel' : ''}" data-act="skin" data-v="${i}" style="background:${c}"></span>`).join('') + `</div>`;
@@ -60,6 +67,8 @@ const Shop = (() => {
     else if (act === 'paint') { const c = v || null; if (!c || get('paint' + c)) data.paint = c; }
     else if (act === 'skin') data.skin = +v;
     else if (act === 'hat') { if (get(v)) data.hat = v; }
+    else if (act === 'accent') { if (ACCENTS.includes(v)) data.accent = v; }
+    else if (act === 'mod') { const [cat, k] = v.split(':'); if (MODS[cat] && MODS[cat][k] && get(v)) data[cat] = k; }
     SFX.hover(); save(); render(); preview();
   }
   // a car on the start line for the garage camera to orbit
@@ -67,7 +76,7 @@ const Shop = (() => {
     if (!G.world) return;
     const T = G.world.track, s = T.S[8];
     const car = makeCar(0, 'YOU', COLORS[0], true, 'normal');
-    Object.assign(car, { style: data.car, paint: data.paint, hat: data.hat, skin: SKINS[data.skin], owner: 'me', local: true, remote: false });
+    Object.assign(car, { style: data.car, paint: data.paint, hat: data.hat, skin: SKINS[data.skin], rim: data.rim, livery: data.livery, spoiler: data.spoiler, glow: data.glow, exhaust: data.exhaust, accent: data.accent, owner: 'me', local: true, remote: false });
     resetCar(car, s.x, s.z, s.ang + .6, G.world); Weap.arm(car);
     car.comp = [.3, .3, .3, .3]; car.contact = [true, true, true, true];
     const g = G.world.groundAt(s.x, s.z); car.pos[1] = g + .45 + (car.style === 4 ? .55 : 0);

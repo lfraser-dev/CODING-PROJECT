@@ -492,7 +492,7 @@ const Weap = (() => {
   function ai(car, t, dt) {
     const out = { aim: false, fire: false };
     const a = car.ai, g = car.gun;
-    if (!a || !g || !car.alive || car.finished || G.phase !== 'race' || car.cokoT > 0 || car.koT > 0) return out;
+    if (!a || !g || !car.alive || car.finished || G.phase !== 'race' || G.raceT < 2 || car.cokoT > 0 || car.koT > 0) return out;   // no shots in the first couple of seconds
     const range = g.type === 'mines' ? 30 : Math.min(GUNS[g.type].range, g.type === 'sniper' ? 160 : g.type === 'shotgun' || g.type === 'taser' || g.type === 'shock' ? 28 : 70), behind = g.type === 'mines';
     a.shootT = (a.shootT ?? rnd(2, 5)) - dt;
     const fw = qrot(car.q, [0, 0, 1]);

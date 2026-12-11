@@ -75,7 +75,7 @@ function hexRGB(h) {
 }
 
 // material ids
-const MAT = { PLAIN: 0, ROAD: 1, GROUND: 2, SKY: 3, GLOSS: 4 };
+const MAT = { PLAIN: 0, ROAD: 1, GROUND: 2, SKY: 3, GLOSS: 4, CAR: 5 };
 
 const GL = (() => {
   let gl, prog, dprog, U = {}, DU = {}, canvas, shadowFB, shadowTex;
@@ -130,6 +130,7 @@ const GL = (() => {
     if(uMat==1){ float g = vnoise(vW.xz*2.5)*.5 + vnoise(vW.xz*.35)*.5; base *= .86 + .22*g; spec=.08; }
     if(uMat==2){ float g = vnoise(vW.xz*.8)*.6 + vnoise(vW.xz*4.)*.4; base *= .8 + .35*g; }
     if(uMat==4) spec = .55;
+    if(uMat==5) base *= .86;                          // car paint: a deeper base coat under the clear coat
     float sh = shadow();
     float d = max(dot(n, uLight), 0.)*sh;
     float hemi = .5+.5*n.y;
@@ -137,6 +138,15 @@ const GL = (() => {
     vec3 c = base*(amb*.85 + uSun*d*1.05);
     if(spec>0.){ vec3 hv = normalize(uLight - V); c += uSun*pow(max(dot(n,hv),0.), 60.)*spec*sh; }
     if(uMat==4){ float fr = pow(1.-max(dot(n,-V),0.), 3.); c += sky(reflect(V,n))*fr*.35; }
+    if(uMat==5){ // clear coat: a sharp sun glint, a soft sheen, metallic flake, and the world reflected with a horizon line
+      vec3 hv = normalize(uLight - V); float nh = max(dot(n,hv),0.);
+      c += uSun*(pow(nh, 220.)*1.6 + pow(nh, 22.)*.18)*sh;
+      c += uSun*pow(nh, 6.)*smoothstep(.72, 1., vnoise(vW.xz*90. + vW.y*57.))*.12*sh;
+      vec3 r = reflect(V,n); float fr = .05 + .95*pow(1.-max(dot(n,-V),0.), 5.);
+      vec3 env = r.y > 0. ? sky(r) : mix(vec3(.16,.18,.17), vec3(.55,.62,.7), smoothstep(-.35, 0., r.y));
+      env = mix(env, vec3(.95), smoothstep(.012, 0., abs(r.y))*.35);   // a bright horizon line sliding over the curves
+      c = mix(c, env, clamp(fr*.75 + .06, 0., 1.));
+    }
     c = mix(c, base*1.25, uEmis);
     c = c*(1.06) / (1. + c*.06);                       // gentle highlight roll-off
     float lum = dot(c, vec3(.299,.587,.114)); c = mix(vec3(lum), c, 1.12); // a touch more colour

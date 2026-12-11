@@ -797,8 +797,10 @@ class World {
         quad(Gd, At, Bt, Bm, Am, a.pipe ? snow : lip, out);
         quad(Gd, Am, Bm, [Bt[0], b.y - dep, Bt[2]], [At[0], a.y - dep, At[2]], dirt, out);
       }
-      quad(Gd, pt(a, -a.E, -6.5), pt(b, -b.E, -6.5), pt(b, b.E, -6.5), pt(a, a.E, -6.5), dirt2, [0, -1, 0]);
-      const cap = (p, dir, d) => quad(d, pt(p, -p.E), pt(p, p.E), pt(p, p.E, -7), pt(p, -p.E, -7), dirt, [p.tx * dir, 0, p.tz * dir]);
+      // the island's underside: measured from the road's centre, not its edges (halfpipe walls rise 9 m, which put this above the ice)
+      const bot = (p, lat) => [p.x + p.tz * lat, p.y - 6.5, p.z - p.tx * lat];
+      quad(Gd, bot(a, -a.E), bot(b, -b.E), bot(b, b.E), bot(a, a.E), dirt2, [0, -1, 0]);
+      const cap = (p, dir, d) => quad(d, pt(p, -p.E), pt(p, p.E), [p.x + p.tz * p.E, p.y - 7, p.z - p.tx * p.E], [p.x - p.tz * p.E, p.y - 7, p.z + p.tx * p.E], dirt, [p.tx * dir, 0, p.tz * dir]);
       if (i === 0) cap(a, -1, Gd);
       if (i === N - 2) cap(b, 1, Gd);
       if (S[i + 2] && S[i + 2].gap) cap(b, 1, Gd);

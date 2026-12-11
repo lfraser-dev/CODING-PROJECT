@@ -47,7 +47,7 @@ Weapons come from the draft, not the shop. You keep yours until the mag is empty
 
 **Bullet time:** against the AI, aiming slows everything down: the colour drains, letterbox bars slide in, and you can watch your bullets fly. The ring round the crosshair shows how much bullet time is left; it refills when you stop aiming. Online it stays real time.
 
-**First person:** press **V** to switch to the cockpit camera: you sit in the driver's seat looking over your car's own bonnet, with a slim wheel that turns with your hands, a small speedo and the co-driver beside you. The view is steadied so bumps don't shake it, and the speed and health move to the side so the road stays clear. Aim from the cockpit and you look down the co-driver's gun: the mouse is locked and turns your view like a normal shooter (Esc frees it), and the shot goes exactly where the crosshair is. The sniper rifle zooms through a scope with slower mouse turning.
+**First person:** press **V** to switch to the cockpit camera: you sit in the driver's seat looking over your car's own bonnet, with a rounded dash, a speedo and rev counter with moving needles, a gear readout, a thick wheel that turns with your gloved hands, and the co-driver beside you. The view is steadied so bumps don't shake it, and the speed and health move to the side so the road stays clear. Aim from the cockpit and you look down the co-driver's gun: the mouse is locked and turns your view like a normal shooter (Esc frees it), and the shot goes exactly where the crosshair is. The sniper rifle zooms through a proper round scope with slower mouse turning.
 
 Shots hit what they hit: tyres pop, a shot to the driver's head knocks them out, a shot to the co-driver stops them shooting for a few seconds, and anything else just does damage.
 
@@ -80,7 +80,10 @@ Coins are saved in your browser. You get them for finishing (more for a better p
 
 The garage is looks only. Every car drives exactly the same.
 
+The cars have a proper car-paint finish: a clear coat that reflects the sky and the ground with a horizon line sliding over the curves, a sharp sun glint and a little metallic flake. The bodies are smoothed curves, with flared arches, skirts, door lines, chrome light surrounds and detailed wheels.
+
 - **Cars**: Sport, Muscle, Buggy and Van, plus the Monster Truck (350), the Formula car (450, your co-driver rides on the back) and the Ice Cream Van (250, press H for its tune).
+- **Mods**: an accent colour, rims (sport 5-spoke, mesh, deep dish, tri-spoke, stealth black, gold), a livery (racing stripes, flames, checker band, two-tone, race number), a spoiler (lip, ducktail, GT wing), underglow (blue, pink, green, gold) and exhausts (big twins, or flame pops that bang when you lift off at speed). Other players see your mods online, and the AI drivers pick their own.
 - **Look**: paint (or your team colour, or gold), skin tone and a hat for your driver: helmet, cap, party hat, traffic cone, top hat, cowboy hat, chef hat, viking helmet or a crown.
 
 ## Driving
@@ -182,7 +185,7 @@ Every track has three hovering grandstands on thrusters beside the road, full of
 
 ## Sound
 
-The engine, crashes, horns and the rev at the start use recorded sounds (in `audio/`, about 125 KB in all, loaded in the background); everything else is made live in the browser, and the made-up versions stand in until the recordings arrive. The engine is two recorded loops, a low one and a high, race-car one, pitched with the revs and crossfaded as they rise. It has gears: the revs climb, drop on each upshift and climb again, the note opens up when you're on the throttle, and you hear the tyres squeal when you slide and the wind at speed. Crashes are a thump, a crunch of metal and bits rattling away, scaled by how hard you hit. Near a grandstand you hear the crowd murmur, and it swells into cheers and whistles as cars go past. The music is a short loop played by a little synth band: calm in the menus and garage, with drums and an arpeggio once the race starts. **N** turns the music off and on, **B** mutes everything, and there are buttons for both on the main menu. Your choice is remembered.
+The engine, crashes, horns and the rev at the start use recorded sounds (in `audio/`, about 125 KB in all, loaded in the background); everything else is made live in the browser, and the made-up versions stand in until the recordings arrive. The engine is two recorded loops, a low one and a high, race-car one, pitched with the revs and crossfaded as they rise. It has gears: the revs climb, drop on each upshift and climb again, the note opens up when you're on the throttle, and you hear the tyres squeal when you slide and the wind at speed. Crashes are a thump, a crunch of metal and bits rattling away, scaled by how hard you hit. You hear the other cars' engines as they come past (louder as they get close, pitch rising as they close on you), a turbo hiss on each gear change, a thud when you land a jump and a metal grind when you scrape along a rail or wall. Near a grandstand you hear the crowd murmur, and it swells into cheers and whistles as cars go past. The music is a short loop played by a little synth band: calm in the menus and garage, with drums and an arpeggio once the race starts. **N** turns the music off and on, **B** mutes everything, and there are buttons for both on the main menu. Your choice is remembered.
 
 ## Balance
 

@@ -181,53 +181,67 @@ function cockpitEye(car) {
   return [-st.x, Math.max(st.y + 1.0 * st.sc + .08, sh.cy + sh.hh + .42), ez];
 }
 function drawCockpit(car, base) {
-  const st = SEATS[car.style] || SEATS[0], [dx, ey, ez] = cockpitEye(car);
+  const st = SEATS[car.style] || SEATS[0], [dx, ey, ez] = cockpitEye(car), style = car.style || 0;
   const D = (n, m, c, e = 0, mat = 4) => GL.draw(n, M4.mul(base, m), c, 1, e, mat);
-  const paint = car.paint || car.color, dash = '#1d2026', trim = shadeHex(paint, .6), roof = ROOF_Y[car.style];
-  // the dash: a low dark shelf with a hood over the dials, kept well below your eyeline
-  D('box', M4.TRS(0, ey - .64, ez + .98, 0, 2.0, .2, .44), dash);
-  D('box', M4.TRS(0, ey - .535, ez + .95, 0, 1.96, .03, .4), '#2b2f37');
-  D('box', M4.TRS(dx, ey - .48, ez + .9, 0, .5, .1, .22), dash);
-  D('box', M4.TRS(0, ey - .55, ez + 1.19, 0, 2.0, .03, .03), trim);
-  // the bonnet out front: a thin shell that follows the car's real shape, so you see your own car's nose
-  const LK = carLook(car.style || 0), z0 = ez + 1.2, z1 = LK.front - .05, n = 7;
+  const paint = car.paint || car.color, dash = '#22252c', dash2 = '#2c3038', trim = shadeHex(paint, .55), roof = ROOF_Y[style];
+  const between = (A, Bp, r, col, mat = 4) => { // a rounded bar between two points in car space
+    const a = M4.xform(base, ...A), b = M4.xform(base, ...Bp), P0 = [a[0], a[1], a[2]], P1 = [b[0], b[1], b[2]], d = v3.sub(P1, P0), l = v3.len(d), m = v3.mul(v3.add(P0, P1), .5);
+    GL.draw('cyl', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(Math.PI / 2 - Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(r, l, r)), col, 1, 0, mat);
+  };
+  // the bonnet: a smooth shell following the car's real shape, with a raised centre and the tops of the front arches
+  const LK = carLook(style), z0 = ez + 1.15, z1 = LK.front - .05, n = 12;
   let prev = null;
   for (let k = 0; k <= n; k++) {
-    const z = z0 + (z1 - z0) * k / n, sh = shapeAt(car.style || 0, z), cur = [z, Math.min(ey - .5, sh.cy + sh.hh + .01), sh.hw * sh.tp * 1.96];
+    const z = z0 + (z1 - z0) * k / n, sh = shapeAt(style, z), cur = [z, Math.min(ey - .5, sh.cy + sh.hh + .01), sh.hw * sh.tp * 1.96];
     if (prev) {
-      const dz = cur[0] - prev[0], dy = cur[1] - prev[1], L = Math.hypot(dz, dy), w = (cur[2] + prev[2]) / 2;
+      const dz = cur[0] - prev[0], dy = cur[1] - prev[1], L = Math.hypot(dz, dy), w = (cur[2] + prev[2]) / 2, f = k / n;
       const M = M4.chain(M4.T(0, (cur[1] + prev[1]) / 2, (cur[0] + prev[0]) / 2), M4.RX(-Math.atan2(dy, dz)));
-      D('box', M4.mul(M, M4.S(w, .05, L + .02)), paint, 0, GL.MAT.GLOSS);
-      D('box', M4.mul(M, M4.TRS(0, .03, 0, 0, Math.min(.5, w * .25), .01, L + .02)), shadeHex(paint, 1.25));      // a crease down the middle
-      for (const sx of [-1, 1]) D('box', M4.mul(M, M4.TRS(sx * w / 2, -.04, 0, 0, .06, .1, L + .02)), trim);
+      D('box', M4.mul(M, M4.S(w, .06, L + .03)), paint, 0, GL.MAT.GLOSS);
+      for (const sx of [-1, 1]) {
+        D('box', M4.mul(M, M4.TRS(sx * (w / 2 - .02), -.02, 0, 0, .05, .1, L + .03)), trim);
+      }
     }
     prev = cur;
   }
-  // the wheel: a slim rim with three spokes, low in the view, turning with your hands on it
+  // the dash: rounded, soft, with a strip in your colour along its face and door sills down each side
+  between([-1.0, ey - .56, ez + .95], [1.0, ey - .56, ez + .95], .16, dash);
+  D('box', M4.TRS(0, ey - .66, ez + 1.05, 0, 2.0, .2, .36), dash);
+  D('box', M4.TRS(0, ey - .62, ez + .79, 0, 1.9, .03, .02), trim, .15);
+  for (const sx of [-1, 1]) { D('box', M4.TRS(sx * .98, ey - .62, ez + .2, 0, .14, .14, 1.6), dash2); D('box', M4.TRS(sx * .98, ey - .545, ez + .2, 0, .15, .02, 1.6), trim); }
+  // the instrument hood and two round dials, with needles that move
+  between([dx - .26, ey - .45, ez + .86], [dx + .26, ey - .45, ez + .86], .09, dash);
+  const spd = Math.min(1, speedOf(car) / 60), rpm = Math.min(1, (speedOf(car) % 11) / 11 * .7 + .3);
+  for (const [ox, val, col] of [[-.12, spd, '#ff3b2f'], [.12, rpm, '#ffb347']]) {
+    const Dm = M4.chain(M4.T(dx + ox, ey - .47, ez + .8), M4.RX(-.45));
+    D('cyl', M4.mul(Dm, M4.chain(M4.RX(Math.PI / 2), M4.S(.2, .02, .2))), '#0b0d12');
+    D('cyl', M4.mul(Dm, M4.chain(M4.T(0, 0, -.004), M4.RX(Math.PI / 2), M4.S(.22, .01, .22))), '#c9d0db', .2);
+    for (let k = 0; k <= 8; k++) { const a = -2.3 + k / 8 * 4.6; D('box', M4.mul(Dm, M4.chain(M4.T(Math.sin(a) * .08, Math.cos(a) * .08, -.012), M4.RZ(-a), M4.S(.006, .02, .004))), k > 6 ? '#ff3b2f' : '#ffffff', .8); }
+    const na = -2.3 + val * 4.6;
+    D('box', M4.mul(Dm, M4.chain(M4.T(0, 0, -.016), M4.RZ(-na), M4.T(0, .035, 0), M4.S(.008, .075, .004))), col, 1);
+  }
+  // a gear readout in the middle of the dash
+  const gear = speedOf(car) < 1 ? 'N' : Math.min(6, 1 + (speedOf(car) / 9.5 | 0));
+  D('box', M4.chain(M4.T(.02, ey - .5, ez + .92), M4.RX(-.5), M4.S(.12, .08, .01)), '#0b0d12');
+  for (let k = 0; k < 6; k++) D('box', M4.chain(M4.T(-.025 + k * .02 - .03, ey - .5, ez + .914), M4.RX(-.5), M4.S(.012, .05, .004)), k < (gear === 'N' ? 0 : gear) ? '#3ddc84' : '#1b2a20', 1);
+  // the wheel: a thick leather rim, three spokes, a coloured top marker, turning with your hands on it
   const W = M4.chain(M4.T(dx, ey - .37, ez + .56), M4.RX(-.62), M4.RZ(-(car.steer || 0) * 1.6));
-  const RIM = .15, K = 28;
-  for (let k = 0; k < K; k++) { const a = k / K * Math.PI * 2; D('box', M4.mul(W, M4.chain(M4.T(Math.cos(a) * RIM, Math.sin(a) * RIM, 0), M4.RZ(a), M4.S(.028, 2 * Math.PI * RIM / K + .004, .03))), '#17191e'); }
-  for (const a of [Math.PI / 2 + .15, -Math.PI / 2 - .15, 0]) D('box', M4.mul(W, M4.chain(M4.RZ(a), M4.T(RIM / 2, 0, .005), M4.S(RIM, .02, .015))), '#2c3038');
-  D('cyl', M4.chain(W, M4.RX(Math.PI / 2), M4.S(.07, .03, .07)), trim);
+  const RIM = .15, K = 32;
+  for (let k = 0; k < K; k++) { const a = k / K * Math.PI * 2; D('box', M4.mul(W, M4.chain(M4.T(Math.cos(a) * RIM, Math.sin(a) * RIM, 0), M4.RZ(a), M4.S(.034, 2 * Math.PI * RIM / K + .006, .036))), Math.abs(a - Math.PI / 2) < .12 ? '#ffd23a' : '#17191e'); }
+  for (const a of [Math.PI / 2 + .15, -Math.PI / 2 - .15, 0, Math.PI]) if (a !== Math.PI / 2 + .15) D('box', M4.mul(W, M4.chain(M4.RZ(a), M4.T(RIM / 2, 0, .005), M4.S(RIM, .026, .016))), '#3a3f49', 0, GL.MAT.GLOSS);
+  D('cyl', M4.chain(W, M4.RX(Math.PI / 2), M4.S(.08, .035, .08)), trim, .1);
+  const glove = '#202329', sleeve = shadeHex(car.color, .42);
   for (const s2 of [-1, 1]) {
     const a = s2 > 0 ? .15 : Math.PI - .15, hx = Math.cos(a) * RIM, hy = Math.sin(a) * RIM;
-    const hand = M4.xform(M4.mul(base, W), hx, hy, -.015), sh = M4.xform(base, dx + s2 * .24, ey - .62, ez - .1);
-    GL.draw('sphere', M4.TRS(hand[0], hand[1], hand[2], 0, .05, .05, .05), car.skin || SKINS[car.id % 5], 1, 0, 4);
+    const hand = M4.xform(M4.mul(base, W), hx, hy, -.015), sh = M4.xform(base, dx + s2 * .26, ey - .66, ez - .15);
+    GL.draw('sphere', M4.TRS(hand[0], hand[1], hand[2], 0, .055, .05, .06), glove, 1, 0, 4);
     const h = [hand[0], hand[1], hand[2]], q = [sh[0], sh[1], sh[2]], d = v3.sub(h, q), l = v3.len(d), m = v3.mul(v3.add(h, q), .5);
-    GL.draw('sphere', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.06, .06, l)), car.color, 1, 0, 4);
+    GL.draw('sphere', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.055, .055, l * .55)), sleeve, 1, 0, 4);
+    GL.draw('cyl', M4.chain(M4.T(...v3.add(h, v3.mul(d, -.12))), M4.RY(Math.atan2(d[0], d[2])), M4.RX(Math.PI / 2 - Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.1, .03, .1)), '#ffd23a', 0, 4);   // a stripe on each cuff
   }
-  // a small digital speedo on the dash, to the side of the wheel
-  D('box', M4.chain(M4.T(dx + .32, ey - .5, ez + .9), M4.RX(-.5), M4.S(.16, .06, .01)), '#0b0d12');
-  const spd = Math.min(1, speedOf(car) / 60);
-  D('box', M4.chain(M4.T(dx + .32 - .075 + .075 * spd, ey - .5, ez + .894), M4.RX(-.5), M4.S(.15 * spd + .002, .035, .004)), spd > .8 ? '#ff3b2f' : '#3ddc84', 1);
-  if (roof) { // thin pillars out at the edges, and a mirror: a frame for the view, not a wall
-    for (const s2 of [-1, 1]) {
-      const a = M4.xform(base, s2 * 1.04, ey - .55, ez + 1.15), b = M4.xform(base, s2 * .96, ey + .42, ez + .3);
-      const A = [a[0], a[1], a[2]], Bp = [b[0], b[1], b[2]], d = v3.sub(Bp, A), l = v3.len(d), m = v3.mul(v3.add(A, Bp), .5);
-      GL.draw('box', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.03, .03, l)), dash, 1, 0, 4);
-    }
-    D('box', M4.TRS(0, ey + .42, ez + .3, 0, 1.92, .025, .04), dash);
-  }
+  if (roof) { // pillars and the roof edge: a frame for the view, not a wall
+    for (const s2 of [-1, 1]) between([s2 * 1.04, ey - .55, ez + 1.15], [s2 * .96, ey + .42, ez + .3], .045, dash2);
+    between([-.96, ey + .42, ez + .3], [.96, ey + .42, ez + .3], .035, dash2);
+  } else for (const s2 of [-1, 1]) between([s2 * .6, ey - .5, ez + 1.05], [s2 * .45, ey - .32, ez + 1.2], .015, '#c9d0db');   // open cars: a little wind deflector
 }
 
 // first person while aiming: the gun and your co-driver's hands in front of the camera
@@ -240,7 +254,7 @@ function drawViewmodel(car, eye, look) {
   // turned in a little towards the crosshair so you see the side of the gun, kicking up when it fires
   const Mk = M4.chain(M, M4.RY(.42), M4.RZ(-.12), M4.RX(-kick * .3));   // turned well in, so you see its side, not just the back
   gunModel(M4.mul(Mk, M4.S(.34, .34, .34)), car.gun.type, car.flashT > 0);
-  const skin = (car.look && car.look.skin2) || SKINS[1], sleeve = shadeHex(car.color, .8);
+  const skin = '#2a2d33', sleeve = shadeHex(car.color, .45);
   const limb = (A, Bp, r, col) => { // a capsule from A to B, both in gun space
     const a = M4.xform(Mk, ...A), b = M4.xform(Mk, ...Bp), P0 = [a[0], a[1], a[2]], P1 = [b[0], b[1], b[2]], d = v3.sub(P1, P0), l = v3.len(d), m = v3.mul(v3.add(P0, P1), .5);
     GL.draw('sphere', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(r, r, l / 2 + r * .6)), col, 1, 0, 4);
