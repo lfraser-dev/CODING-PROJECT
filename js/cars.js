@@ -122,6 +122,7 @@ function stepCar(car, inp, world, dt, now) {
   if (coated === 'mud' || coated === 'ice') latGrip *= .55;
   if (coated === 'glue') { drive *= .65; drag = .8; }
   if (coated === 'sand') drive *= .8;
+  if (car.frzT > 0) { latGrip *= .22; lonGrip *= .35; drive *= .3; }   // frozen solid: a fridge on ice
   car.onIce = surf && surf.type === 'ice';
   const sv = world.surfaceVel ? world.surfaceVel(car.pos[0], car.pos[2]) : null;
   car.boostT = Math.max(0, car.boostT - dt);
@@ -134,7 +135,7 @@ function stepCar(car, inp, world, dt, now) {
     const n = world.normalAt(A[0], A[2]), un = v3.dot(up, n);
     if (un < .2) { car.comp[i] *= .8; continue; }
     const d = (A[1] - g) * n[1] / un;     // distance along the suspension to the (sloped) ground
-    const rest = REST - (popped ? .2 : 0);   // a flat tyre: that corner sits low
+    const off = car.wOff === i, rest = REST - (off ? .36 : popped ? .2 : 0);   // a flat tyre sits low; no wheel at all drags on the hub
     if (d > rest || d < -.8) { car.comp[i] *= .8; continue; }
     const c = rest - d;
     car.comp[i] = c; car.contact[i] = true; contacts++;
@@ -146,12 +147,12 @@ function stepCar(car, inp, world, dt, now) {
     wf = v3.norm(v3.sub(wf, v3.mul(n, v3.dot(wf, n))));
     const ws = v3.cross(n, wf);
     const vf = v3.dot(vp, wf), vs = v3.dot(vp, ws);
-    let mu = (wh[3] ? PH.MU : PH.MU_REAR) * (popped ? .45 : 1);
+    let mu = (wh[3] ? PH.MU : PH.MU_REAR) * (off ? .5 : popped ? .45 : 1);
     let mLat = mu * latGrip * fs, mLon = mu * lonGrip * fs;
     if (car.handbrake && !wh[3]) mLat *= .38;
     let lat = -vs * PH.GRIPK, lon = 0;
     const th = inp.throttle;
-    if (th > 0) lon = vf < -1 ? PH.BRAKE : PH.ENGINE * th * drive * (popped ? .7 : 1) * Math.max(0, 1 - vf / vmax);
+    if (th > 0) lon = vf < -1 ? PH.BRAKE : PH.ENGINE * th * drive * (off ? 0 : popped ? .7 : 1) * Math.max(0, 1 - vf / vmax);
     else if (th < 0) lon = vf > 1 ? -PH.BRAKE : PH.ENGINE * th * .6 * Math.max(0, 1 + vf / 15);
     if (car.handbrake && !wh[3]) lon = -Math.sign(vf) * Math.min(PH.BRAKE, Math.abs(vf) * 20);
     lon -= vf * roll;
@@ -357,6 +358,11 @@ function shade(hex, f) { const c = hexRGB(hex); return [Math.min(1, c[0] * f), M
 const CAR_STYLES = ['Sport', 'Muscle', 'Buggy', 'Van', 'Monster Truck', 'Formula', 'Ice Cream Van'];
 
 function drawWheel(base, car, i, r, wide) {
+  if (car.wOff === i) { // just the bare hub and a stub of axle
+    const WH = car.wh || WHEELS, wh = WH[i];
+    GL.draw('cyl', M4.chain(base, M4.T(wh[0] * .95, wh[1] - (car.rest || PH.REST) + .2 + r * .6, wh[2]), M4.RZ(Math.PI / 2), M4.S(.32, .3, .32)), '#7a808a', 1, 0, 4);
+    return;
+  }
   const WH = car.wh || WHEELS, wh = WH[i], popped = car.pop && car.pop[i];
   if (popped) r *= .74;
   const y = wh[1] - ((car.rest || PH.REST) - (popped ? .2 : 0) - car.comp[i]) + r;
@@ -405,6 +411,20 @@ const CAR_SHAPES = [
     glass: null,
   },
 ];
+// the body's shape at a point along it: centre height, half height, half width, top taper
+function shapeAt(style, z) {
+  const B = CAR_SHAPES[style] ? CAR_SHAPES[style].body : CAR_SHAPES[0].body;
+  if (z <= B[0][0]) return { cy: B[0][1], hh: B[0][2], hw: B[0][3], tp: B[0][4] };
+  for (let i = 0; i < B.length - 1; i++) if (z <= B[i + 1][0]) {
+    const a = B[i], b = B[i + 1], f = (z - a[0]) / (b[0] - a[0] || 1), L = k => a[k] + (b[k] - a[k]) * f;
+    return { cy: L(1), hh: L(2), hw: L(3), tp: L(4) };
+  }
+  const e = B[B.length - 1]; return { cy: e[1], hh: e[2], hw: e[3], tp: e[4] };
+}
+// where the breakable panels sit on each style: bonnet [z0, z1], door centre, mirror z, bumper z
+const LOOKS = [{ bon: [.85, 1.95], door: -.3, mir: .55, front: 2.33 }, { bon: [.6, 2.05], door: -.3, mir: .45, front: 2.33 }, { bon: [.9, 1.8], door: -.2, mir: 0, front: 2.33 },
+  { bon: [1.45, 2.1], door: .4, mir: 1.05, front: 2.33 }, { bon: [1.0, 2.2], door: .2, mir: .9, front: 2.45 }, { bon: [.8, 1.8], door: -.3, mir: 0, front: 2.33 }, { bon: [1.25, 2.1], door: .3, mir: 1.05, front: 2.33 }];
+const carLook = st => LOOKS[st] || LOOKS[0];
 let CAR_MESH = null;
 function carMeshes() {
   if (!CAR_MESH) CAR_MESH = CAR_SHAPES.map(sh => ({ body: GL.loft(sh.body), glass: sh.glass ? GL.loft(sh.glass) : null }));
@@ -426,10 +446,22 @@ function drawCar(car, world) {
   if (style !== 5) B(P(0, -.36, 0, 1.7, .12, 3.6), black, 0);                    // underbody
   drawCrew(car, base);
   // damage: scorch marks, and bumpers that fall off
-  const parts = car.parts || 0;
-  if (parts >= 1) for (const [x, y, z, sx, sz] of [[.9, .2, .8, .05, .9], [-.95, .15, -.9, .05, 1.1], [0, .45, 1.3, .8, .5]]) B(P(x, y, z, sx || .05, .5, sz), '#15161a', 0);
-  if (parts < 2 && style !== 5) B(P(0, -.18, (style === 4 ? 2.45 : 2.33), 1.95, .22, .16), parts >= 1 ? '#4a4f59' : '#2a2d33', 4);
-  if (parts < 3 && style !== 5) B(P(0, -.18, (style === 4 ? -2.45 : -2.33), 1.95, .22, .16), '#2a2d33', 4);
+  const parts = car.parts || 0, dmg = car.dmg || 0, LK = carLook(style);
+  if (parts >= 1) for (const [x, z, sz] of [[.9, .8, .9], [-.95, -.9, 1.1]]) { const sh = shapeAt(style, z); B(P(Math.sign(x) * (sh.hw + .005), sh.cy, z, .03, sh.hh * .9, sz), '#15161a', 0); }   // scorch marks
+  if (!(dmg & 1) && style !== 5) B(P(0, -.18, LK.front, 1.95, .22, .16), parts >= 1 ? '#4a4f59' : '#2a2d33', 4);
+  if (!(dmg & 2) && style !== 5) B(P(0, -.18, -LK.front, 1.95, .22, .16), '#2a2d33', 4);
+  if (dmg & 4) { // the bonnet's gone: you can see the engine
+    const z = (LK.bon[0] + LK.bon[1]) / 2, len = LK.bon[1] - LK.bon[0], sh = shapeAt(style, z), top = sh.cy + sh.hh, w = sh.hw * 1.6 * sh.tp;
+    B(P(0, top + .005, z, w, .03, len), '#1b1d22', 0);
+    B(P(0, top + .1, z - .05, w * .5, .2, len * .55), '#5a606b', 4);                               // engine block
+    for (const sx of [-1, 1]) C(M4.chain(base, M4.T(sx * w * .3, top + .22, z), M4.RX(Math.PI / 2), M4.S(.12, len * .5, .12)), chrome, 4);
+    C(M4.chain(base, M4.T(0, top + .25, z + len * .25), M4.S(.3, .06, .3)), '#e2262f', 4);
+  }
+  for (const [bit, sg] of [[8, 1], [16, -1]]) if (dmg & bit) { // a door's gone: a dark hole with the seat showing
+    const sh = shapeAt(style, LK.door);
+    B(P(sg * (sh.hw + .006), sh.cy - sh.hh * .05, LK.door, .02, sh.hh * 1.1, 1.25), '#16181d', 0);
+    B(P(sg * (sh.hw - .05), sh.cy - sh.hh * .2, LK.door - .2, .04, sh.hh * .5, .5), '#4a4f59', 0);
+  }
   // lights: lenses plus a soft glow
   const brake = car.throttle < 0;
   const lights = (zf, zr, y, xs, w = .42) => {
@@ -441,12 +473,12 @@ function drawCar(car, world) {
     }
   };
   // racing roundel on both doors
-  const side = (z, y, w) => { for (const s of [-1, 1]) C(M4.chain(base, M4.T(s * (w + .01), y, z), M4.RZ(Math.PI / 2), M4.S(.78, .04, .78)), '#f4f4f4', 4); };
-  const mirrors = (z, y, w) => { for (const s of [-1, 1]) B(P(s * (w + .12), y, z, .22, .14, .16), black, 4); };
+  const side = (z, y, w) => { for (const s of [-1, 1]) if (!(car.dmg & (s > 0 ? 8 : 16))) C(M4.chain(base, M4.T(s * (w + .01), y, z), M4.RZ(Math.PI / 2), M4.S(.78, .04, .78)), '#f4f4f4', 4); };
+  const mirrors = (z, y, w) => { for (const s of [-1, 1]) if (!(car.dmg & (s > 0 ? 32 : 64))) B(P(s * (w + .12), y, z, .22, .14, .16), black, 4); };
   switch (style) {
     case 0: { // Sport
       side(-.35, .12, 1.05);
-      C(M4.chain(base, M4.T(1.06, .12, -.35), M4.RZ(Math.PI / 2), M4.S(.5, .05, .5)), dk, 4); C(M4.chain(base, M4.T(-1.06, .12, -.35), M4.RZ(Math.PI / 2), M4.S(.5, .05, .5)), dk, 4);
+      for (const s of [-1, 1]) if (!(car.dmg & (s > 0 ? 8 : 16))) C(M4.chain(base, M4.T(s * 1.06, .12, -.35), M4.RZ(Math.PI / 2), M4.S(.5, .05, .5)), dk, 4);
       B(P(0, .49, -.2, .34, .02, 3.6), '#ffffff', 4);                              // stripe
       for (const s of [-1, 1]) B(P(s * .72, .72, -1.95, .1, .42, .14), black, 4);
       B(P(0, .95, -2.0, 2.15, .07, .5), dk, 4); for (const s of [-1, 1]) B(P(s * 1.05, .9, -2.0, .06, .22, .55), dk, 4);

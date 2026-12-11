@@ -148,6 +148,14 @@ function gunModel(M, type, fl) {
         g('cyl', M4.chain(M4.T(0, .03, .35), M4.RX(Math.PI / 2), M4.S(.4, .7, .4)), '#3a5a3a'); g('cyl', M4.chain(M4.T(0, .03, .72), M4.RX(Math.PI / 2), M4.S(.48, .08, .48)), '#c9b98f'); g('box', M4.TRS(0, -.18, .1, 0, .15, .3, .17), '#2a2d33'); break;
       case 'sticky':
         g('cyl', M4.chain(M4.T(0, .03, .35), M4.RX(Math.PI / 2), M4.S(.3, .8, .3)), '#4a5160'); g('sphere', M4.TRS(0, .03, .78, 0, .3, .24, .3), '#2a2d33'); g('box', M4.TRS(0, -.16, .1, 0, .15, .3, .17), '#2a2d33'); break;
+      case 'cryo':
+        g('cyl', M4.chain(M4.T(0, .03, .4), M4.RX(Math.PI / 2), M4.S(.26, .8, .26)), '#dfe6ee'); g('cyl', M4.chain(M4.T(0, .03, .82), M4.RX(Math.PI / 2), M4.S(.34, .1, .34)), '#33c8ff', .6);
+        g('cyl', M4.chain(M4.T(0, .24, .15), M4.RX(Math.PI / 2), M4.S(.2, .4, .2)), '#33c8ff', .3); g('box', M4.TRS(0, -.15, .08, 0, .15, .3, .17), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, .03, .95, 0, .45, .45, .45), '#bfefff', 1); break;
+      case 'mortar':
+        g('cyl', M4.chain(M4.T(0, .15, .3), M4.RX(Math.PI / 2 - .5), M4.S(.36, 1.1, .36)), '#3a4a2e'); g('cyl', M4.chain(M4.T(0, -.12, .02), M4.S(.5, .12, .5)), '#2a2d33');
+        g('box', M4.TRS(0, -.16, .2, 0, .12, .28, .14), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, .45, .75, 0, .55, .55, .55), '#c9c9c9', .3); break;
       case 'harpoon':
         g('cyl', M4.chain(M4.T(0, 0, .45), M4.RX(Math.PI / 2), M4.S(.14, 1.2, .14)), '#7a5232'); g('cone', M4.chain(M4.T(0, 0, 1.15), M4.RX(Math.PI / 2), M4.S(.22, .35, .22)), '#c9d1dc'); break;
     }

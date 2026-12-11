@@ -642,9 +642,9 @@ function sendStates(dt) {
   const r = v => Math.round(v * 100) / 100, a = [];
   for (const c of G.cars) {
     if (!c.local || !c.alive) continue;
-    const f = (c.pop ? c.pop.reduce((m, v, i) => m | (v ? 1 << i : 0), 0) : 0) | (c.aiming ? 16 : 0) | (c.fireT > 0 ? 32 : 0) | (c.koT > 0 ? 64 : 0) | (c.cokoT > 0 ? 128 : 0) | (c.flashT > 0 ? 256 : 0) | (c.stunT > 0 ? 512 : 0) | (c.netT > 0 ? 1024 : 0);
+    const f = (c.pop ? c.pop.reduce((m, v, i) => m | (v ? 1 << i : 0), 0) : 0) | (c.aiming ? 16 : 0) | (c.fireT > 0 ? 32 : 0) | (c.koT > 0 ? 64 : 0) | (c.cokoT > 0 ? 128 : 0) | (c.flashT > 0 ? 256 : 0) | (c.stunT > 0 ? 512 : 0) | (c.netT > 0 ? 1024 : 0) | (c.splatT > 0 ? 2048 : 0) | (c.frzT > 0 ? 4096 : 0);
     a.push({ id: c.id, p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0,
-      h: Math.round(c.hp), f, ap: c.aiming && c.aimPt ? c.aimPt.map(r) : 0, am: c.gun ? c.gun.ammo : 0, pt: c.parts });
+      h: Math.round(c.hp), f, ap: c.aiming && c.aimPt ? c.aimPt.map(r) : 0, am: c.gun ? c.gun.ammo : 0, pt: c.parts, dm: c.dmg || 0, wo: c.wOff ?? -1 });
   }
   if (a.length) Net.share({ t: 'sts', a });
 }
@@ -671,11 +671,13 @@ function followNet(car, dt) {
   if (typeof n.f === 'number') {
     car.pop = [0, 1, 2, 3].map(i => (n.f >> i) & 1); car.aiming = !!(n.f & 16); car.fireT = n.f & 32 ? .2 : 0;
     car.koT = n.f & 64 ? .3 : 0; car.cokoT = n.f & 128 ? .3 : 0; if (n.f & 256) car.flashT = .12;
-    car.stunT = n.f & 512 ? .3 : 0; car.netT = n.f & 1024 ? .3 : 0;
+    car.stunT = n.f & 512 ? .3 : 0; car.netT = n.f & 1024 ? .3 : 0; car.splatT = n.f & 2048 ? .3 : 0; car.frzT = n.f & 4096 ? .3 : 0;
   }
   if (Array.isArray(n.ap) && n.ap.length === 3 && n.ap.every(Number.isFinite)) car.aimPt = n.ap;
   if (typeof n.am === 'number' && car.gun) { car.gun.ammo = n.am; if (n.am <= 0) car.gun = null; }
   if (typeof n.pt === 'number' && n.pt > (car.parts || 0)) car.parts = n.pt;
+  if (Number.isInteger(n.dm) && n.dm !== (car.dmg || 0)) { const nw = n.dm & 127 & ~(car.dmg || 0); car.dmg = n.dm & 127; for (let k = 0; k < 7; k++) if (nw & (1 << k)) Weap.partDebris(car, k); }
+  if (Number.isInteger(n.wo) && n.wo >= 0 && n.wo < 4 && car.wOff !== n.wo) Weap.loseWheel(car, n.wo);
   const fwd = qrot(car.q, [0, 0, 1]), vf = v3.dot(car.vel, fwd);
   for (let i = 0; i < 4; i++) car.wspin[i] += vf * dt / PH.WR;
   car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
@@ -696,6 +698,28 @@ function onFx(kind, p, car, at) {
     if (car.local && Math.random() < .7) Weap.applyHit(car, { d: 3.5, v: v3.mul(v3.norm(v3.sub(car.pos, at)), 1.2), why: 'TURRETED' });
   }
   else if (kind === 'tnt') { p.exploded = false; act({ c: 'tnt', piece: p.id }); }
+  else if (kind === 'grab') { SFX.claw(); if (car === G.follow) { G.shake = Math.max(G.shake, .35); feed('🦾 The claw has got you!'); } }
+  else if (kind === 'fling') { SFX.launch(); if (car === G.follow) G.shake = Math.max(G.shake, .5); }
+  else if (kind === 'paintShot') { SFX.splat(); }
+  else if (kind === 'paintMiss') { splatFx(at, '#ff3bd4'); }
+  else if (kind === 'paintHit') {
+    splatFx([car.x, car.y + 1, car.z], '#ff3bd4'); SFX.splat();
+    if (car.local) { car.splatT = 4.5; Weap.applyHit(car, { d: 4, daze: car.human ? .6 : 1.6, why: 'PAINTED' }); }
+    if (car === G.follow) showSplat();
+  }
+}
+function splatFx(P, col) {
+  for (let k = 0; k < 22; k++) G.particles.push({ x: P[0], y: P[1], z: P[2], vx: (Math.random() - .5) * 12, vy: Math.random() * 7, vz: (Math.random() - .5) * 12, life: .7, max: .7, col, s: .35 + Math.random() * .3 });
+}
+// paint all over your windscreen: big blobs that slowly get wiped away
+function showSplat() {
+  const el = $('splat'); if (!el) return;
+  const cols = ['#ff3bd4', '#e021b8', '#ff6ae0'];
+  el.innerHTML = Array.from({ length: 9 }, (_, i) => {
+    const x = 8 + Math.random() * 84, y = 10 + Math.random() * 70, r = 14 + Math.random() * 18, c = cols[i % 3];
+    return `<i style="left:${x}%;top:${y}%;width:${r}vmin;height:${r * (.7 + Math.random() * .5)}vmin;background:${c};transform:translate(-50%,-50%) rotate(${Math.random() * 180}deg)"></i>`;
+  }).join('');
+  el.className = ''; void el.offsetWidth; el.className = 'on';
 }
 function explodeTnt(p) {
   p.exploded = true; p.done = true;

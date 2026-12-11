@@ -38,6 +38,8 @@ Weapons come from the draft, not the shop. You keep yours until the mag is empty
 | Sticky Bombs | 3 | Sticks a bomb to a car. Three seconds later, boom |
 | RPG | 2 | A rocket with a huge blast that sends cars flying |
 | Harpoon Gun | 3 | Hooks a car: they get dragged back, you get pulled forward |
+| Cryo Blaster | 3 | Freezes a car in a block of ice for three seconds: almost no grip and hardly any power |
+| Cluster Mortar | 2 | Lobs a shell high into the air that bursts into five bomblets over the target |
 
 **Hold Space or right-click** and your co-driver leans out of the window holding the gun. A white icon of the gun appears next to him with its rounds curving round it, one per shot left; each shot pops a round out of the arc. Aim with the mouse and **click to fire**. **F** fires a quick shot straight at the nearest car in front.
 
@@ -57,10 +59,12 @@ Cars have health now. Most traps hurt you instead of killing you outright, and w
 - **Knocked out**: a shot to the driver's head and the car coasts with nobody steering.
 - **Engine fried** (Taser, Tesla Coil): no power for a moment.
 - **Netted**: dragging a heavy net, you crawl along for a few seconds.
+- **Frozen** (Cryo Blaster): encased in ice, sliding about with almost no grip or power.
+- **Painted** (Paint Cannon): paint splats all over your windscreen and slowly runs off. The AI drivers wobble about half blind.
 - **Dazed**: big hits and harpoons make the steering wobble.
-- **Bits fall off**: bumpers and panels fly off as you take damage, then you start smoking, then you catch fire. At zero health you're wrecked and your crew goes flying.
+- **Bits fall off**: big hits knock parts off the side that got hit: bumpers, the bonnet (you can see the engine), the doors (you can see the seats) and the mirrors all fly off and bounce down the road. Badly damaged cars can lose a whole wheel, which rolls away while that corner drags on its hub. You start smoking, then you catch fire. At zero health you're wrecked and your crew goes flying.
 
-The Crusher, Pits and falling off still kill you outright.
+The Crusher, Pits, Trapdoors and falling off still kill you outright.
 
 ## Scoring and coins
 
@@ -113,14 +117,15 @@ Traps are big and strong: one well-placed trap really changes a track.
 | 🔫 Auto Turret | 🥊 Side Ram (punches cars the way it points) | 🚧 Boom Gate (drops across the road, time it) | 🦘 Spring Pad |
 | 🔥 Flame Jets (sets you alight) | 🛢️ Barrel Roller (rolls barrels down the road) | | 💣 Bomb (rare, clears pieces) |
 | ⚡ Tesla Coil (zaps the nearest car's engine) | | | |
-| 🚩 Minefield (seven mines that re-arm) | | | |
+| 🚩 Minefield (seven mines that re-arm) | 🦾 Grabber Claw (a crane picks up a car and throws it the way it points) | | |
+| 🚪 Trapdoor (two flaps drop open every few seconds) | 🎨 Paint Cannon (splats your windscreen) | | |
 | 🌋 Lava Splash · 🕳️ Pit (rare) · 🧨 TNT (rare) | | | |
 
 ## Keeping it fair
 
 - Traps can't be placed right next to other traps.
 - Nothing can be built near the start, the finish or the jumps, or on the spinning tube, the log rollers, the icy bobsleds or the drawbridges.
-- Blocks, walls, bumpers, cannons, turrets, magnets and pits can't close off the only way through.
+- Blocks, walls, bumpers, cannons, turrets, magnets, paint cannons and pits can't close off the only way through.
 - There can be at most 22 pieces on the track. When there are more, the road crew takes away the oldest one.
 - If nobody finishes two rounds in a row, the road crew clears 3 pieces.
 - The deadliest cards (Pit, TNT, Bomb) are rare.
@@ -147,7 +152,7 @@ The tracks:
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill
 - **Rolling Hills**: a boulder run, a bouncy castle, two drawbridges and the spinning tube
 
-Every track has a grandstand of wobbly fans and bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
+Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
 
 ## Files
 

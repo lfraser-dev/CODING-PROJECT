@@ -17,6 +17,8 @@ const GUNS = {
   sticky:  { name: 'Sticky Bombs',     ammo: 3, cd: .8,  range: 70,  round: 'sticky', desc: 'Sticks a bomb to a car. Three seconds later... boom.' },
   rpg:     { name: 'RPG',              ammo: 2, cd: 1.2, range: 200, round: 'rocket', desc: 'Two rockets. Huge blast that sends cars flying.' },
   harpoon: { name: 'Harpoon Gun',      ammo: 3, cd: .9,  range: 80,  round: 'bolt',   desc: 'Hook a car: they get dragged back, you get pulled forward.' },
+  cryo:    { name: 'Cryo Blaster',     ammo: 3, cd: .8,  range: 90,  round: 'cryo',   desc: 'Freezes a car solid for three seconds: no grip, no power, sliding like a fridge.' },
+  mortar:  { name: 'Cluster Mortar',   ammo: 2, cd: 1.2, range: 130, round: 'mortar', desc: 'Lobs a shell sky high. It bursts into five bomblets over the target.' },
 };
 // gun silhouettes (viewBox 0 0 120 48): white, with a dark outline and shaded details
 const GUN_SVG = {
@@ -30,6 +32,8 @@ const GUN_SVG = {
   grenade: '<path class="b" d="M8 16h56l3-3h30l4 4v10l-4 4H66l-4 3H46l-5 12H28l5-12H8z"/><circle class="d" cx="54" cy="31" r="9"/><circle class="b" cx="54" cy="31" r="4"/><path class="l" d="M70 17h26"/>',
   sticky:  '<path class="b" d="M10 16h48l4-4h26l6 4v12l-6 4H62l-6 2-5 12H36l5-12H10z"/><circle class="d" cx="80" cy="22" r="6"/><path class="w" d="M80 16v-6" fill="none"/>',
   rpg:     '<path class="b" d="M2 18h80v12H2z"/><path class="b" d="M82 14l14 2 20 8-20 8-14 2z"/><path class="b" d="M28 30h8l-2 12h-8zM50 30h7l-2 9h-7zM16 12h12v6H16z"/><path class="l" d="M6 22h72M96 20l14 4"/>',
+  cryo:    '<path class="b" d="M10 15h50l6-4h26l8 6v12l-8 6H66l-6-4H44l-6 14H26l5-14H10z"/><circle class="d" cx="30" cy="22" r="7"/><path class="w" d="M30 15v14M24 18l12 8M36 18l-12 8" fill="none"/><path class="l" d="M68 16h22M68 30h22"/>',
+  mortar:  '<path class="b" d="M20 30l58-22 6 10-56 22z"/><path class="b" d="M14 30h30l6 6v6H8v-6z"/><circle class="d" cx="30" cy="36" r="3"/><path class="l" d="M30 26l44-17"/>',
   harpoon: '<path class="b" d="M4 20h70v6H4z"/><path class="b" d="M74 14l30 9-30 9 6-9z"/><path class="b" d="M18 26h9l-3 14h-9zM40 26h8l-1 8h-8z"/><path class="l" d="M8 23h62"/>',
 };
 // one round of ammo (viewBox 0 0 12 30), pointing up
@@ -43,6 +47,8 @@ const ROUND_SVG = {
   grenade: '<path d="M6 2c3 0 5 3 5 7v6H1V9c0-4 2-7 5-7z" class="tip"/><path d="M1 15h10v12H1z" class="case"/><path d="M0 27h12v2H0z" class="rim"/>',
   sticky:  '<circle cx="6" cy="17" r="5.5" class="case"/><path d="M6 11V3" class="ln"/><circle cx="6" cy="3" r="2" class="tip"/>',
   rocket:  '<path d="M6 0c3 3 4 6 4 10H2c0-4 1-7 4-10z" class="tip"/><path d="M2 10h8v14H2z" class="case"/><path d="M2 20l-2 8h4zM10 20l2 8H8z" class="rim"/>',
+  cryo:    '<path d="M6 0l5 6-5 6-5-6z" class="tip"/><path d="M3 12h6v15H3z" class="case"/><path d="M1 27h10v2H1z" class="rim"/><path d="M6 3v6M3 6h6" class="ln"/>',
+  mortar:  '<path d="M6 0c3 2 5 5 5 9v12H1V9c0-4 2-7 5-9z" class="tip"/><path d="M1 21l-1 8h4zM11 21l1 8H8z" class="rim"/><path d="M1 12h10M1 16h10" class="ln"/>',
   bolt:    '<path d="M6 0l4 7H2z" class="tip"/><path d="M5 7h2v17H5z" class="case"/><path d="M2 24h8l-4 5z" class="rim"/>',
 };
 function gunIcon(type, cls = '') { return `<svg class="gsvg ${cls}" viewBox="0 0 120 48">${GUN_SVG[type] || ''}</svg>`; }
@@ -59,9 +65,9 @@ const Weap = (() => {
 
   // health and timers for a new race (the gun stays: it lasts until the mag is empty)
   function arm(car) {
-    car.maxHp = 100; car.hp = 100; car.pop = [0, 0, 0, 0]; car.parts = 0;
+    car.maxHp = 100; car.hp = 100; car.pop = [0, 0, 0, 0]; car.parts = 0; car.dmg = 0; car.wOff = -1;
     car.fireT = 0; car.dazeT = 0; car.coatT = 0; car.coat = null; car.koT = 0; car.cokoT = 0;
-    car.stunT = 0; car.netT = 0; car.gunCd = 0; car.lean = 0; car.aiming = false; car.aimPt = null; car.tether = null; car.flashT = 0; car.aimHold = 0;
+    car.stunT = 0; car.netT = 0; car.frzT = 0; car.splatT = 0; car.grab = null; car.gunCd = 0; car.lean = 0; car.aiming = false; car.aimPt = null; car.tether = null; car.flashT = 0; car.aimHold = 0;
     car.lastBy = -1; car.lastWhy = ''; car.kb = 1; car.im = 1; car.pairCd = {};
   }
   function give(car, type) { car.gun = GUNS[type] ? { type, ammo: GUNS[type].ammo } : null; }
@@ -71,24 +77,60 @@ const Weap = (() => {
   function flush() { if (W.out.length && G.mode !== 'solo') Net.share({ t: 'w', e: W.out }); W.out = []; }
 
   // ---- damage ----
-  function damage(car, amt, why, by) {
+  function damage(car, amt, why, by, hitDir) {
     if (!car.alive || car.finished || !car.local || amt <= 0) return;
     const before = car.hp;
     car.hp -= amt;
     if (by !== undefined && by >= 0) { car.lastBy = by; car.lastByT = G.clock; }
     car.lastWhy = why;
-    for (const f of [.7, .45, .2]) if (before > car.maxHp * f && car.hp <= car.maxHp * f) loseBit(car);
+    for (const f of [.7, .45, .2]) if (before > car.maxHp * f && car.hp <= car.maxHp * f) loseBit(car, hitDir);
+    if (amt >= 10 && Math.random() < amt / 45) loseBit(car, hitDir);                       // a big hit can knock a part off on its own
+    if (car.hp > 0 && car.hp < car.maxHp * .18 && car.wOff < 0 && Math.random() < .4) loseWheel(car);
     if (car.hp <= 0) {
       const killer = car.lastBy >= 0 && G.clock - (car.lastByT || 0) < 6 ? car.lastBy : -1;
       act({ c: 'dead', car: car.id, why: why || 'WRECKED', by: killer });
     }
   }
-  function loseBit(car) {
+  // ---- parts that break off: bit k of car.dmg ----
+  // 0 front bumper, 1 rear bumper, 2 bonnet, 3 right door, 4 left door, 5 right mirror, 6 left mirror
+  const PART_OK = st => st === 2 || st === 5 ? [0, 1] : [0, 1, 2, 3, 4, 5, 6];
+  function partDebris(car, k) {
+    const st = car.style || 0, paint = car.paint || car.color, L = carLook(st);
+    let off, size, col = paint, out;
+    switch (k) {
+      case 0: off = [0, -.18, L.front]; size = [1.95, .22, .16]; col = '#2a2d33'; out = [0, .4, 1]; break;
+      case 1: off = [0, -.18, -L.front]; size = [1.95, .22, .16]; col = '#2a2d33'; out = [0, .4, -1]; break;
+      case 2: { const z = (L.bon[0] + L.bon[1]) / 2, sh = shapeAt(st, z); off = [0, sh.cy + sh.hh + .03, z]; size = [sh.hw * 1.7 * sh.tp, .07, L.bon[1] - L.bon[0]]; out = [0, 1, .3]; break; }
+      case 3: case 4: { const sg = k === 3 ? 1 : -1, sh = shapeAt(st, L.door); off = [sg * (sh.hw + .02), sh.cy - sh.hh * .05, L.door]; size = [.07, sh.hh * 1.2, 1.3]; out = [sg, .25, 0]; break; }
+      default: { const sg = k === 5 ? 1 : -1, sh = shapeAt(st, L.mir); off = [sg * (sh.hw + .12), sh.cy + sh.hh * .9, L.mir]; size = [.22, .14, .16]; col = '#14171d'; out = [sg, .4, 0]; }
+    }
+    const o = qrot(car.q, out), w = rnd(5, 10);
+    W.debris.push({ p: v3.add(car.pos, qrot(car.q, off)), v: v3.add(v3.mul(car.vel, .8), [o[0] * w, o[1] * w + rnd(3, 6), o[2] * w]),
+      r: [0, Math.atan2(qrot(car.q, [0, 0, 1])[0], qrot(car.q, [0, 0, 1])[2]), 0], w: [rnd(-7, 7), rnd(-5, 5), rnd(-7, 7)], s: size, col, life: 7 });
+    for (let j = 0; j < 6; j++) { const P = v3.add(car.pos, qrot(car.q, off)); G.particles.push({ x: P[0], y: P[1], z: P[2], vx: rnd(-4, 4), vy: rnd(1, 5), vz: rnd(-4, 4), life: .35, max: .35, col: '#ffcf5a', s: .14, emis: 1 }); }
+  }
+  // knock a part off, from the side that got hit when we know it
+  function loseBit(car, dir) {
     car.parts++;
-    const fw = qrot(car.q, [0, 0, 1]), s = Math.random() < .5 ? 1 : -1;
-    for (let k = 0; k < 3; k++) W.debris.push({ p: v3.add(car.pos, [rnd(-1, 1), .6, rnd(-1, 1)]), v: v3.add(car.vel, [fw[2] * s * rnd(4, 9), rnd(5, 10), -fw[0] * s * rnd(4, 9)]),
-      r: [rnd(0, 6), rnd(0, 6), rnd(0, 6)], w: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], s: [rnd(.4, 1.1), rnd(.1, .3), rnd(.4, 1)], col: k ? (car.paint || car.color) : '#2a2d33', life: 6 });
+    const ok = PART_OK(car.style || 0).filter(k => !(car.dmg & (1 << k)));
+    if (!ok.length) return;
+    let pick = ok[Math.random() * ok.length | 0];
+    if (dir) {
+      const l = qrot(qconj(car.q), dir), want = Math.abs(l[2]) > Math.abs(l[0]) ? (l[2] < 0 ? [0, 2] : [1]) : (l[0] < 0 ? [3, 5] : [4, 6]);  // pushed backwards = hit from the front
+      const m = ok.filter(k => want.includes(k)); if (m.length) pick = m[Math.random() * m.length | 0];
+    }
+    car.dmg |= 1 << pick;
+    partDebris(car, pick);
     if (car === G.follow) SFX.crash(.6);
+  }
+  // a wheel comes clean off and bounces away; that corner drags on the ground
+  function loseWheel(car, i) {
+    if (i === undefined) i = Math.random() * 4 | 0;
+    car.wOff = i; car.pop[i] = 1;
+    const wh = (car.wh || WHEELS)[i], P = v3.add(car.pos, qrot(car.q, [wh[0] * 1.1, wh[1] - .1, wh[2]])), side = qrot(car.q, [Math.sign(wh[0]), 0, 0]);
+    W.debris.push({ p: P, v: v3.add(car.vel, [side[0] * 6, 5, side[2] * 6]), r: [0, 0, Math.PI / 2], w: [rnd(-2, 2), 0, rnd(8, 14)], s: [.9, .45, .9], col: '#15171c', life: 8, prim: 'cyl', wheel: true });
+    if (car === G.follow) { SFX.crash(.9); feed('Your wheel came off!'); }
+    popFx(car, i);
   }
   // h = { d: damage, v: [dv], pop: [wheels], fire, daze, ko, coko, why, by, spin }
   function applyHit(car, h) {
@@ -101,8 +143,9 @@ const Weap = (() => {
     if (h.ko) { car.koT = Math.max(car.koT, Math.min(5, +h.ko)); if (car.human) { big('KNOCKED OUT!<small>your driver is seeing stars</small>'); G.msgT = +h.ko; } }
     if (h.stun) car.stunT = Math.max(car.stunT || 0, Math.min(4, +h.stun));
     if (h.net) car.netT = Math.max(car.netT || 0, Math.min(5, +h.net));
+    if (h.frz) { car.frzT = Math.max(car.frzT || 0, Math.min(4, +h.frz)); if (car === G.follow) SFX.cryo(); }
     if (h.coko) { car.cokoT = Math.max(car.cokoT, Math.min(6, +h.coko)); car.aiming = false; }
-    damage(car, Math.min(200, +h.d || 0), h.why, h.by);
+    damage(car, Math.min(200, +h.d || 0), h.why, h.by, Array.isArray(h.v) && v3.len(h.v) > 1 ? v3.norm(h.v.map(Number)) : null);
   }
   function hit(target, h) {
     if (!target || !target.alive) return;
@@ -113,7 +156,7 @@ const Weap = (() => {
   }
   function hitMarker(h) {
     const el = $('hitmark'); if (!el) return;
-    el.textContent = h.ko ? 'HEADSHOT · KNOCKED OUT' : h.coko ? 'GUNNER DOWN' : h.pop && h.pop.length ? 'TYRE POPPED' : h.stun ? 'ENGINE FRIED' : h.net ? 'NETTED' : h.fire ? 'ON FIRE' : '';
+    el.textContent = h.frz ? 'FROZEN SOLID' : h.ko ? 'HEADSHOT · KNOCKED OUT' : h.coko ? 'GUNNER DOWN' : h.pop && h.pop.length ? 'TYRE POPPED' : h.stun ? 'ENGINE FRIED' : h.net ? 'NETTED' : h.fire ? 'ON FIRE' : '';
     el.className = ''; void el.offsetWidth; el.className = 'go';
     const x = $('xhair'); if (x) { x.classList.remove('hit'); void x.offsetWidth; x.classList.add('hit'); }
   }
@@ -178,12 +221,14 @@ const Weap = (() => {
     sniper:  { body: 22, wheel: 6, driver: [25, 3.2], gunner: [20, 5],  push: 5 },
     magnum:  { body: 16, wheel: 8, driver: [18, 2.5], gunner: [14, 4],  push: 9 },
     taser:   { body: 5,  wheel: 5, driver: [6, 1],    gunner: [5, 2],   push: .5, stun: 2 },
+    cryo:    { body: 6,  wheel: 6, driver: [6, .8],   gunner: [5, 1.5], push: .5, frz: 3 },
     shotgun: { body: 3,  wheel: 2, driver: [4, .8],   gunner: [3, 1.5], push: 2.2 },
   };
   function bulletHit(shooter, r, type, d) {
     if (!r.car) { if (r.zone === 'ground') puff(...r.point); return; }
-    const B = BULLET[type], h = { by: shooter.id, v: v3.add(v3.mul(d, B.push), [0, B.push * .3, 0]), why: type === 'sniper' ? 'SNIPED' : type === 'shotgun' ? 'BLASTED' : type === 'taser' ? 'TASERED' : 'SHOT' };
+    const B = BULLET[type], h = { by: shooter.id, v: v3.add(v3.mul(d, B.push), [0, B.push * .3, 0]), why: type === 'sniper' ? 'SNIPED' : type === 'shotgun' ? 'BLASTED' : type === 'taser' ? 'TASERED' : type === 'cryo' ? 'FROZEN SOLID' : 'SHOT' };
     if (B.stun) h.stun = B.stun;
+    if (B.frz) h.frz = B.frz;
     if (r.zone === 'wheel') { h.d = B.wheel; h.pop = [r.wheel]; }
     else if (r.zone === 'driver') { h.d = B.driver[0]; h.ko = B.driver[1]; }
     else if (r.zone === 'gunner') { h.d = B.gunner[0]; h.coko = B.gunner[1]; }
@@ -202,7 +247,7 @@ const Weap = (() => {
     const dir = v3.norm(v3.sub(at, from));
     if (car === G.follow || Math.hypot(car.x - G.eye[0], car.z - G.eye[2]) < 90) SFX[g.type]();
     if (car === G.follow) G.shake = Math.max(G.shake, g.type === 'rpg' || g.type === 'sniper' ? .3 : .12);
-    if (g.type === 'pistol' || g.type === 'sniper' || g.type === 'magnum' || g.type === 'taser') {
+    if (g.type === 'pistol' || g.type === 'sniper' || g.type === 'magnum' || g.type === 'taser' || g.type === 'cryo') {
       const sp = g.type === 'pistol' ? .008 : g.type === 'magnum' ? .004 : 0;
       const dd = v3.norm(v3.add(d, [rnd(-sp, sp), rnd(-sp, sp), rnd(-sp, sp)]));
       const r = ray(o, dd, G0.range, car);
@@ -221,6 +266,10 @@ const Weap = (() => {
     } else if (g.type === 'grenade') {
       const hz = [at[0] - from[0], 0, at[2] - from[2]], hd = Math.hypot(hz[0], hz[2]) || 1, T = Math.max(.35, hd / 34);
       shell({ kind: 'grenade', p: from, v: [hz[0] / T, (at[1] - from[1] + .5 * 20 * T * T) / T, hz[2] / T], by: car.id, real: true });
+    } else if (g.type === 'mortar') { // a tall lob that bursts above the target
+      const hz = [at[0] - from[0], 0, at[2] - from[2]], hd = Math.hypot(hz[0], hz[2]) || 1, T = Math.max(1.3, hd / 38 + .9);
+      shell({ kind: 'mortar', p: from, v: [hz[0] / T, (at[1] + 9 - from[1] + .5 * 26 * T * T) / T, hz[2] / T], by: car.id, real: true, aimY: at[1] });
+      smoke(from, [0, 1, 0], 6);
     } else if (g.type === 'rpg') {
       shell({ kind: 'rocket', p: from, v: v3.mul(dir, 70), by: car.id, real: true });
       smoke(from, v3.mul(dir, -1), 8);
@@ -237,16 +286,16 @@ const Weap = (() => {
     return true;
   }
   const r1 = v => Math.round(v * 10) / 10;
-  const BSPEED = { pistol: 240, magnum: 260, sniper: 480, shotgun: 200, taser: 120 };
+  const BSPEED = { pistol: 240, magnum: 260, sniper: 480, shotgun: 200, taser: 120, cryo: 130 };
   function bullet(a, b, type, onHit) {
     const T = v3.len(v3.sub(b, a)) / BSPEED[type];
     W.bullets.push({ a, b, t: 0, T, type, onHit });
     send({ k: 'bullet', a: a.map(r1), b: b.map(r1), type });
   }
   function tracer(a, b, col, w, life) { W.tracers.push({ a, b, col, w, life }); send({ k: 'shot', a: a.map(r1), b: b.map(r1), col, w, life }); }
-  const LIFE = { grenade: 1.7, rocket: 2.6, flare: 3, net: 3, sticky: 6 };
-  const GRAV = { grenade: 20, rocket: 0, flare: 6, net: 10, sticky: 14 };
-  function shell(s) { W.shells.push({ ...s, life: LIFE[s.kind] }); send({ k: 'shell', kind: s.kind, p: s.p.map(r1), v: s.v.map(r1), by: s.by }); }
+  const LIFE = { grenade: 1.7, rocket: 2.6, flare: 3, net: 3, sticky: 6, mortar: 6, bomblet: 3 };
+  const GRAV = { grenade: 20, rocket: 0, flare: 6, net: 10, sticky: 14, mortar: 26, bomblet: 22 };
+  function shell(s) { W.shells.push({ ...s, life: LIFE[s.kind] }); send({ k: 'shell', kind: s.kind, p: s.p.map(r1), v: s.v.map(r1), by: s.by, ay: s.aimY !== undefined ? r1(s.aimY) : undefined }); }
   function smoke(p, d, n) { for (let k = 0; k < n; k++) G.particles.push({ x: p[0], y: p[1], z: p[2], vx: d[0] * 6 + rnd(-2, 2), vy: d[1] * 6 + rnd(0, 2), vz: d[2] * 6 + rnd(-2, 2), life: .8, max: .8, col: '#d8d8d8', s: .6, g: -1, grow: 2 }); }
 
   // something blew up at P (the shooter's machine decides the damage)
@@ -269,6 +318,7 @@ const Weap = (() => {
     car.koT = Math.max(0, (car.koT || 0) - dt); car.cokoT = Math.max(0, (car.cokoT || 0) - dt);
     car.aimHold = Math.max(0, (car.aimHold || 0) - dt);
     car.stunT = Math.max(0, (car.stunT || 0) - dt); car.netT = Math.max(0, (car.netT || 0) - dt);
+    car.frzT = Math.max(0, (car.frzT || 0) - dt); car.splatT = Math.max(0, (car.splatT || 0) - dt);
     if (!car.alive || car.finished) { car.aiming = false; return; }
     if (car.fireT > 0) { car.fireT -= dt; damage(car, 11 * dt, 'BURNT TO A CRISP'); }
     car.dazeT = Math.max(0, car.dazeT - dt); car.coatT = Math.max(0, car.coatT - dt);
@@ -321,6 +371,17 @@ const Weap = (() => {
         if (s.life <= 0 || s.p[1] < G.world.track.minY - 40) s.dead = true;
         continue;
       }
+      if (s.kind === 'mortar') {
+        G.particles.push({ x: s.p[0], y: s.p[1], z: s.p[2], vx: 0, vy: .3, vz: 0, life: .5, max: .5, col: '#bdbdbd', s: .4, g: -1, grow: 1.5 });
+        const gy0 = G.world.groundAt(s.p[0], s.p[2]), above = s.p[1] - (isFinite(gy0) ? gy0 : (s.aimY ?? s.p[1] - 20));
+        if (s.v[1] < 0 && (above < 11 || s.life < 2.5)) { // burst into bomblets
+          s.dead = true; boom(s.p[0], s.p[1], s.p[2], '#ffd23a', 10); SFX.pistol();
+          for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + rnd(0, 1), sp = rnd(4, 8); W.shells.push({ kind: 'bomblet', p: s.p.slice(), v: [s.v[0] * .5 + Math.cos(a) * sp, s.v[1] * .3, s.v[2] * .5 + Math.sin(a) * sp], by: s.by, real: s.real, life: LIFE.bomblet }); }
+          continue;
+        }
+        if (s.life <= 0 || s.p[1] < G.world.track.minY - 40) s.dead = true;
+        continue;
+      }
       if (s.kind === 'rocket') {
         G.particles.push({ x: s.p[0], y: s.p[1], z: s.p[2], vx: rnd(-.5, .5), vy: .5, vz: rnd(-.5, .5), life: .6, max: .6, col: '#d0d0d0', s: .6, g: -1, grow: 1.8 });
         G.particles.push({ x: s.p[0], y: s.p[1], z: s.p[2], vx: 0, vy: 0, vz: 0, life: .08, max: .08, col: '#ffb02a', s: .5, emis: 1 });
@@ -329,13 +390,15 @@ const Weap = (() => {
       const gy = G.world.groundAt(s.p[0], s.p[2]);
       if (isFinite(gy) && s.p[1] < gy + .25 && s.p[1] > gy - 3) {
         if (s.kind === 'grenade') { s.p[1] = gy + .25; s.v = [s.v[0] * .55, Math.abs(s.v[1]) * .45, s.v[2] * .55]; if (Math.abs(s.v[1]) > 2) SFX.tick(); }
+        else if (s.kind === 'mortar') {}
         else boomIt = true;
       }
-      for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && touches(c, s.p, s.kind === 'grenade' ? 1 : .4)) boomIt = true;
+      for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && touches(c, s.p, s.kind === 'grenade' || s.kind === 'bomblet' ? 1 : .4)) boomIt = true;
       if (s.p[1] < G.world.track.minY - 40) { s.dead = true; continue; }
       if (boomIt) {
         s.dead = true;
         if (s.kind === 'grenade') blast(s.p, 8, 30, 15, s.by, 'GRENADED', s.real);
+        else if (s.kind === 'bomblet') blast(s.p, 5.5, 17, 10, s.by, 'MORTARED', s.real);
         else blast(s.p, 9, 42, 24, s.by, 'ROCKETED', s.real);
       }
     }
@@ -343,7 +406,8 @@ const Weap = (() => {
     for (const d of W.debris) {
       d.v[1] -= 22 * dt; d.p = v3.add(d.p, v3.mul(d.v, dt)); d.r = v3.add(d.r, v3.mul(d.w, dt)); d.life -= dt;
       const g = G.world.groundAt(d.p[0], d.p[2]);
-      if (isFinite(g) && d.p[1] < g + d.s[1] / 2 && d.p[1] > g - 2) { d.p[1] = g + d.s[1] / 2; d.v = [d.v[0] * .6, Math.abs(d.v[1]) * .3, d.v[2] * .6]; d.w = v3.mul(d.w, .6); }
+      const hh = d.wheel ? .45 : d.s[1] / 2;
+      if (isFinite(g) && d.p[1] < g + hh && d.p[1] > g - 2) { d.p[1] = g + hh; const k = d.wheel ? .92 : .6; d.v = [d.v[0] * k, Math.abs(d.v[1]) * .35, d.v[2] * k]; if (!d.wheel) d.w = v3.mul(d.w, .6); }
     }
     W.debris = W.debris.filter(d => d.life > 0 && d.p[1] > G.world.track.minY - 60);
     const racing = G.phase === 'race' || G.phase === 'countdown' || G.phase === 'results';
@@ -377,7 +441,7 @@ const Weap = (() => {
     switch (e.k) {
       case 'hit': { const c = G.cars[e.car]; if (c && c.local && e.h && typeof e.h === 'object') applyHit(c, e.h); break; }
       case 'shell':
-        if (arr3(e.p) && arr3(e.v) && LIFE[e.kind]) { W.shells.push({ kind: e.kind, p: e.p, v: e.v, life: LIFE[e.kind], real: false, by: typeof e.by === 'number' ? e.by : -1 }); (SFX[e.kind === 'rocket' ? 'rpg' : e.kind] || SFX.grenade)(); }
+        if (arr3(e.p) && arr3(e.v) && LIFE[e.kind]) { W.shells.push({ kind: e.kind, p: e.p, v: e.v, life: LIFE[e.kind], real: false, by: typeof e.by === 'number' ? e.by : -1 }); (SFX[e.kind === 'rocket' ? 'rpg' : e.kind] || SFX.grenade)(); if (e.kind === 'mortar' && W.shells.length) W.shells[W.shells.length - 1].aimY = Number.isFinite(e.ay) ? e.ay : undefined; }
         break;
       case 'bullet':
         if (arr3(e.a) && arr3(e.b) && BSPEED[e.type]) { W.bullets.push({ a: e.a, b: e.b, t: 0, T: v3.len(v3.sub(e.b, e.a)) / BSPEED[e.type], type: e.type }); if (Math.hypot(e.a[0] - G.eye[0], e.a[2] - G.eye[2]) < 90) (SFX[e.type] || SFX.pistol)(); }
@@ -413,7 +477,7 @@ const Weap = (() => {
       if (u < .4) { const wh = WHEELS[Math.random() * 4 | 0]; P = v3.add(tg.pos, qrot(tg.q, [wh[0], wh[1] - .1, wh[2]])); }
       else if (u < .6) P = v3.add(tg.pos, qrot(tg.q, crewHeads(tg)[0]));
       else P = v3.add(tg.pos, [0, .3, 0]);
-      P = v3.add(P, v3.mul(tg.vel, v3.len(v3.sub(P, from)) / ({ rpg: 70, grenade: 34, flare: 55, net: 42, sticky: 46 }[g.type] || BSPEED[g.type] || 300)));
+      P = v3.add(P, v3.mul(tg.vel, v3.len(v3.sub(P, from)) / ({ rpg: 70, grenade: 34, flare: 55, net: 42, sticky: 46, mortar: 30 }[g.type] || BSPEED[g.type] || 300)));
       const err = bd * (g.type === 'sniper' ? .006 : .02) * (1.6 - a.caution);
       P = v3.add(P, [rnd(-err, err), rnd(-err, err), rnd(-err, err)]);
       out.fire = true; out.o = from; out.d = v3.norm(v3.sub(P, from)); out.aimPt = P;
@@ -431,9 +495,10 @@ const Weap = (() => {
       const f = Math.min(1, b.t / b.T), d = v3.sub(b.b, b.a), l = v3.len(d), P = v3.add(b.a, v3.mul(d, f));
       const tail = Math.min(b.type === 'sniper' ? 9 : 4, l * f), Q = v3.sub(P, v3.mul(d, tail / (l || 1))), m = v3.mul(v3.add(P, Q), .5);
       const R = M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))));
-      const col = b.type === 'taser' ? '#9fe7ff' : b.type === 'sniper' ? '#ffffff' : '#ffe08a';
+      const col = b.type === 'cryo' ? '#bfefff' : b.type === 'taser' ? '#9fe7ff' : b.type === 'sniper' ? '#ffffff' : '#ffe08a';
       GL.draw('box', M4.mul(R, M4.S(.07, .07, tail)), col, .55, 1, 0, false);
-      GL.draw('sphere', M4.mul(M4.T(...P), M4.chain(M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.13, .13, .42))), b.type === 'taser' ? '#bff4ff' : '#e8c068', 1, .7, 4, false);
+      GL.draw('sphere', M4.mul(M4.T(...P), M4.chain(M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.13, .13, .42))), b.type === 'taser' || b.type === 'cryo' ? '#bff4ff' : '#e8c068', 1, .7, 4, false);
+      if (b.type === 'cryo') GL.draw('sphere', M4.TRS(...P, 0, .7, .7, .7), '#9fe7ff', .45, 1, 0, false);
     }
     for (const s of W.shells) {
       if (s.kind === 'flare') { GL.draw('sphere', M4.TRS(...s.p, 0, .5, .5, .5), '#ff3b2f', 1, 1, 0, false); continue; }
@@ -445,6 +510,13 @@ const Weap = (() => {
       if (s.kind === 'sticky') {
         GL.draw('sphere', M4.TRS(...s.p, 0, .7, .5, .7), '#2a2d33', 1, 0, 4);
         GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .3, s.p[2], 0, .22, .22, .22), '#ff3b2f', 1, (G.clock * (s.life < 1 && s.stuck ? 12 : 4) | 0) % 2 ? 1 : .1, 0);
+        continue;
+      }
+      if (s.kind === 'bomblet') { GL.draw('sphere', M4.TRS(...s.p, 0, .45, .45, .45), '#2a2d33', 1, 0, 4); GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .2, s.p[2], 0, .2, .2, .2), '#ff3b2f', 1, (G.clock * 10 | 0) % 2 ? 1 : .1, 0); continue; }
+      if (s.kind === 'mortar') {
+        const d = v3.norm(s.v), R = M4.chain(M4.T(...s.p), M4.RY(Math.atan2(d[0], d[2])), M4.RX(Math.PI / 2 - Math.atan2(d[1], Math.hypot(d[0], d[2]))));
+        GL.draw('cyl', M4.mul(R, M4.S(.45, 1, .45)), '#3a4a2e', 1, 0, 4); GL.draw('sphere', M4.mul(R, M4.TRS(0, .5, 0, 0, .45, .5, .45)), '#3a4a2e', 1, 0, 4);
+        for (let k = 0; k < 4; k++) GL.draw('box', M4.mul(R, M4.chain(M4.RY(k * Math.PI / 2), M4.TRS(.25, -.5, 0, 0, .3, .4, .04))), '#8a8f98', 1, 0, 4);
         continue;
       }
       if (s.kind === 'grenade') GL.draw('sphere', M4.TRS(...s.p, 0, .55, .45, .55), '#4a6b3a', 1, (G.clock * 8 | 0) % 2 ? .6 : 0, 4);
@@ -465,11 +537,25 @@ const Weap = (() => {
     for (const c of G.cars) { // nets draped over cars, sparks off stunned engines
       if (!c.alive) continue;
       if (c.netT > 0) { const B = M4.chain(M4.T(...c.pos), M4.fromQuat(c.q, 0, 0, 0)); for (let k = -3; k <= 3; k++) { GL.draw('box', M4.mul(B, M4.TRS(k * .38, .95, 0, 0, .05, .05, 4.8)), '#c9b98f', 1, 0, 0, false); GL.draw('box', M4.mul(B, M4.TRS(0, .95, k * .7, 0, 2.5, .05, .05)), '#c9b98f', 1, 0, 0, false); } }
+      if (c.frzT > 0) { // a block of ice round the car
+        const B = M4.chain(M4.T(...c.pos), M4.fromQuat(c.q, 0, 0, 0)), f = Math.min(1, c.frzT * 2);
+        GL.draw('box', M4.mul(B, M4.TRS(0, .35, 0, 0, 2.5 * f + .1, 1.7 * f, 5 * f)), '#bfe9ff', .38, .25, GL.MAT.GLOSS, false);
+        for (let k = 0; k < 7; k++) GL.draw('cone', M4.mul(B, M4.chain(M4.T(Math.sin(k * 2.4) * 1.1, .9 + (k % 3) * .2, Math.cos(k * 1.7) * 2), M4.RZ(Math.sin(k) * .6), M4.S(.35 * f, .9 * f, .35 * f))), '#e8f8ff', .8, .3, 4, false);
+        if (Math.random() < .3) G.particles.push({ x: c.x + rnd(-1, 1), y: c.y + 1, z: c.z + rnd(-2, 2), vx: 0, vy: -.5, vz: 0, life: .6, max: .6, col: '#e8f8ff', s: .15, emis: .5 });
+      }
+      if (c.splatT > 0) { // splats of paint on the bodywork
+        const B = M4.chain(M4.T(...c.pos), M4.fromQuat(c.q, 0, 0, 0));
+        for (let k = 0; k < 6; k++) GL.draw('sphere', M4.mul(B, M4.TRS(Math.sin(k * 2.1) * .7, .55 + (k % 2) * .25, Math.cos(k * 1.3) * 1.7, k, .9, .14, .7)), '#ff3bd4', 1, .1, 4);
+      }
       if (c.stunT > 0 && Math.random() < .5) { const P = v3.add(c.pos, qrot(c.q, [rnd(-.8, .8), .6, rnd(1, 2)])); G.particles.push({ x: P[0], y: P[1], z: P[2], vx: rnd(-3, 3), vy: rnd(1, 3), vz: rnd(-3, 3), life: .2, max: .2, col: '#9fe7ff', s: .12, emis: 1 }); }
     }
-    for (const d of W.debris) GL.draw('box', M4.chain(M4.T(...d.p), M4.RX(d.r[0]), M4.RY(d.r[1]), M4.RZ(d.r[2]), M4.S(...d.s)), d.col, Math.min(1, d.life), 0, 4);
+    for (const d of W.debris) {
+      const R = M4.chain(M4.T(...d.p), M4.RY(d.r[1]), M4.RX(d.r[0]), M4.RZ(d.r[2]));
+      if (d.wheel) { GL.draw('cyl', M4.mul(R, M4.S(.9, .45, .9)), '#15171c', 1, 0, 4); GL.draw('cyl', M4.mul(R, M4.S(.6, .5, .6)), '#c4ccd8', 1, 0, 4); }
+      else GL.draw('box', M4.mul(R, M4.S(...d.s)), d.col, 1, 0, 4);
+    }
   }
 
   function boomNet(P) { boom(P[0], P[1], P[2], '#ff8a1f', 30); SFX.boom(); send({ k: 'boom', p: P.map(r1) }); }
-  return { W, arm, give, step, frame, draw, ai, onEvent, hit, applyHit, damage, reset, flush, fire, ray, gunPos, boomNet };
+  return { W, partDebris, loseWheel, PART_OK, arm, give, step, frame, draw, ai, onEvent, hit, applyHit, damage, reset, flush, fire, ray, gunPos, boomNet };
 })();

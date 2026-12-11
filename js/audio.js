@@ -73,6 +73,9 @@ const SFX = (() => {
     gun() { noise(.05, .12, 3000); tone(140, .04, 'square', .05, 80); },
     splat() { noise(.12, .12, 900); tone(300, .1, 'sine', .08, 120); },
     harpoon() { tone(900, .3, 'sawtooth', .07, 180); noise(.2, .1, 1800); },
+    claw() { tone(140, .5, 'sawtooth', .07, 70); noise(.2, .15, 1500, .3); },
+    cryo() { tone(2400, .35, 'sine', .07, 600); noise(.3, .15, 7000); },
+    mortar() { noise(.35, .35, 700); tone(70, .35, 'sine', .25, 35); },
     pop() { noise(.3, .35, 2400); tone(500, .3, 'sine', .1, 60); },
     launch() { noise(.6, .4, 1600); tone(80, .6, 'sine', .35, 30); tone(300, .5, 'triangle', .08, 1400, .05); },
     horn(style) {
