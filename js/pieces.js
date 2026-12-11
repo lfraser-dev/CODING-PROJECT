@@ -387,7 +387,7 @@ class World {
     }
     // inside the spinning tube: its wall is solid all the way round
     if (inf && inf.p.spin >= 0 && !inf.gap) {
-      const p = inf.p, R = p.E + .9, vy = y - (p.y + 1), rd = Math.hypot(inf.lat, vy);
+      const p = inf.p, R = T.tubeR(p), vy = y - (p.y + 1), rd = Math.hypot(inf.lat, vy);
       if (rd > R && rd < R + 4) {
         const ux = p.tz, uz = -p.tx, k = 1 / rd;
         return { nx: -(inf.lat * ux) * k, ny: -vy * k, nz: -(inf.lat * uz) * k, pen: rd - R };
@@ -890,7 +890,7 @@ class World {
         }
       }
       if (sp >= 0 && (i - T.spins[sp].i0) % 5 === 0) { // the tube's rings: a hoop of panels around the road
-        const p = a, Rr = p.E + 1.5, K = 24, seg = 2 * Math.PI * Rr / K + .1, n = [p.tz, 0, -p.tx], t = [p.tx, 0, p.tz];
+        const p = a, Rr = T.tubeR(p) + .6, K = 28, seg = 2 * Math.PI * Rr / K + .1, n = [p.tz, 0, -p.tx], t = [p.tx, 0, p.tz];
         for (let k = 0; k < K; k++) {
           const ang = (k + .5) / K * Math.PI * 2, c = Math.cos(ang), sn = Math.sin(ang);
           const rad = [n[0] * c, sn, n[2] * c], tan = [-n[0] * sn, c, -n[2] * sn];

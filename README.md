@@ -151,6 +151,8 @@ The tracks start empty: no obstacles until players build them. They're all big a
 
 The tracks:
 
+The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds up smoothly from the entrance and eases off before the exit, so the road joins it without a step.
+
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
 - **The Big Drop**: starts way up high, with three cliff drops, an icy bobsled, a log roller and the spinning tube
@@ -180,8 +182,12 @@ Every track has three hovering grandstands on thrusters beside the road, full of
 
 ## Sound
 
-Everything you hear is made live in the browser, with no sound files. The engine has gears: the revs climb, drop on each upshift and climb again, the note opens up when you're on the throttle, and you hear the tyres squeal when you slide and the wind at speed. Crashes are a thump, a crunch of metal and bits rattling away, scaled by how hard you hit. Near a grandstand you hear the crowd murmur, and it swells into cheers and whistles as cars go past. The music is a short loop played by a little synth band: calm in the menus and garage, with drums and an arpeggio once the race starts. **N** turns the music off and on, **B** mutes everything, and there are buttons for both on the main menu. Your choice is remembered.
+The engine, crashes, horns and the rev at the start use recorded sounds (in `audio/`, about 125 KB in all, loaded in the background); everything else is made live in the browser, and the made-up versions stand in until the recordings arrive. The engine is two recorded loops, a low one and a high, race-car one, pitched with the revs and crossfaded as they rise. It has gears: the revs climb, drop on each upshift and climb again, the note opens up when you're on the throttle, and you hear the tyres squeal when you slide and the wind at speed. Crashes are a thump, a crunch of metal and bits rattling away, scaled by how hard you hit. Near a grandstand you hear the crowd murmur, and it swells into cheers and whistles as cars go past. The music is a short loop played by a little synth band: calm in the menus and garage, with drums and an arpeggio once the race starts. **N** turns the music off and on, **B** mutes everything, and there are buttons for both on the main menu. Your choice is remembered.
 
 ## Balance
 
 Traps and guns are tuned with a headless simulator that plays hundreds of AI-only races and counts what each trap and gun does: how often a pass through a trap wrecks a car, the damage per pass, each gun's hit rate, damage per shot and kills. The first run showed traps were far too weak (89% of cars finished every race and most traps never wrecked anyone), so the deadly traps now do much more damage, spikes and shredders grab your tyres and slow you right down, knock-back traps hit 45% harder, trapdoors stay open longer and cannonballs fly faster. Guns that rarely hit got bigger hit areas, and weak guns do more damage.
+
+## Sound credits
+
+Recorded sounds from Pixabay (Pixabay Content License): car crash and car honk by Dragon Studio, car horn by Universfield, engine roaring by Dragon Studio, and "auto5" and "crash scene during Le Mans" by freesound_community. They were trimmed, made mono and the engine ones turned into seamless loops.

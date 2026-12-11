@@ -195,9 +195,12 @@ function buildTrack(def) {
     for (let k = i; k <= e; k++) S[k].spin = T.spins.length;
     T.spins.push(sp);
   }
-  T.spinPhi = t => .34 * Math.sin(t * 1.1);
+  T.SPIN_MAX = .55;
+  T.spinPhi = t => T.SPIN_MAX * Math.sin(t * 1.25);   // rocks about 31 degrees each way
   // the floor twists: full tilt in the middle, none at either end, so both ends always line up with the road
-  T.spinBank = (p, t) => { const sp = T.spins[p.spin], u = (p.i - sp.i0) / Math.max(1, sp.i1 - sp.i0); return -Math.sin(T.spinPhi(t)) * Math.sin(Math.PI * u); };
+  // the twist eases in over the first 40% and out over the last 40% (smoothly, with no kink at the joins), full tilt in between
+  T.spinBank = (p, t) => { const sp = T.spins[p.spin], u = (p.i - sp.i0) / Math.max(1, sp.i1 - sp.i0), e = Math.max(0, Math.min(1, u / .4, (1 - u) / .4)); return -Math.sin(T.spinPhi(t)) * e * e * (3 - 2 * e); };
+  T.tubeR = p => p.E / Math.cos(T.SPIN_MAX) + .9;   // wide enough that the tilted floor's edges stay inside
   // log rollers: a giant drum lying along the road, spinning; you drive along its top
   T.rollers = [];
   for (let i = 0; i < N; i++) if (S[i].roller >= 0 && (i === 0 || S[i - 1].roller < 0)) {

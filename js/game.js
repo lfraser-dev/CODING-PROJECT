@@ -1042,7 +1042,7 @@ function updateCamera(dt, aspect) {
       } else {                                            // the driver's seat
         const fw = v3.mul(G.sFw, back);
         up = G.sUp;
-        eye = v3.add(f.pos, qrot(f.q, [-st.x, st.y + 1.0 * st.sc + .08, st.z + .1]));
+        eye = v3.add(f.pos, qrot(f.q, cockpitEye(f)));
         look = v3.add(eye, v3.sub(v3.mul(fw, 10), v3.mul(up, .55)));
         fov = 74 + Math.min(10, sp * .2); G.fpMode = back > 0 ? 'car' : null;
       }

@@ -5,6 +5,34 @@
 const SFX = (() => {
   let ac = null, master, comp, sfxBus, engBus, crowdBus, musicBus, noiseBuf, crunchCurve;
   const E = {};            // engine nodes
+  // recorded sounds (in /audio): loaded once, and the made-up versions fill in until they arrive or if they can't load
+  const BUF = {}, LOOPS = { engine_low: [.12, 4.12], engine_high: [.12, 3.32] };
+  function loadSamples() {
+    const v = (window.BUILD || '1');
+    for (const name of ['engine_low', 'engine_high', 'crash', 'horn', 'horn_long', 'rev']) {
+      fetch('audio/' + name + '.mp3?v=' + v).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+        .then(a => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)))
+        .then(b => { BUF[name] = b; if (name.startsWith('engine')) startSampleEngine(); })
+        .catch(() => { /* keep the synth */ });
+    }
+  }
+  function play(name, vol = 1, rate = 1, delay = 0, bus = sfxBus) {
+    if (!ac || !BUF[name]) return false;
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = BUF[name]; s.playbackRate.value = rate; g.gain.value = vol;
+    s.connect(g); g.connect(bus); s.start(now() + delay); return true;
+  }
+  // the recorded engine: a low and a high loop, pitched with the revs and crossfaded between
+  function startSampleEngine() {
+    if (E.smp || !BUF.engine_low || !BUF.engine_high) return;
+    E.smp = {};
+    E.smpF = ac.createBiquadFilter(); E.smpF.type = 'lowpass'; E.smpF.frequency.value = 3000; E.smpF.Q.value = .7;
+    E.smpOut = ac.createGain(); E.smpOut.gain.value = 0; E.smpF.connect(E.smpOut); E.smpOut.connect(engBus);
+    for (const name of ['engine_low', 'engine_high']) {
+      const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = BUF[name]; src.loop = true;
+      [src.loopStart, src.loopEnd] = LOOPS[name]; g.gain.value = 0; src.connect(g); g.connect(E.smpF); src.start(now(), LOOPS[name][0]);
+      E.smp[name] = { src, g };
+    }
+  }
   const C = {};            // crowd nodes
   const prefs = (() => { try { return JSON.parse(localStorage.getItem('rw-sound') || '{}'); } catch (e) { return {}; } })();
   let musicOn = prefs.music !== false, allOn = prefs.all !== false;
@@ -22,7 +50,7 @@ const SFX = (() => {
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     crunchCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; crunchCurve[i] = Math.tanh(x * 3.5); }
-    buildEngine(); buildCrowd();
+    buildEngine(); buildCrowd(); loadSamples();
   }
   const now = () => ac.currentTime;
   function loopNoise(dest) { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.connect(dest); s.start(); return s; }
@@ -60,7 +88,17 @@ const SFX = (() => {
     for (const { o, mul } of E.oscs) o.frequency.setTargetAtTime(base * mul, t, .03);
     E.lfo.frequency.setTargetAtTime(base * .5, t, .03);
     E.filt.frequency.setTargetAtTime(380 + rpm * 900 + th * 1300, t, .05);
-    E.out.gain.setTargetAtTime(on ? (.12 + rpm * .1) * (.55 + th * .45) * Math.min(1, on) : 0, t, .06);
+    const loud = on ? (.12 + rpm * .1) * (.55 + th * .45) * Math.min(1, on) : 0;
+    if (E.smp) { // recorded engine on top, the synth underneath just for a bit of growl
+      const hi = Math.max(0, Math.min(1, (rpm - .5) / .4)), hs = hi * hi * (3 - 2 * hi);
+      E.smp.engine_low.src.playbackRate.setTargetAtTime((.62 + rpm * .75) * dip, t, .04);
+      E.smp.engine_high.src.playbackRate.setTargetAtTime((.55 + rpm * .6) * dip, t, .04);
+      E.smp.engine_low.g.gain.setTargetAtTime(1 - hs * .85, t, .08);
+      E.smp.engine_high.g.gain.setTargetAtTime(hs * .9, t, .08);
+      E.smpF.frequency.setTargetAtTime(1400 + th * 3500 + rpm * 1500, t, .06);
+      E.smpOut.gain.setTargetAtTime(on ? (.55 + rpm * .35) * (.6 + th * .4) * Math.min(1, on) : 0, t, .06);
+      E.out.gain.setTargetAtTime(loud * .3, t, .06);
+    } else E.out.gain.setTargetAtTime(loud, t, .06);
     E.skid.gain.setTargetAtTime(on ? Math.min(.35, slip * .4) : 0, t, .05);
     E.skidF.frequency.setTargetAtTime(1100 + slip * 700 + Math.random() * 200, t, .05);
     E.wind.gain.setTargetAtTime(on ? Math.max(0, (v - 15) / 40) * .18 : 0, t, .2);
@@ -161,15 +199,15 @@ const SFX = (() => {
     toggleAll() { allOn = !allOn; save(); if (ac) master.gain.setTargetAtTime(allOn ? .8 : 0, now(), .05); return allOn; },
     get musicOn() { return musicOn; }, get allOn() { return allOn; },
     beep() { tone(520, .15, 'square', .1); },
-    go() { tone(880, .35, 'square', .12); tone(1320, .35, 'square', .06, null, .05); },
+    go() { tone(880, .35, 'square', .12); tone(1320, .35, 'square', .06, null, .05); play('rev', .7, 1, .05, engBus); },
     pick() { tone(660, .08, 'triangle', .15); tone(990, .12, 'triangle', .12, null, .06); },
     hover() { tone(1200, .03, 'triangle', .04); },
     place() { thump(.5); noise(.1, .12, 2000); clank(.4, .02); },
     nope() { tone(160, .15, 'sawtooth', .08, 110); },
-    boom() { thump(1.2); noise(1.1, .6, 2200, 0, 'lowpass', 1, sfxBus, 60); noise(.5, .25, 5000, .05, 'highpass', .7, sfxBus, 1500); rattle(.8, 6); },
+    boom() { play('crash', .9, .8); thump(1.2); noise(1.1, .6, 2200, 0, 'lowpass', 1, sfxBus, 60); noise(.5, .25, 5000, .05, 'highpass', .7, sfxBus, 1500); rattle(.8, 6); },
     fall() { tone(700, .9, 'triangle', .12, 90); noise(.9, .08, 700, 0, 'bandpass', 2); },
     cannon() { thump(.9); noise(.35, .35, 900); },
-    crash(k = .5) { k = Math.min(1.4, k); thump(k); noise(.15 + k * .25, .25 + k * .3, 1800, 0, 'bandpass', 1.2, sfxBus, 300); clank(k); rattle(k, 2 + (k * 5 | 0)); },
+    crash(k = .5) { k = Math.min(1.4, k); if (k > .35 && play('crash', Math.min(1, .35 + k * .5), .85 + Math.random() * .3)) { thump(k * .6); rattle(k, 2); return; } thump(k); noise(.15 + k * .25, .25 + k * .3, 1800, 0, 'bandpass', 1.2, sfxBus, 300); clank(k); rattle(k, 2 + (k * 5 | 0)); },
     spring() { tone(200, .35, 'sine', .2, 900); tone(400, .2, 'triangle', .08, 1200, .05); },
     bump() { tone(300, .12, 'sine', .15, 600); thump(.3); },
     finish() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'square', .09, null, i * .08)); },
@@ -204,7 +242,7 @@ const SFX = (() => {
     cheer() { if (!ac) return; noise(1.6, .25, 1400, 0, 'bandpass', .8, crowdBus, 900); whistle(1); },
     horn(style) {
       if (style === 6) [659, 784, 880, 784, 659, 523].forEach((f, i) => tone(f, .16, 'triangle', .1, null, i * .16)); // ice cream van chime
-      else { tone(392, .35, 'square', .07); tone(494, .35, 'square', .06); }
+      else if (!play(style === 3 || style === 4 ? 'horn_long' : 'horn', .8)) { tone(392, .35, 'square', .07); tone(494, .35, 'square', .06); }
     },
   };
 })();

@@ -438,9 +438,13 @@ function drawWheel(base, car, i, r, wide) {
   const m = M4.chain(base, M4.T(wh[0] * 1.08, y, wh[2]), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
   if (!popped) GL.draw('cyl', M4.mul(m, M4.S(r * 2, wide, r * 2)), '#15171c');
   else for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.25), M4.T(r * 1.05, 0, 0), M4.S(.25, wide * .9, .35)), '#15171c'); // shredded rubber
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.25, wide + .03, r * 1.25)), popped ? '#7a808a' : '#2a2e36');
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.05, wide + .05, r * 1.05)), '#c4ccd8', 1, 0, 4);
-  for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.2566), M4.T(r * .3, 0, 0), M4.S(r * .6, wide + .08, .12)), '#8a93a3', 1, 0, 4);
+  if (!popped) for (let k = 0; k < 10; k++) GL.draw('box', M4.chain(m, M4.RY(k * .6283), M4.T(r * .99, 0, 0), M4.S(.06, wide * .92, r * .34)), '#22252b');   // tread blocks
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.5, wide + .02, r * 1.5)), popped ? '#7a808a' : '#2c3038');                     // sidewall
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.22, wide + .04, r * 1.22)), '#dfe5ee', 1, 0, GL.MAT.GLOSS);                    // rim lip
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.06, wide + .05, r * 1.06)), '#3a3f49', 1, 0, 4);                               // dark inside the rim
+  for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.2566), M4.T(r * .28, 0, 0), M4.S(r * .56, wide + .07, r * .22)), '#c9d0db', 1, 0, GL.MAT.GLOSS);
+  GL.draw('cyl', M4.mul(m, M4.S(r * .34, wide + .09, r * .34)), car.paint || car.color, 1, 0, GL.MAT.GLOSS);         // centre cap in the car's colour
+  if (r < .7) GL.draw('box', M4.chain(base, M4.T(wh[0] * 1.08 - Math.sign(wh[0]) * wide * .2, y + r * .35, wh[2] + r * .25), M4.S(.08, r * .42, r * .5)), '#e2262f', 1, .1, 4);   // brake caliper
 }
 
 // smooth car shells (built once): [z, centreY, halfHeight, halfWidth, topTaper]
@@ -508,7 +512,7 @@ function drawCar(car, world) {
   const C = (m, col, mat = 4, emis = 0) => GL.draw('cyl', m, col, 1, emis, mat);
   const style = car.style || 0, mesh = carMeshes()[style];
   const gold = paint === '#ffd23b';
-  if (car === G.follow && G.fpMode === 'car') { GL.draw(mesh.body, base, paint, 1, gold ? .25 : 0, GL.MAT.GLOSS); drawCrew(car, base); return; }   // in the driver's seat: the shell (seen from inside, only the bonnet shows) and the cockpit
+  if (car === G.follow && G.fpMode === 'car') { drawCrew(car, base); return; }   // in the driver's seat: just the cockpit (drawn with the crew), not the shell around your head
   GL.draw(mesh.body, base, paint, 1, gold ? .25 : 0, GL.MAT.GLOSS);
   if (mesh.glass) GL.draw(mesh.glass, base, '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
   if (style !== 5) B(P(0, -.36, 0, 1.7, .12, 3.6), black, 0);                    // underbody
@@ -534,6 +538,7 @@ function drawCar(car, world) {
   const brake = car.throttle < 0;
   const lights = (zf, zr, y, xs, w = .42) => {
     for (const s of [-1, 1]) {
+      B(P(s * xs, y, zf - .03, w + .1, .22, .07), chrome, GL.MAT.GLOSS); B(P(s * xs, y, zr + .03, w + .13, .2, .07), '#2a2d33', 4);
       B(P(s * xs, y, zf, w, .14, .08), '#fff8d6', 4, 1);
       GL.draw('sphere', P(s * xs, y, zf + .12, w * 1.5, .35, .2), '#fff2b0', .25, 1, 0, false);
       B(P(s * xs, y, zr, w + .05, .12, .08), '#ff2a2a', 4, brake ? 1 : .5);
@@ -633,6 +638,24 @@ function drawCar(car, world) {
       lights(2.25, -2.25, .1, .7, .36);
       for (let i = 0; i < 4; i++) drawWheel(base, car, i, .46, .5);
       break;
+    }
+  }
+  if (style !== 2 && style !== 5) { // shared detailing, placed from the body's own shape
+    const trim = shade(paint, .38), WH = car.wh || WHEELS, wr = style === 4 ? .8 : style === 1 ? .46 : style === 0 ? .42 : .46;
+    for (let i = 0; i < 4; i++) { // flared arches over each wheel
+      const wh = WH[i], sg = Math.sign(wh[0]), sh = shapeAt(style, wh[2]), yc = wh[1] - (car.rest || PH.REST) * .55 + wr * .9, ra = wr + .16;
+      for (let k = 0; k <= 6; k++) {
+        const a = k / 6 * Math.PI, zz = wh[2] + Math.cos(a) * ra, yy = yc + Math.sin(a) * ra;
+        if (yy > sh.cy + sh.hh - .05) continue;
+        B(M4.chain(base, M4.T(sg * (shapeAt(style, zz).hw + .03), yy, zz), M4.RX(-a + Math.PI / 2), M4.S(.12, .1, ra * .55)), trim, 4);
+      }
+    }
+    const zA = WH[0][2] - wr - .3, zB = WH[2][2] + wr + .3, sm = shapeAt(style, 0);
+    for (const sg of [-1, 1]) {
+      B(P(sg * (sm.hw + .02), sm.cy - sm.hh + .07, (zA + zB) / 2, .08, .12, zA - zB), trim, 4);                          // side skirt
+      if (style !== 4) B(P(sg * (sm.hw + .012), sm.cy + sm.hh * .28, 0, .015, .035, 3.4), shade(paint, 1.45), GL.MAT.GLOSS);   // pin stripe
+      const LK2 = carLook(style);
+      for (const dz of [-.66, .66]) { const z = LK2.door + dz, sd = shapeAt(style, z); if (!(car.dmg & (sg > 0 ? 8 : 16))) B(P(sg * (sd.hw + .006), sd.cy + sd.hh * .05, z, .01, sd.hh * 1.3, .025), shade(paint, .5), 0); }   // door shut lines
     }
   }
   if (car.boostT > 0) for (const s of [-1, 1]) {
