@@ -475,7 +475,7 @@ function updateRace(dt) {
       const why = G.world.deadlyAt(car.x, car.z, car.y, t);
       if (why) act({ c: 'dead', car: car.id, why });
       else if (car.y < G.world.track.minY - 30) act({ c: 'dead', car: car.id, why: 'FELL OFF' });
-      else if (car.downT > 5) act({ c: 'dead', car: car.id, why: 'FLIPPED' });
+      else if (car.downT > 6) act({ c: 'dead', car: car.id, why: 'FLIPPED' });   // the car tries to roll itself back over first
       else if (G.world.track.at(Math.floor(car.x / CELL), Math.floor(car.z / CELL)) === 'F') act({ c: 'fin', car: car.id, time: G.raceT });
     }
   }

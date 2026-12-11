@@ -64,7 +64,7 @@ Cars have health now. Most traps hurt you instead of killing you outright, and w
 - **Dazed**: big hits and harpoons make the steering wobble.
 - **Bits fall off**: big hits knock parts off the side that got hit: bumpers, the bonnet (you can see the engine), the doors (you can see the seats) and the mirrors all fly off and bounce down the road. Badly damaged cars can lose a whole wheel, which rolls away while that corner drags on its hub. You start smoking, then you catch fire. At zero health you're wrecked and your crew goes flying.
 
-The Crusher, Pits, Trapdoors and falling off still kill you outright.
+The Crusher, Pits, Trapdoors and falling off still kill you outright. If you end up on your roof or your side, the car hops and rolls itself back onto its wheels after a second.
 
 ## Scoring and coins
 

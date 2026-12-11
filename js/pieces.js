@@ -42,7 +42,7 @@ const PIECES = {
 };
 const MAX_PIECES = 22;
 // pieces you drive on (height above their base at 0..1 along them)
-const RAMPY = { ramp: u => u * 2.6, megaramp: u => 6.5 * Math.pow(u, 1.7), bridge: (u, p) => .35 + (p.by1 == null ? u * 2.4 : 0), launcher: () => .3 };
+const RAMPY = { wall: () => 3.3, wall2: () => 3.3, ramp: u => u * 2.6, megaramp: u => 6.5 * Math.pow(u, 1.7), bridge: (u, p) => .35 + (p.by1 == null ? u * 2.4 : 0), launcher: () => .3 };
 
 let _pid = 1;
 const gameClock = () => (window.G ? G.clock : performance.now() / 1000);
@@ -269,10 +269,14 @@ class World {
     }
     return h;
   }
+  // the slope under a point. Samples that fall off the edge (or up a sheer step) are ignored, so the road's edge
+  // never looks like a wall: before, the ground far below the island made the edge a near-vertical slope that shoved cars about
   normalAt(x, z) {
-    const e = .7, T = this.track;
-    const g = (a, b) => { const v = this.groundAt(a, b); return isFinite(v) ? v : T.height(a, b); };
-    const dx = (g(x + e, z) - g(x - e, z)) / (2 * e), dz = (g(x, z + e) - g(x, z - e)) / (2 * e);
+    const e = .7, h0 = this.groundAt(x, z);
+    if (!isFinite(h0)) return [0, 1, 0];
+    const ok = v => isFinite(v) && Math.abs(v - h0) < e * 3.2;
+    const slope = (a, b) => ok(a) && ok(b) ? (a - b) / (2 * e) : ok(a) ? (a - h0) / e : ok(b) ? (h0 - b) / e : 0;
+    const dx = slope(this.groundAt(x + e, z), this.groundAt(x - e, z)), dz = slope(this.groundAt(x, z + e), this.groundAt(x, z - e));
     const l = Math.hypot(dx, 1, dz);
     return [-dx / l, 1 / l, -dz / l];
   }
@@ -301,12 +305,45 @@ class World {
     const ro = this.track.rollers[i.p.roller], hl = Math.hypot(ro.tx, ro.tz), v = ro.w * ro.R;
     return [-ro.tz / hl * v, 0, ro.tx / hl * v];
   }
-  // horizontal push-out for a point at (x, y, z), or null
+  // solid shapes near (x, z) for the car body to collide with as a whole box:
+  // circles [x, z, r, y0, y1, bumper] and boxes {x, z, cos, sin, hx, hz, y0, y1}
+  solidsNear(x, z, fx = 0, fz = 0) {
+    const circ = [], boxes = [], seen = new Set();
+    for (const [qx, qz] of [[x, z], [x + fx * 2.2, z + fz * 2.2], [x - fx * 2.2, z - fz * 2.2]]) for (const p of this.near(qx, qz)) {
+      if (seen.has(p)) continue; seen.add(p);
+      // a box in the piece's own frame, matching what's drawn
+      const lbox = (lx, lz, hx, hz, top) => { const [bx, bz] = toWorld(p, lx, lz); boxes.push({ x: bx, z: bz, cos: p.cos, sin: p.sin, hx, hz, y0: p.by - 1, y1: p.by + top }); };
+      if (p.type === 'wall' || p.type === 'wall2') { lbox(0, 0, p.lw / 2, p.ld / 2, 3.3); continue; }
+      if (p.type === 'fan') { lbox(0, -p.ld / 2 + 1.6, 2.75, .75, 5.2); continue; }
+      if (p.type === 'sideram') { lbox(0, -p.ld / 2 + 1.2, 1.9, 1.3, 3.4); continue; }
+      if (p.type === 'barrels') { lbox(0, -.6, 2.2, 1.5, 4.2); continue; }
+      if (p.type === 'magnet') { lbox(0, 0, 2.35, .85, 6.8); continue; }
+      if (p.type === 'wrecking') { for (const sg of [-1, 1]) lbox(sg * (p.lw / 2 - .5), 0, .55, 1.9, 14); continue; }
+      if (p.type === 'gate') { lbox(-p.lw / 2 + .6, 0, .75, .75, 2); lbox(p.lw / 2 - .3, 0, .25, .25, 1.2); }
+      const c0 = circ.length;
+      if (p.type === 'bumper') circ.push([p.x, p.z, 1.8, 2, p]);
+      else if (p.type === 'cannon') circ.push([p.x, p.z, 1.6, 2.6]);
+      else if (p.type === 'turret') circ.push([p.x, p.z, 1.6, 3.4]);
+      else if (p.type === 'tesla') circ.push([p.x, p.z, 1.5, 9]);
+      if (p.type === 'windmill') circ.push([p.x, p.z, 1.1, 9]);
+      else if (p.type === 'crusher') for (const [i, j] of [[-1,-1],[1,-1],[-1,1],[1,1]]) { const [a, b] = toWorld(p, i * (p.lw / 2 - .3), j * (p.ld / 2 - .3)); circ.push([a, b, .45, 9]); }
+      else if (p.type === 'claw') for (const [i, j] of [[-1,-1],[1,-1],[-1,1],[1,1]]) { const [a, b] = toWorld(p, i * (p.lw / 2 - .4), j * (p.ld / 2 - .4)); circ.push([a, b, .5, 12]); }
+      else if (p.type === 'paint') circ.push([p.x, p.z, 1.6, 3]);
+      for (let k = c0; k < circ.length; k++) { const c = circ[k]; circ[k] = [c[0], c[1], c[2], p.by - 1, p.by + c[3], c[4]]; }
+    }
+    const c0 = Math.floor(x / CELL), r0 = Math.floor(z / CELL);
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const list = this.statics.get(c0 + dc + (r0 + dr) * 4096); if (!list) continue;
+      for (const st of list) if (!circ.includes(st)) circ.push(st);
+    }
+    return { circ, boxes };
+  }
+  // horizontal push-out for a point at (x, y, z), or null: rails, the boom gate and the spinning tube's wall
   pointSolid(x, y, z) {
     const T = this.track, inf = T.info(x, z);
     // low rails along the edges (none near the finish)
     if (inf && !inf.gap && !inf.inside && (inf.p.rail || inf.p.tunnel) && inf.al < inf.p.E + 2.5 && !(inf.b === 0 || inf.b === T.S.length - 1)) {
-      const top = inf.y + (inf.p.tunnel ? 7.5 : inf.p.bouncy ? 3.6 : 1.1);
+      const top = inf.y + (inf.p.tunnel ? 7.5 : inf.p.bouncy ? 3.6 : 1.9);   // a bit taller than it looks, so you can't hop it by riding along it
       if (y < top && y > top - 6) {
         const sg = Math.sign(inf.lat) || 1;
         return { nx: -sg * inf.p.tz, nz: sg * inf.p.tx, pen: inf.al - inf.p.E + .05 };
@@ -314,47 +351,9 @@ class World {
     }
     for (const p of this.near(x, z)) {
       const ry = y - p.by;
-      if ((p.type === 'wall' || p.type === 'wall2') && ry < 3.3) {
-        const [lx, lz] = toLocal(p, x, z), hx = p.lw / 2 - .1, hz = p.ld / 2 - .1;
-        if (Math.abs(lx) < hx && Math.abs(lz) < hz) {
-          const px = hx - Math.abs(lx), pz = hz - Math.abs(lz);
-          let nlx = 0, nlz = 0, pen;
-          if (px < pz) { nlx = Math.sign(lx) || 1; pen = px; } else { nlz = Math.sign(lz) || 1; pen = pz; }
-          return { nx: nlx * p.cos + nlz * p.sin, nz: -nlx * p.sin + nlz * p.cos, pen };
-        }
-      }
-      const circ = [];
-      if (p.type === 'bumper') circ.push([p.x, p.z, 1.8, 2, p]);
-      else if (p.type === 'cannon') circ.push([p.x, p.z, 1.6, 2.6]);
-      else if (p.type === 'turret') circ.push([p.x, p.z, 1.6, 3.4]);
-      else if (p.type === 'magnet') circ.push([p.x, p.z, 1.9, 6]);
-      else if (p.type === 'tesla') circ.push([p.x, p.z, 1.5, 9]);
-      else if (p.type === 'barrels') circ.push([p.x, p.z, 2.2, 4]);
-      else if (p.type === 'sideram') { const [hx, hz] = toWorld(p, 0, -p.ld / 2 + 1.2); circ.push([hx, hz, 1.6, 4]); }
       if (p.type === 'gate' && Haz.gate(p, this.track.time) < .35 && ry > -.5 && ry < 2) {
         const [lx, lz] = toLocal(p, x, z);
         if (lx > -p.lw / 2 && lx < p.lw / 2 && Math.abs(lz) < .45) { const sg = Math.sign(lz) || 1; return { nx: p.sin * sg, nz: p.cos * sg, pen: .45 - Math.abs(lz) }; }
-      }
-      else if (p.type === 'windmill') circ.push([p.x, p.z, 1.1, 9]);
-      else if (p.type === 'wrecking') for (const s of [-1, 1]) { const [a, b] = toWorld(p, s * (p.lw / 2 - .5), 0); circ.push([a, b, .7, 14]); }
-      else if (p.type === 'fan') { const [a, b] = toWorld(p, 0, -p.ld / 2 + 1.6); circ.push([a, b, 2, 5]); }
-      else if (p.type === 'crusher') for (const [i, j] of [[-1,-1],[1,-1],[-1,1],[1,1]]) { const [a, b] = toWorld(p, i * (p.lw / 2 - .3), j * (p.ld / 2 - .3)); circ.push([a, b, .35, 9]); }
-      else if (p.type === 'claw') for (const [i, j] of [[-1,-1],[1,-1],[-1,1],[1,1]]) { const [a, b] = toWorld(p, i * (p.lw / 2 - .4), j * (p.ld / 2 - .4)); circ.push([a, b, .45, 12]); }
-      else if (p.type === 'paint') circ.push([p.x, p.z, 1.6, 3]);
-      for (const [cx, cz, rad, top, bump] of circ) {
-        if (ry > top) continue;
-        const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
-        if (d < rad && d > 1e-5) return { nx: dx / d, nz: dz / d, pen: rad - d, bump };
-      }
-    }
-    // poles, posts, trees
-    const c0 = Math.floor(x / CELL), r0 = Math.floor(z / CELL);
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      const list = this.statics.get(c0 + dc + (r0 + dr) * 4096); if (!list) continue;
-      for (const [sx, sz, rad, y0, y1] of list) {
-        if (y < y0 || y > y1) continue;
-        const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz);
-        if (d < rad && d > 1e-5) return { nx: dx / d, nz: dz / d, pen: rad - d };
       }
     }
     // inside the spinning tube: its wall is solid all the way round

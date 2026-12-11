@@ -55,7 +55,7 @@ function makeCar(id, name, color, human, skill) {
 }
 
 function resetCar(car, x, z, h, world) {
-  car.wh = WHEELS; car.rest = PH.REST;
+  car.wh = WHEELS; car.rest = PH.REST; car.rightT = 0; car.downT = 0;
   const g = world.groundAt(x, z);
   Object.assign(car, {
     pos: [x, (isFinite(g) ? g : 0) + .9, z], vel: [0, 0, 0], q: qyaw(h), w: [0, 0, 0],
@@ -205,23 +205,91 @@ function stepCar(car, inp, world, dt, now) {
 
   // body vs ground
   car.hit = 0; car.touch = false;
+  // every touching point gets its bounce, but the car is only pushed back out once, by the deepest one:
+  // pushing out once per point added up and made the car jump forwards on dips and along rails
+  const touches = [];
   for (const c of CORNERS) {
     const P = v3.add(car.pos, qrot(car.q, c)), g = world.groundAt(P[0], P[2]);
-    if (isFinite(g) && P[1] < g + .05 && P[1] > g - 2) { car.touch = true; if (P[1] < g) car.hit = Math.max(car.hit, contact(car, P, world.normalAt(P[0], P[2]), g - P[1], .1, .55)); }
+    if (isFinite(g) && P[1] < g + .05 && P[1] > g - 1) { car.touch = true; if (P[1] < g) touches.push([P, world.normalAt(P[0], P[2]), g - P[1], .1, .55]); }
   }
-  // body vs walls, rails, posts, bumpers, trees
+  // body vs rails, the boom gate and the spinning tube's wall
   for (const c of SIDEPTS.concat(CORNERS)) {
     const P = v3.add(car.pos, qrot(car.q, c)), s = world.pointSolid(P[0], P[1], P[2]);
-    if (!s) continue;
-    const imp = contact(car, P, [s.nx, s.ny || 0, s.nz], s.pen, .25, .25);
-    car.hit = Math.max(car.hit, imp);
-    if (s.bump) { const k = s.bump.perm ? 12 : 24; car.vel = v3.add(car.vel, [s.nx * k, 4, s.nz * k]); s.bump.hitT = gameClock(); car.bumped = true; }
+    if (s) touches.push([P, [s.nx, s.ny || 0, s.nz], Math.max(0, s.pen), .25, .25]);
   }
+  if (touches.length) {
+    let deep = touches[0]; for (const t of touches) if (t[2] > deep[2]) deep = t;
+    car.pos = v3.add(car.pos, v3.mul(deep[1], Math.min(deep[2], .5) * .7));
+    for (const [P, n, , e, mu] of touches) car.hit = Math.max(car.hit, contact(car, P, n, 0, e, mu));
+  }
+  bodyVsSolids(car, world);
   car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
 
   // upside down or on its side for too long = out
   const upNow = qrot(car.q, [0, 1, 0]);
   if (upNow[1] < .35) car.downT += dt; else car.downT = Math.max(0, car.downT - dt * 2);
+  // stuck on your roof or side: after a moment the car hops up and rolls itself back onto its wheels
+  if (car.rightT > 0) {
+    car.rightT -= dt;
+    const ax = v3.cross(upNow, [0, 1, 0]), al = v3.len(ax), err = Math.acos(Math.max(-1, Math.min(1, upNow[1])));
+    const axis = al > .05 ? v3.mul(ax, 1 / al) : qrot(car.q, [0, 0, 1]);      // flat on the roof: roll about the nose
+    car.w = v3.mul(axis, Math.min(8, err * 6 + .5));
+    if (upNow[1] > .93) { car.rightT = 0; car.w = v3.mul(car.w, .2); }
+  } else if (car.downT > 1 && car.touch && v3.len(car.vel) < 7) {
+    car.rightT = 1.1; car.vel = [car.vel[0] * .3, 7.5, car.vel[2] * .3];
+  }
+}
+
+// the car's footprint (a box seen from above) against posts, poles, trees, trap bases and blocks.
+// Done as whole shapes, so nothing thin can slip between test points and end up inside the car.
+function bodyVsSolids(car, world) {
+  if (!world.solidsNear) return;
+  const f3 = qrot(car.q, [0, 0, 1]), fl = Math.hypot(f3[0], f3[2]);
+  if (fl < .3) return;                                   // nose straight up or down: leave it to the ground
+  const fx = f3[0] / fl, fz = f3[2] / fl, rx = fz, rz = -fx, HX = HALF[0] + .05, HZ = HALF[2] + .05;
+  const yLo = car.pos[1] - .55, yHi = car.pos[1] + .8;
+  const { circ, boxes } = world.solidsNear(car.pos[0], car.pos[2], fx, fz);
+  const hitAt = (lx, lz, nx, nz, pen, bump) => {
+    const P = [car.pos[0] + rx * lx + fx * lz, car.pos[1], car.pos[2] + rz * lx + fz * lz];
+    car.hit = Math.max(car.hit, contact(car, P, [nx, 0, nz], Math.min(pen, 1.2), .25, .25));
+    if (bump) { const k = bump.perm ? 12 : 24; car.vel = v3.add(car.vel, [nx * k, 4, nz * k]); bump.hitT = gameClock(); car.bumped = true; }
+  };
+  for (const [cx, cz, r, y0, y1, bump] of circ) {
+    if (yHi < y0 || yLo > y1) continue;
+    const dx = cx - car.pos[0], dz = cz - car.pos[2];
+    if (dx * dx + dz * dz > (r + 2.6) * (r + 2.6)) continue;
+    const lx = dx * rx + dz * rz, lz = dx * fx + dz * fz;    // the circle's centre in the car's frame
+    const qx = Math.max(-HX, Math.min(HX, lx)), qz = Math.max(-HZ, Math.min(HZ, lz));
+    let ex = qx - lx, ez = qz - lz, d = Math.hypot(ex, ez), pen, nlx, nlz;
+    if (d > 1e-4) { if (d >= r) continue; pen = r - d; nlx = ex / d; nlz = ez / d; }
+    else { // the centre is inside the car: push out the short way
+      const px = HX - Math.abs(lx), pz = HZ - Math.abs(lz);
+      if (px < pz) { nlx = -Math.sign(lx) || 1; nlz = 0; pen = px + r; } else { nlz = -Math.sign(lz) || 1; nlx = 0; pen = pz + r; }
+    }
+    hitAt(qx, qz, nlx * rx + nlz * fx, nlx * rz + nlz * fz, pen, bump);
+  }
+  for (const b of boxes) {
+    if (yHi < b.y0 || yLo > b.y1 - .25) continue;            // above the top: you're driving on it
+    // separating axes: the car's two and the block's two
+    const bx = [b.cos, -b.sin], bz = [b.sin, b.cos], D = [b.x - car.pos[0], b.z - car.pos[2]];
+    const axes = [[rx, rz], [fx, fz], bx, bz];
+    let best = null;
+    for (const a of axes) {
+      const ra = HX * Math.abs(rx * a[0] + rz * a[1]) + HZ * Math.abs(fx * a[0] + fz * a[1]);
+      const rb = b.hx * Math.abs(bx[0] * a[0] + bx[1] * a[1]) + b.hz * Math.abs(bz[0] * a[0] + bz[1] * a[1]);
+      const dist = D[0] * a[0] + D[1] * a[1], ov = ra + rb - Math.abs(dist);
+      if (ov <= 0) { best = null; break; }
+      if (!best || ov < best.ov) best = { ov, n: dist > 0 ? [-a[0], -a[1]] : [a[0], a[1]] };   // n points from the block to the car
+    }
+    if (!best) continue;
+    // touch at the car corner pushed deepest into the block
+    let bl = null, bd = Infinity;
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [-1, 0], [1, 0]]) {
+      const lx = sx * HX, lz = sz * HZ, wx = rx * lx + fx * lz, wz = rz * lx + fz * lz, k = wx * best.n[0] + wz * best.n[1];
+      if (k < bd) { bd = k; bl = [lx, lz]; }
+    }
+    hitAt(bl[0], bl[1], best.n[0], best.n[1], best.ov);
+  }
 }
 
 // cars as three spheres each. collideCars.hits lists every bump this step: [a, b, speed, normal a->b]
