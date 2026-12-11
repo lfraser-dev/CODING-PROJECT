@@ -466,6 +466,13 @@ function aiDrive(car, world, t, dt) {
   if (!waiting && sp < 2.5) ai.stuck += dt; else ai.stuck = 0;
   if (ai.stuck > 1.0) { ai.reverse = 1.1 + Math.random() * .5; ai.stuck = 0; }
   if (ai.reverse > 0) { ai.reverse -= dt; throttle = -1; steer = -steer; }
+  // properly wedged (reversing hasn't helped for 5 s): hop back towards the middle of the road
+  ai.wedged = sp < 1.2 ? (ai.wedged || 0) + dt : 0;
+  if (ai.wedged > 5) {
+    const inf = world.track.info(car.x, car.z);
+    if (inf) { const p = inf.p, sg = -Math.sign(inf.lat) || 1; car.vel = [p.tz * sg * 5 + p.tx * 4, 6, -p.tx * sg * 5 + p.tz * 4]; }
+    ai.wedged = 0;
+  }
   return { throttle, steer: Math.max(-1, Math.min(1, steer)), handbrake: false };
 }
 

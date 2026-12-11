@@ -151,6 +151,9 @@ The tracks start empty: no obstacles until players build them. They're all big a
 - **Bouncy castle**: a stretch of inflatable road with puffy walls that keeps bouncing you up into the air.
 - **Rolling boulder**: a giant boulder that keeps rolling down the hill at you, weaving side to side.
 - **Wall-ride banks** and **cliff drops**.
+- **Railway crossing**: express trains thunder across the road on a viaduct. Lights flash, a horn blares and the barriers drop about 2.5 seconds before a train arrives. Get hit and you're thrown down the line.
+- **Pinball table**: a wide purple checkerboard arena full of glowing pop bumpers that fling you away, with two giant flippers near the exit that snap up and launch you forward.
+- **Updraft gorge**: the road ends at a canyon. Giant fans in the gorge blow a column of air that carries you across.
 
 The tracks:
 
@@ -163,13 +166,16 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill
 - **Rolling Hills**: a boulder run, a bouncy castle, two drawbridges and the spinning tube
+- **Express Junction**: three railway crossings with express trains, plus two jumps
+- **Pinball Palace**: two pinball tables with bumpers and flippers, and three jumps
+- **Updraft Gorge**: two updraft fan canyons to float over, then an icy bobsled
 
 Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
 
 ## Files
 
 - `js/gl.js`: matrices, meshes, shadow-mapped shader, sky
-- `js/track.js`: the seven tracks; turns a curved centre line into a smooth banked road with jumps, drops and all the built-in rides (drawbridges, bouncy castles, boulders, tubes, rollers, bobsleds)
+- `js/track.js`: the ten tracks; turns a curved centre line into a smooth banked road with jumps, drops and all the built-in rides (drawbridges, bouncy castles, boulders, tubes, rollers, bobsleds, railway crossings, pinball tables, updraft gorges)
 - `js/pieces.js`: cards, free placement rules (including pieces that hang off the edge), hazards and knock-back pieces, terrain meshes, decor, drawing
 - `js/cars.js`: rigid-body car physics, popped tyres, collisions, AI driver, the seven car models
 - `js/people.js`: the wobbly drivers and co-drivers, hats, and crews thrown out of wrecks

@@ -272,6 +272,7 @@ const SFX = (() => {
     crumble() { thump(.9); for (let i = 0; i < 8; i++) noise(.15, .2, 600 + Math.random() * 600, i * .07, 'lowpass', 1, sfxBus, 80); },
     pop() { noise(.3, .35, 2400); tone(500, .3, 'sine', .1, 60); },
     launch() { noise(.6, .4, 1600); thump(1); tone(300, .5, 'triangle', .08, 1400, .05); },
+    trainHorn(k = 1) { if (!play('horn_long', .9 * k, .62)) { tone(220, 1.2, 'sawtooth', .06 * k); tone(277, 1.2, 'sawtooth', .05 * k); } else play('horn_long', .6 * k, .5, .02); },
     cheer() { if (!ac) return; noise(1.6, .25, 1400, 0, 'bandpass', .8, crowdBus, 900); whistle(1); },
     horn(style) {
       if (style === 6) [659, 784, 880, 784, 659, 523].forEach((f, i) => tone(f, .16, 'triangle', .1, null, i * .16)); // ice cream van chime

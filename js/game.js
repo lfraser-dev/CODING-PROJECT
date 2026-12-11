@@ -535,6 +535,12 @@ function updateRace(dt) {
     SFX.scrape(f.touchRail > 0 && speedOf(f) > 6 ? Math.min(1, speedOf(f) / 30) : 0);
     f.touchRail = Math.max(0, (f.touchRail || 0) - dt);
   } else { SFX.others([]); SFX.scrape(0); }
+  // a train's horn as it comes up to a crossing near you
+  if (f) G.world.track.trains.forEach((tr, k) => {
+    const w = G.world.trainWarn(k, G.hz); G.hornT = G.hornT || [];
+    if (w && !G.hornT[k] && Math.hypot(f.x - tr.x, f.z - tr.z) < 160) SFX.trainHorn(Math.max(.2, 1 - Math.hypot(f.x - tr.x, f.z - tr.z) / 160));
+    G.hornT[k] = w;
+  });
   // the crowd: louder near a grandstand, and cheering when cars go past it
   if (f && G.world.stands && G.world.stands.length) {
     let near = 0, hype = 0;
@@ -727,6 +733,8 @@ function onFx(kind, p, car, at) {
   }
   else if (kind === 'tnt') { p.exploded = false; act({ c: 'tnt', piece: p.id }); }
   else if (kind === 'crumble') act({ c: 'crumble', piece: p.id });
+  else if (kind === 'train') { SFX.crash(1.3); SFX.horn(4); if (car.local) Weap.applyHit(car, { d: 38, daze: 1.2, why: 'HIT BY A TRAIN' }); if (car === G.follow) G.shake = Math.max(G.shake, .9); }
+  else if (kind === 'flipper') { SFX.bump(); SFX.spring(); if (car === G.follow) G.shake = Math.max(G.shake, .4); }
   else if (kind === 'dozer') { SFX.crash(.8); if (car.local) Weap.applyHit(car, { d: 7, why: 'BULLDOZED' }); if (car === G.follow) G.shake = Math.max(G.shake, .5); }
   else if (kind === 'twister') { SFX.launch(); if (car.local) Weap.applyHit(car, { d: 8, daze: 1.2, why: 'TWISTED' }); }
   else if (kind === 'grab') { SFX.claw(); if (car === G.follow) { G.shake = Math.max(G.shake, .35); feed('🦾 The claw has got you!'); } }

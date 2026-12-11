@@ -65,6 +65,27 @@ const TRACKS = [
     jumps: [[.27, 0], [.72, 0], [.94, 0]],
     sections: [['drawbridge', .14, 0], ['boulder', .38, .56], ['bouncy', .61, .69], ['drawbridge', .79, 0], ['spin', .87, 0]],
   },
+  {
+    name: 'Express Junction', desc: 'Three railway level crossings. The barriers drop, the lights flash, and a train comes through whether you are on the line or not.',
+    pts: [[0,0,4,16],[0,100,4,16],[30,190,6,16],[100,240,8,16],[190,250,8,16],[270,220,6,16],[320,150,4,16],[330,70,4,16],[380,10,6,16],[460,0,8,16],
+      [520,50,10,16],[530,140,8,16],[490,220,6,16],[430,290,4,16],[450,370,4,16],[530,400,4,16]],
+    jumps: [[.32, 0], [.88, 0]],
+    sections: [['train', .2, 0], ['train', .5, 0], ['train', .74, 0]],
+  },
+  {
+    name: 'Pinball Palace', desc: 'The road opens out into two giant neon pinball tables: pop bumpers fire you away and huge flippers bat you down the table.',
+    pts: [[0,0,20,16],[0,90,20,16],[20,180,18,18],[80,250,16,20],[170,270,14,20],[250,240,12,18],[290,170,10,16],[280,90,8,16],[330,30,8,16],
+      [410,20,6,18],[470,70,4,20],[480,160,2,20],[440,240,0,18],[470,320,0,16],[550,340,0,16]],
+    jumps: [[.2, 0], [.6, 6], [.94, 0]],
+    sections: [['pinball', .3, .46], ['pinball', .7, .84]],
+  },
+  {
+    name: 'Updraft Gorge', desc: 'The road just stops at two huge gorges. Giant fans in the gorge blow a column of air that carries you across.',
+    pts: [[0,0,40,16],[0,100,42,16],[50,170,40,16],[130,190,38,16],[210,160,36,16],[250,90,34,16],[320,50,32,16],[400,70,30,16],
+      [440,140,30,16],[420,220,28,16],[350,270,26,16],[300,340,26,16],[350,410,24,16],[440,420,22,16]],
+    jumps: [[.15, 0], [.9, 0]],
+    sections: [['updraft', .32, .4], ['updraft', .62, .71], ['ice', .78, .85]],
+  },
 ];
 
 function catmull(a, b, c, d, t) {
@@ -90,7 +111,7 @@ function buildTrack(def) {
     const k = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
     S.push({ s, x: raw[j][0] + (raw[j + 1][0] - raw[j][0]) * k, z: raw[j][1] + (raw[j + 1][1] - raw[j][1]) * k,
       y: raw[j][2] + (raw[j + 1][2] - raw[j][2]) * k, w: raw[j][3] + (raw[j + 1][3] - raw[j][3]) * k,
-      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1 });
+      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1 });
   }
   const N = S.length;
   S.forEach((p, i) => p.i = i);
@@ -111,12 +132,18 @@ function buildTrack(def) {
   const nearJump = (s, before, after) => jumpS.some(s0 => s > s0 - before && s < s0 + after);
 
   // 3. sections
-  const boulders = [];
+  const boulders = [], trains = [];
   // stretches of road (ice, wall rides, bouncy castles) go down first, then the rides find a clear spot that doesn't overlap them
   const PLACED = ['spin', 'roller', 'drawbridge'];
   const order = (def.sections || []).slice().sort((a, b) => PLACED.includes(a[0]) - PLACED.includes(b[0]));
   T0: for (const [type, f0, f1] of order) {
     if (type === 'boulder') { boulders.push({ s0: f0 * L, s1: f1 * L }); continue; }
+    if (type === 'train') { // a level crossing on the straightest bit of road nearby, away from jumps
+      const c = idx(f0); let best = -1, bt = Infinity;
+      for (let i = Math.max(40, c - 40); i <= Math.min(N - 40, c + 40); i++) { if (nearJump(S[i].s, KICK + 40, GAP + 30)) continue; const t = turnOver(i - 12, i + 12) + Math.abs(i - c) * .002; if (t < bt) { bt = t; best = i; } }
+      if (best >= 0) { trains.push({ i: best }); for (let k = best - 10; k <= best + 10; k++) if (S[k]) S[k].train = trains.length - 1; }
+      continue;
+    }
     if (type === 'spin' || type === 'roller' || type === 'drawbridge') {
       const key = type === 'drawbridge' ? 'db' : type;
       const c = idx(f0), len = type === 'drawbridge' ? 18 : 34; let best = -1, bt = Infinity;
@@ -137,9 +164,14 @@ function buildTrack(def) {
       if (type === 'tunnel') p.tunnel = 1;
       if (type === 'wallride') p.bankMul = 3.2;
       if (type === 'bouncy') p.bouncy = 1;
+      if (type === 'pinball') p.pin = 1;
+      if (type === 'updraft') p.updraft = 1;
     }
   }
 
+  // the pinball tables are much wider than the road, easing out and back in
+  for (let i = 0; i < N; i++) if (S[i].pin) { let d = 0; while (d < 14 && S[i - d - 1] && S[i - d - 1].pin && S[i + d + 1] && S[i + d + 1].pin) d++; const f = Math.min(1, (d + 1) / 14); S[i].w *= 1 + .75 * f * f * (3 - 2 * f); }
+  for (let i = 0; i < N; i++) if (!S[i].pin) for (let k = 1; k <= 14; k++) { const q = S[i - k] || {}, r = S[i + k] || {}; if (q.pin || r.pin) { const f = (15 - k) / 15 * .1; S[i].w *= 1 + f; break; } }
   // 4. banking: lean into the corners (inside of the bend lower); wall-ride sections lean a lot
   for (let i = 0; i < N; i++) {
     const a = S[Math.max(0, i - 6)], b = S[Math.min(N - 1, i + 6)];
@@ -147,6 +179,8 @@ function buildTrack(def) {
     S[i].bank = Math.max(-.2 * S[i].bankMul, Math.min(.2 * S[i].bankMul, curv * 7 * S[i].bankMul));
   }
   for (let k = 0; k < 4; k++) for (let i = 1; i < N - 1; i++) S[i].bank = (S[i - 1].bank + S[i].bank * 2 + S[i + 1].bank) / 4;
+  for (const p of S) if (p.pin || p.train >= 0 || p.updraft) p.bank = 0;   // level crossings, tables and gorges are dead flat
+  for (const p of S) if (p.updraft) p.gap = true;
 
   // 5. jump kickers, gaps, and drops (the road after a drop is lower)
   for (const { s: s0, drop } of jumps) for (const p of S) {
@@ -182,7 +216,8 @@ function buildTrack(def) {
   const M = 16;
   for (const p of S) { p.x += M - minX; p.z += M - minZ; }
   const W = Math.ceil((maxX - minX + 2 * M) / CELL), H = Math.ceil((maxZ - minZ + 2 * M) / CELL);
-  const T = { name: def.name, w: W, h: H, S, L, jumpS, jumps, fixtures: [], time: 0, theme: DAY, tts: [], dbs: DB, boulders };
+  const T = { name: def.name, w: W, h: H, S, L, jumpS, jumps, fixtures: [], time: 0, theme: DAY, tts: [], dbs: DB, boulders, trains };
+  for (const tr of trains) { const p = S[tr.i]; Object.assign(tr, { x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, dx: p.tz, dz: -p.tx, R: p.E + 70, E0: p.E }); }
   // how far each drawbridge is lifted (radians): shut, lifts, holds, drops. T.time < 0 means 'all shut'
   T.dbA = (k, t) => t < 0 ? 0 : .6 * Math.max(0, Math.min(1, (Math.sin(t * .5 + k * 2.1) + .15) * 1.8));
 
@@ -272,7 +307,7 @@ function buildTrack(def) {
   // the nearest bit of road's own height (for aiming at empty air)
   T.baseY = (x, z) => { const i = T.info(x, z); return i ? i.p.y : T.midY; };
   T.sampleAt = s => S[Math.max(0, Math.min(N - 1, Math.round(s / 2)))];
-  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0;
+  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).updraft > 0;
 
   // 8. coarse cell types for the AI route map (with the drawbridges shut)
   const type = [];
