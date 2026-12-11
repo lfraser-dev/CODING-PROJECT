@@ -93,7 +93,7 @@ The cars are proper rigid bodies. Each wheel has its own suspension, the tyres h
 | Input | Action |
 |---|---|
 | W / S or ↑ / ↓ | Accelerate / brake and reverse |
-| A / D or ← / → | Steer (in the air: spin; flipped: rock back over) |
+| A / D or ← / → | Steer: the wheel winds on smoothly rather than snapping (in the air: spin; flipped: rock back over) |
 | Shift | Handbrake drift |
 | Space or right mouse (hold) | Co-driver leans out and aims |
 | Left click | Fire |
