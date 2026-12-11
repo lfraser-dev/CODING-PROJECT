@@ -66,18 +66,18 @@ const TRACKS = [
     sections: [['drawbridge', .14, 0], ['boulder', .38, .56], ['bouncy', .61, .69], ['drawbridge', .79, 0], ['spin', .87, 0]],
   },
   {
-    name: 'Express Junction', desc: 'Three railway level crossings. The barriers drop, the lights flash, and a train comes through whether you are on the line or not.',
+    name: 'Express Junction', desc: 'One big railway loop weaves through the sky and crosses the road three times. Three express trains run round it non-stop: the barriers drop, the lights flash, and you had better not be on the line.',
     pts: [[0,0,4,16],[0,100,4,16],[30,190,6,16],[100,240,8,16],[190,250,8,16],[270,220,6,16],[320,150,4,16],[330,70,4,16],[380,10,6,16],[460,0,8,16],
       [520,50,10,16],[530,140,8,16],[490,220,6,16],[430,290,4,16],[450,370,4,16],[530,400,4,16]],
     jumps: [[.32, 0], [.88, 0]],
     sections: [['train', .2, 0], ['train', .5, 0], ['train', .74, 0]],
   },
   {
-    name: 'Pinball Palace', desc: 'The road opens out into two giant neon pinball tables: pop bumpers fire you away and huge flippers bat you down the table.',
-    pts: [[0,0,20,16],[0,90,20,16],[20,180,18,18],[80,250,16,20],[170,270,14,20],[250,240,12,18],[290,170,10,16],[280,90,8,16],[330,30,8,16],
-      [410,20,6,18],[470,70,4,20],[480,160,2,20],[440,240,0,18],[470,320,0,16],[550,340,0,16]],
-    jumps: [[.2, 0], [.6, 6], [.94, 0]],
-    sections: [['pinball', .3, .46], ['pinball', .7, .84]],
+    name: 'Pinball Palace', desc: 'Four giant neon pinball tables floating in the sky. Pop bumpers knock you about, flippers bat you down the table, and a mega launch bumper at the end of each one fires you across a huge gap to the next.',
+    pts: [[0,0,30,16],[0,90,30,16],[20,180,28,17],[80,250,26,18],[170,270,24,18],[250,240,22,18],[290,170,20,17],[280,90,18,17],[330,30,16,17],
+      [410,20,14,18],[470,70,12,18],[480,160,10,18],[440,240,8,17],[470,320,6,16],[550,340,4,16]],
+    jumps: [],
+    sections: [['pinball', .07, .26], ['pingap', .26, .32], ['pinball', .32, .5], ['pingap', .5, .56], ['pinball', .56, .74], ['pingap', .74, .8], ['pinball', .8, .93]],
   },
   {
     name: 'Updraft Gorge', desc: 'The road just stops at two huge gorges. Giant fans in the gorge blow a column of air that carries you across.',
@@ -111,7 +111,7 @@ function buildTrack(def) {
     const k = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
     S.push({ s, x: raw[j][0] + (raw[j + 1][0] - raw[j][0]) * k, z: raw[j][1] + (raw[j + 1][1] - raw[j][1]) * k,
       y: raw[j][2] + (raw[j + 1][2] - raw[j][2]) * k, w: raw[j][3] + (raw[j + 1][3] - raw[j][3]) * k,
-      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1 });
+      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1, pinGap: -1 });
   }
   const N = S.length;
   S.forEach((p, i) => p.i = i);
@@ -165,6 +165,7 @@ function buildTrack(def) {
       if (type === 'wallride') p.bankMul = 3.2;
       if (type === 'bouncy') p.bouncy = 1;
       if (type === 'pinball') p.pin = 1;
+      if (type === 'pingap') { p.pin = 1; p.gap = true; p.pinGap = 1; }
       if (type === 'updraft') p.updraft = 1;
     }
   }
@@ -307,7 +308,70 @@ function buildTrack(def) {
   // the nearest bit of road's own height (for aiming at empty air)
   T.baseY = (x, z) => { const i = T.info(x, z); return i ? i.p.y : T.midY; };
   T.sampleAt = s => S[Math.max(0, Math.min(N - 1, Math.round(s / 2)))];
-  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).updraft > 0;
+  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
+
+  // pinball launch gaps: the last stretch of each table before a gap is a mega launch bumper that fires you to the next table
+  T.pinGaps = [];
+  for (let i = 1; i < N; i++) if (S[i].pinGap >= 0 && S[i - 1].pinGap < 0) {
+    let e = i; while (e + 1 < N && S[e + 1].pinGap >= 0) e++;
+    for (let k = i; k <= e; k++) S[k].pinGap = T.pinGaps.length;
+    T.pinGaps.push({ i0: i, i1: e, pad0: S[i - 6].s, pad1: S[i - 1].s + 1, land: Math.min(N - 1, e + 8) });
+  }
+  // the railway: one closed loop through every level crossing, up on a viaduct between them, high over any road it passes
+  T.rail = null;
+  if (trains.length >= 2) {
+    const X = trains.slice().sort((a, b) => a.i - b.i), ST = 34;   // straight run each side of the road's edge
+    const half = tr => tr.E0 + ST;
+    const herm = (P0, T0, P1, T1, u) => { const u2 = u * u, u3 = u2 * u, h1 = 2 * u3 - 3 * u2 + 1, h2 = -2 * u3 + 3 * u2, h3 = u3 - 2 * u2 + u, h4 = u3 - u2; return [h1 * P0[0] + h2 * P1[0] + h3 * T0[0] + h4 * T1[0], h1 * P0[1] + h2 * P1[1] + h3 * T0[1] + h4 * T1[1]]; };
+    // the bend from crossing a (going sa) to crossing b (going sb): points, and how high it has to arch to clear the road
+    const bend = (a, sa, b, sb) => {
+      const P0 = [a.x + a.dx * sa * half(a), a.z + a.dz * sa * half(a)], P1 = [b.x - b.dx * sb * half(b), b.z - b.dz * sb * half(b)];
+      const D = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), m = Math.max(60, D * 1.1);
+      const T0 = [a.dx * sa * m, a.dz * sa * m], T1 = [b.dx * sb * m, b.dz * sb * m], pts = [];
+      let len = 0, prev = P0, H = 0, bad = 0;
+      const n = Math.ceil(D / 3) + 30;
+      for (let k = 0; k <= n; k++) { const u = k / n, q = herm(P0, T0, P1, T1, u); len += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; pts.push([q[0], q[1], u]); }
+      for (const [x, z, u] of pts) {
+        const inf = T.info(x, z); if (!inf || inf.al > inf.p.E + 14) continue;
+        const base = a.y + (b.y - a.y) * u, sn = Math.sin(Math.PI * u), need = inf.p.y + 16 - base;
+        if (need <= 0) continue;
+        if (sn < .12) { bad++; continue; }
+        H = Math.max(H, need / sn);
+      }
+      return { pts, len, H: Math.min(90, Math.max(18, H)), bad, a, b };
+    };
+    let best = null;
+    for (let mask = 0; mask < 1 << X.length; mask++) {
+      const sg = X.map((_, k) => mask >> k & 1 ? 1 : -1);
+      let cost = 0; const bends = [];
+      for (let k = 0; k < X.length; k++) { const b = bend(X[k], sg[k], X[(k + 1) % X.length], sg[(k + 1) % X.length]); bends.push(b); cost += b.len + b.bad * 5000 + b.H * 4; }
+      if (!best || cost < best.cost) best = { cost, sg, bends };
+    }
+    // walk the loop: straight through crossing k, then the bend to crossing k + 1
+    const P = [];
+    const push = (x, y, z) => { const l = P[P.length - 1]; if (l && Math.hypot(x - l[0], z - l[2], y - l[1]) < 1.5) return; P.push([x, y, z]); };
+    X.forEach((tr, k) => {
+      const sgn = best.sg[k], h = half(tr);
+      tr.sg = sgn;
+      for (let r = -h; r <= h; r += 2) push(tr.x + tr.dx * sgn * r, tr.y, tr.z + tr.dz * sgn * r);
+      const bd = best.bends[k], a = bd.a, b = bd.b;
+      for (const [x, z, u] of bd.pts) { const e = u * u * (3 - 2 * u); push(x, a.y + (b.y - a.y) * e + bd.H * Math.pow(Math.sin(Math.PI * u), .8), z); }
+    });
+    // smooth the heights a bit so the climbs flow, but keep the crossings flat
+    const n = P.length, flat = P.map(q => X.some(tr => Math.hypot(q[0] - tr.x, q[2] - tr.z) < half(tr) - 4));
+    for (let it = 0; it < 30; it++) { const y = P.map(q => q[1]); for (let k = 0; k < n; k++) if (!flat[k]) P[k][1] = (y[(k - 1 + n) % n] + y[k] * 2 + y[(k + 1) % n]) / 4; }
+    const cum = [0]; for (let k = 1; k <= n; k++) { const a = P[k - 1], b = P[k % n]; cum.push(cum[k - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
+    const RL = cum[n];
+    const at = s0 => { // position and direction along the loop at distance s0
+      let s1 = ((s0 % RL) + RL) % RL, lo = 0, hi = n;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s1) lo = m; else hi = m; }
+      const a = P[lo], b = P[(lo + 1) % n], f = (s1 - cum[lo]) / Math.max(1e-6, cum[lo + 1] - cum[lo]), l = cum[lo + 1] - cum[lo] || 1;
+      return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, z: a[2] + (b[2] - a[2]) * f, dx: (b[0] - a[0]) / l, dy: (b[1] - a[1]) / l, dz: (b[2] - a[2]) / l };
+    };
+    // where along the loop each crossing's centre is
+    for (const tr of X) { let bk = 0, bd = Infinity; for (let k = 0; k < n; k++) { const d = Math.hypot(P[k][0] - tr.x, P[k][2] - tr.z); if (d < bd) { bd = d; bk = k; } } tr.sc = cum[bk]; tr.dx *= tr.sg; tr.dz *= tr.sg; }
+    T.rail = { P, cum, L: RL, at, n: 3, spd: 38, Lt: 41 };
+  }
 
   // 8. coarse cell types for the AI route map (with the drawbridges shut)
   const type = [];

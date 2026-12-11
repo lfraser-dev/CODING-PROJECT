@@ -151,9 +151,9 @@ The tracks start empty: no obstacles until players build them. They're all big a
 - **Bouncy castle**: a stretch of inflatable road with puffy walls that keeps bouncing you up into the air.
 - **Rolling boulder**: a giant boulder that keeps rolling down the hill at you, weaving side to side.
 - **Wall-ride banks** and **cliff drops**.
-- **Railway crossing**: express trains thunder across the road on a viaduct. Lights flash, a horn blares and the barriers drop about 2.5 seconds before a train arrives. Get hit and you're thrown down the line.
-- **Pinball table**: a wide purple checkerboard arena full of glowing pop bumpers that fling you away, with two giant flippers near the exit that snap up and launch you forward.
-- **Updraft gorge**: the road ends at a canyon. Giant fans in the gorge blow a column of air that carries you across.
+- **Railway loop**: one big railway loop weaves through the sky on a viaduct, with pillars that drop away into the haze, and crosses the road three times. Three trains run round it non-stop. At each crossing the lights flash, a horn blares and the barrier arms swing down about 2.5 seconds before a train arrives, then lift once it's gone. Get hit and you're thrown down the line.
+- **Pinball tables**: wide purple checkerboard tables full of glowing pop bumpers that fling you away, with flippers that bat you forward. At the end of each table, a mega launch bumper fires you over a huge gap (about 95 m), through neon hoops, onto the next table.
+- **Updraft gorge**: the road ends at a canyon. Giant fans on steel towers rising out of the depths blow a column of air that carries you across.
 
 The tracks:
 
@@ -166,11 +166,11 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill
 - **Rolling Hills**: a boulder run, a bouncy castle, two drawbridges and the spinning tube
-- **Express Junction**: three railway crossings with express trains, plus two jumps
-- **Pinball Palace**: two pinball tables with bumpers and flippers, and three jumps
+- **Express Junction**: a railway loop with three trains crossing the road three times, plus two jumps
+- **Pinball Palace**: four pinball tables, with launch bumpers firing you across the gaps between them
 - **Updraft Gorge**: two updraft fan canyons to float over, then an icy bobsled
 
-Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
+The islands have rocky undersides hanging down into a sea of cloud, with floating rocks, distant islands with waterfalls, and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
 
 ## Files
 

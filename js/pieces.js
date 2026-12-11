@@ -472,18 +472,28 @@ class World {
   }
 
   // knock-back toys and launch pads; fx(kind, piece, car) reports events to the game
-  // ---- trains: each crossing gets a train every 12 s; head and tail positions along the rail (metres from the road's centre line)
-  trainAt(k, t) {
-    const tr = this.track.trains[k], per = 12, spd = 46, Lt = 40, travel = 2 * tr.R + Lt, u = (((t + k * 4.1) % per) + per) % per * spd;
-    if (u > travel) return null;
-    const dir = k % 2 ? 1 : -1, head = dir * (-tr.R + u);
-    return { head, tail: head - dir * Lt, dir, spd, Lt, a: Math.min(head, head - dir * Lt), b: Math.max(head, head - dir * Lt) };
+  // ---- trains: three of them run round one big loop, nose to tail a third of the loop apart. head = metres along the loop
+  trainHead(j, t) { const R = this.track.rail; return ((t * R.spd + j * R.L / R.n) % R.L + R.L) % R.L; }
+  // where each train is relative to crossing k's warning zone: in it (and for how long), or how long since it left
+  crossState(k, t) {
+    const R = this.track.rail, tr = this.track.trains[k]; if (!R) return { on: false, since: 9, gone: 9 };
+    const A = R.spd * 2.5, z0 = tr.sc - tr.E0 - 6, Z = 2 * (tr.E0 + 6) + R.Lt;
+    let on = false, since = 0, gone = 99;
+    for (let j = 0; j < R.n; j++) {
+      const rel = ((this.trainHead(j, t) - z0) % R.L + R.L) % R.L;
+      if (rel >= R.L - A) { on = true; since = Math.max(since, (rel - (R.L - A)) / R.spd); }
+      else if (rel <= Z) { on = true; since = Math.max(since, (rel + A) / R.spd); }
+      else gone = Math.min(gone, (rel - Z) / R.spd);
+    }
+    return { on, since, gone };
   }
-  // barriers down and lights flashing from 2.5 s before the train reaches the road until it's gone
-  trainWarn(k, t) {
-    const tr = this.track.trains[k];
-    for (let d = 0; d <= 2.5; d += .25) { const q = this.trainAt(k, t + d); if (q && q.a < tr.E0 + 6 && q.b > -tr.E0 - 6) return true; }
-    return false;
+  // barriers down and lights flashing from 2.5 s before a train reaches the road until it's gone
+  trainWarn(k, t) { return this.crossState(k, t).on; }
+  // how far down the barrier arms are, 0 (up) to 1 (across the road), with a little bounce as they land
+  barrierDown(k, t) {
+    const c = this.crossState(k, t), E = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.pow(1 - u, 3);
+    if (c.on) { const u = c.since / .9, w = c.since - .9; return u < 1 ? E(u) : 1 - Math.abs(Math.sin(w * 10)) * .07 * Math.max(0, 1 - w * 2.5); }
+    return 1 - E(c.gone / 1.2);
   }
   // pinball flippers: snap up, hold, drop back. 0 at rest, 1 fully up, and whether it's swinging up right now
   flipA(f, t) { const u = (t + f.ph) % 2.4; return u < .14 ? [u / .14, true] : u < .5 ? [1, false] : u < .95 ? [1 - (u - .5) / .45, false] : [0, false]; }
@@ -532,18 +542,23 @@ class World {
         }
       }
     }
-    for (let k = 0; k < this.track.trains.length; k++) { // getting hit by a train
-      const tr = this.track.trains[k], q = this.trainAt(k, t); if (!q) continue;
-      const rx = car.x - tr.x, rz = car.z - tr.z, r = rx * tr.dx + rz * tr.dz, a = rx * tr.tx + rz * tr.tz;
-      if (r > q.a - 1.5 && r < q.b + 1.5 && Math.abs(a) < 3.1 && car.y - tr.y < 5.5 && car.y - tr.y > -2) {
-        const sg = Math.sign(a) || 1;
-        car.pos = [car.pos[0] + tr.tx * sg * (3.1 - Math.abs(a)), car.pos[1], car.pos[2] + tr.tz * sg * (3.1 - Math.abs(a))]; car.x = car.pos[0]; car.z = car.pos[2];
-        if (t > (car.cd['tr' + k] || 0)) {
-          car.cd['tr' + k] = t + 1.2;
-          car.vel = [tr.dx * q.dir * q.spd * .75 + tr.tx * sg * 6, 11, tr.dz * q.dir * q.spd * .75 + tr.tz * sg * 6];
-          car.w = [car.w[0] + (Math.random() - .5) * 6, car.w[1] + q.dir * 4, car.w[2] + (Math.random() - .5) * 6];
+    const RL = this.track.rail;
+    if (RL) for (let j = 0; j < RL.n; j++) { // getting hit by a train: test each carriage as a box
+      const h = this.trainHead(j, t), c0 = RL.at(h - RL.Lt / 2);
+      if (Math.hypot(car.x - c0.x, car.z - c0.z) > RL.Lt / 2 + 8) continue;
+      for (let c = 0; c < 4; c++) {
+        const q = RL.at(h - 5.2 - c * 10.3), hl = Math.hypot(q.dx, q.dz) || 1, fx0 = q.dx / hl, fz0 = q.dz / hl;
+        const rx = car.x - q.x, rz = car.z - q.z, along = rx * fx0 + rz * fz0, side = rx * fz0 - rz * fx0, up = car.y - q.y;
+        if (Math.abs(along) > 5.6 || Math.abs(side) > 3 || up > 5.5 || up < -2) continue;
+        const sg = Math.sign(side) || 1, push = 3 - Math.abs(side);
+        car.pos = [car.pos[0] + fz0 * sg * push, car.pos[1], car.pos[2] - fx0 * sg * push]; car.x = car.pos[0]; car.z = car.pos[2];
+        if (t > (car.cd['tr' + j] || 0)) {
+          car.cd['tr' + j] = t + 1.2;
+          car.vel = [fx0 * RL.spd * .75 + fz0 * sg * 6, 11, fz0 * RL.spd * .75 - fx0 * sg * 6];
+          car.w = [car.w[0] + (Math.random() - .5) * 6, car.w[1] + 4, car.w[2] + (Math.random() - .5) * 6];
           fx && fx('train', { x: car.x, y: car.y, z: car.z }, car);
         }
+        break;
       }
     }
     for (const f of this.flippers || []) { // pinball flippers bat you down the table
@@ -561,6 +576,30 @@ class World {
           car.pos = [car.pos[0] + bz * sg * pen, car.pos[1], car.pos[2] - bx * sg * pen]; car.x = car.pos[0]; car.z = car.pos[2];
           const vn = car.vel[0] * bz * sg - car.vel[2] * bx * sg; if (vn < 0) car.vel = [car.vel[0] - bz * sg * vn * 1.4, car.vel[1], car.vel[2] + bx * sg * vn * 1.4];
         }
+      }
+    }
+    if (car.fly) { // fired by a mega launch bumper: ride the arc to the next table unless something knocks you off it
+      const F = car.fly, el = t - F.t0, ideal = [F.vx, F.vy - F.g * el, F.vz];
+      if (el > F.Tf + .35 || (el > .3 && car.contacts) || v3.len(v3.sub(car.vel, ideal)) > 9) car.fly = null;
+      else {
+        car.vel = ideal;
+        const want = [F.x0 + F.vx * el, F.y0 + F.vy * el - .5 * F.g * el * el, F.z0 + F.vz * el], k = Math.min(1, 8 * dt);
+        car.pos = car.pos.map((v, i) => v + (want[i] - v) * k); car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
+      }
+    }
+    if (this.track.pinGaps.length && !car.fly) { // the launch bumpers at the end of each pinball table
+      const inf = this.track.info(car.x, car.z);
+      if (inf && inf.p.pin && inf.al < inf.p.E) for (let g = 0; g < this.track.pinGaps.length; g++) {
+        const G0 = this.track.pinGaps[g];
+        if (inf.s < G0.pad0 || inf.s > G0.pad1 || car.y - inf.y > 3 || t < (car.cd['pl' + g] || 0)) continue;
+        const L = this.track.S[G0.land], lat = Math.max(-L.w * .45, Math.min(L.w * .45, inf.lat * .6));
+        const x1 = L.x + L.tz * lat, z1 = L.z - L.tx * lat, y1 = L.y + 1.3, D = Math.hypot(x1 - car.x, z1 - car.z);
+        const Tf = Math.max(1.9, Math.min(3.6, D / 38)), gA = PH.G * .72;
+        car.fly = { t0: t, Tf, g: gA, x0: car.x, y0: car.y + .3, z0: car.z, vx: (x1 - car.x) / Tf, vz: (z1 - car.z) / Tf, vy: (y1 - car.y - .3) / Tf + .5 * gA * Tf };
+        car.vel = [car.fly.vx, car.fly.vy, car.fly.vz]; car.w = [0, 0, 0];
+        car.cd['pl' + g] = t + Tf + 1; this.padHit = this.padHit || []; this.padHit[g] = gameClock();
+        fx && fx('pinlaunch', { x: car.x, y: car.y, z: car.z }, car);
+        break;
       }
     }
     { // the updraft: a column of air that floats you across the gorge
@@ -806,6 +845,27 @@ class World {
   }
 
   // ---------------- meshes ----------------
+  // how far the island's rocky underside hangs below the road at sample i, f = -1..1 across: deep in the middle, shallow at the edges
+  underDepth(i, f, k) {
+    const T = this.track, S = T.S;
+    if (!this.underD) {
+      const N = S.length, nz = x => { const i0 = Math.floor(x), u = x - i0, e = u * u * (3 - 2 * u); return hash2(i0, 77) * (1 - e) + hash2(i0 + 1, 77) * e; };
+      const D = S.map((p, j) => 9 + 24 * nz(j / 22) + 8 * nz(j / 7 + 30));
+      for (let j = 0; j < N; j++) { // shallow near the spinning tube and drawbridges, which move
+        let m = 1; for (let d = -14; d <= 14; d++) { const q = S[j + d]; if (q && (q.spin >= 0 || q.db >= 0)) m = Math.min(m, Math.abs(d) / 14); }
+        D[j] *= m * m;
+      }
+      this.underD = D;
+    }
+    const D = this.underD[i] || 0, c = Math.pow(Math.max(0, 1 - f * f), 1.1);
+    const i0 = Math.floor(i / 3), u = i / 3 - i0, e = u * u * (3 - 2 * u), jag = hash2(i0, k) * (1 - e) + hash2(i0 + 1, k) * e;
+    return 6.5 + D * c * (.75 + .5 * jag);
+  }
+  rockCol(depth, i, k) {
+    const h = hash2(i * .37, k * 1.3) * .12 - .06, band = depth + Math.sin(i * .21 + k) * 1.4;
+    const c = band < 9 ? [.42, .3, .2] : band < 14 ? [.48, .36, .25] : band < 19 ? [.43, .38, .34] : band < 26 ? [.5, .45, .4] : [.36, .33, .31];
+    return c.map(v => Math.max(0, v + h));
+  }
   buildTerrain(only = -1) {
     const T = this.track, S = T.S, N = S.length;
     const mk = () => ({ p: [], n: [], c: [] });
@@ -864,10 +924,14 @@ class World {
         quad(Gd, At, Bt, Bm, Am, a.pipe ? snow : lip, out);
         quad(Gd, Am, Bm, [Bt[0], b.y - dep, Bt[2]], [At[0], a.y - dep, At[2]], dirt, out);
       }
-      // the island's underside: measured from the road's centre, not its edges (halfpipe walls rise 9 m, which put this above the ice)
-      const bot = (p, lat) => [p.x + p.tz * lat, p.y - 6.5, p.z - p.tx * lat];
-      quad(Gd, bot(a, -a.E), bot(b, -b.E), bot(b, b.E), bot(a, a.E), dirt2, [0, -1, 0]);
-      const cap = (p, dir, d) => quad(d, pt(p, -p.E), pt(p, p.E), [p.x + p.tz * p.E, p.y - 7, p.z - p.tx * p.E], [p.x - p.tz * p.E, p.y - 7, p.z + p.tx * p.E], dirt, [p.tx * dir, 0, p.tz * dir]);
+      // the island's underside: a rocky belly that bulges down under the middle, in layers of earth and stone
+      const K = 10, bot = (p, k) => { const f = k / K * 2 - 1, lat = f * p.E; return [p.x + p.tz * lat, p.y - this.underDepth(p.i, f, k), p.z - p.tx * lat]; };
+      for (let k = 0; k < K; k++) {
+        const A0 = bot(a, k), A1 = bot(a, k + 1), B0 = bot(b, k), B1 = bot(b, k + 1), f = (k + .5) / K * 2 - 1, dm = a.y - (A0[1] + A1[1]) / 2;
+        quad(Gd, A0, B0, B1, A1, this.rockCol(dm, i, k), [a.tz * f * 1.5, -1, -a.tx * f * 1.5]);
+      }
+      const cap = (p, dir, dd) => { for (let k = 0; k < K; k++) { const f0 = k / K * 2 - 1, f1 = (k + 1) / K * 2 - 1, Bk = bot(p, k), Bk1 = bot(p, k + 1);
+        quad(dd, pt(p, f0 * p.E), pt(p, f1 * p.E), Bk1, Bk, this.rockCol(p.y - (Bk[1] + Bk1[1]) / 2, p.i, k + 50), [p.tx * dir, 0, p.tz * dir]); } };
       if (i === 0) cap(a, -1, Gd);
       if (i === N - 2) cap(b, 1, Gd);
       if (S[i + 2] && S[i + 2].gap) cap(b, 1, Gd);
@@ -1065,40 +1129,88 @@ class World {
       }
       this.meshes.stand = GL.upload(st);
     }
-    // ---- railway crossings: track on a viaduct across the island and out over the void
-    T.trains.forEach(tr => {
-      const P = r => [tr.x + tr.dx * r, tr.y, tr.z + tr.dz * r], yaw = Math.atan2(tr.dx, tr.dz);
-      for (let r = -tr.R; r <= tr.R; r += 1.2) {
-        const [x, y, z] = P(r), onRoad = Math.abs(r) < tr.E0;
-        add('box', M4.TRS(x, y + .03, z, yaw + Math.PI / 2, 3.4, .08, .5), onRoad ? '#4a3a2a' : '#5a4632');                    // sleepers
-        if (!onRoad) add('box', M4.TRS(x, y - .55, z, yaw, 5, 1, 1.25), '#8a8f98');                                           // viaduct deck
-        if (!onRoad && Math.abs(r) % 14.4 < 1.2) { add('box', M4.TRS(x, y - 14, z, 0, 1.6, 26, 1.6), '#9aa3b2'); add('box', M4.TRS(x, y - 1.3, z, yaw, 4.4, .5, 2), '#7a808a'); }
+    // ---- the railway loop: sleepers and rails all the way round, a viaduct deck and pillars that drop into the haze far below
+    const deep = T.minY - 190;
+    const seg = (dst, A, B, w, h, col, dy = 0) => { // a box from A to B (pitched), w wide and h tall
+      const dx = B[0] - A[0], dyy = B[1] - A[1], dz = B[2] - A[2], hl = Math.hypot(dx, dz), l = Math.hypot(hl, dyy);
+      GL.addPrim(dst, 'box', M4.chain(M4.T((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + dy, (A[2] + B[2]) / 2), M4.RY(Math.atan2(dx, dz)), M4.RX(-Math.atan2(dyy, hl)), M4.S(w, h, l + .05)), col);
+    };
+    const RLp = T.rail;
+    if (RLp) {
+      const onRoadAt = (x, z, y) => { const inf = T.info(x, z); return inf && inf.al < inf.p.E + 1.5 && Math.abs(y - inf.p.y) < 4 ? inf : null; };
+      const overRoad = (x, z, y) => { const inf = T.info(x, z); return inf && inf.al < inf.p.E + 6 && y > inf.p.y - 40 ? inf : null; };
+      let lastPil = -99;
+      for (let si = 0; si * 1.25 < RLp.L; si++) {
+        const s0 = si * 1.25, q = RLp.at(s0), yaw = Math.atan2(q.dx, q.dz), pit = Math.atan2(q.dy, Math.hypot(q.dx, q.dz)), onR = onRoadAt(q.x, q.z, q.y);
+        add('box', M4.chain(M4.T(q.x, q.y + .03, q.z), M4.RY(yaw), M4.RX(-pit), M4.S(3.4, .1, .5)), onR ? '#4a3a2a' : '#5a4632');                      // sleeper
+        if (!onR && si % 2 === 0) {                                                                                                 // the viaduct deck, with low walls
+          const b2 = RLp.at(s0 + 2.5);
+          if (!onRoadAt(b2.x, b2.z, b2.y)) {
+            seg(d, [q.x, q.y - .55, q.z], [b2.x, b2.y - .55, b2.z], 5, 1, '#9aa3b2');
+            const lx = q.dz / (Math.hypot(q.dx, q.dz) || 1), lz = -q.dx / (Math.hypot(q.dx, q.dz) || 1), over = overRoad(q.x, q.z, q.y);
+            for (const sg of [-1, 1]) seg(d, [q.x + lx * sg * 2.4, q.y + (over ? .9 : .25), q.z + lz * sg * 2.4], [b2.x + lx * sg * 2.4, b2.y + (over ? .9 : .25), b2.z + lz * sg * 2.4], .25, over ? 2.4 : .9, over ? '#e8323f' : '#7a808a');
+          }
+        }
+        if (!onR && s0 - lastPil > 17 && !overRoad(q.x, q.z, q.y)) {                                                                            // a pillar right down into the depths
+          lastPil = s0; const top = q.y - 1.1, h = top - deep;
+          add('box', M4.chain(M4.T(q.x, top - .5, q.z), M4.RY(yaw), M4.S(4.6, 1, 2.4)), '#7a808a');
+          add('box', M4.chain(M4.T(q.x, top - h / 2, q.z), M4.RY(yaw), M4.S(2, h, 2)), '#a2a9b5');
+          for (let yy = top - 14; yy > deep + 10; yy -= 22) add('box', M4.chain(M4.T(q.x, yy, q.z), M4.RY(yaw), M4.S(2.6, .7, 2.6)), '#8a919c');
+        }
       }
-      for (const off of [-.75, .75]) { const a = P(-tr.R), b = P(tr.R); add('box', M4.TRS((a[0] + b[0]) / 2 + tr.tx * off, tr.y + .12, (a[2] + b[2]) / 2 + tr.tz * off, yaw, .14, .14, tr.R * 2), '#c9d0db'); }
+      for (const off of [-.75, .75]) for (let k = 0; k < RLp.P.length; k++) {                                                                  // the two rails
+        const A = RLp.P[k], B = RLp.P[(k + 1) % RLp.P.length], hl = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1, lx = (B[2] - A[2]) / hl * off, lz = -(B[0] - A[0]) / hl * off;
+        seg(d, [A[0] + lx, A[1] + .14, A[2] + lz], [B[0] + lx, B[1] + .14, B[2] + lz], .14, .14, '#c9d0db');
+      }
+    }
+    T.trains.forEach(tr => {
+      const yaw = Math.atan2(tr.dx, tr.dz);
       for (const sg of [-1, 1]) for (const sa of [-1, 1]) { // crossing posts with crossbucks at each corner
         const r = sg * (tr.E0 - .8), x = tr.x + tr.dx * r + tr.tx * sa * 4.2, z = tr.z + tr.dz * r + tr.tz * sa * 4.2;
         add('box', M4.TRS(x, tr.y + 2.2, z, 0, .25, 4.4, .25), '#f4f4f4');
         for (const tilt of [.7, -.7]) add('box', M4.chain(M4.T(x, tr.y + 4.1, z), M4.RY(yaw), M4.RZ(tilt), M4.S(.12, 2, .3)), '#e8323f');
-        add('box', M4.TRS(x, tr.y + .4, z, 0, .8, .8, .8), '#2a2d33');                                                     // barrier motor box
+        add('box', M4.TRS(x, tr.y + .55, z, yaw, .9, 1.1, .9), '#2a2d33');                                                     // barrier motor box
+        add('box', M4.TRS(x, tr.y + 1.12, z, yaw, .7, .1, .7), '#ffd23a');
         this.statics && this.addStatic(x, z, .4, tr.y - 2, tr.y + 5);
       }
     });
-    // ---- pinball tables: pop bumpers, two flippers at the bottom, and a lit gateway
-    this.popBumpers = []; this.flippers = [];
-    for (let i = 0; i < N; i++) if (S[i].pin && (i === 0 || !S[i - 1].pin)) {
-      let e = i; while (e + 1 < N && S[e + 1].pin) e++;
-      const len = e - i, at = (f, lat) => { const p = S[Math.round(i + len * f)]; return [p, ...edge(p, lat * p.w)]; };
-      [[.22, -.42], [.3, .32], [.42, -.05], [.52, .45], [.58, -.38], [.66, .12]].forEach(([f, lt]) => { const [p, x, y, z] = at(f, lt); this.popBumpers.push({ x, y, z, r: 2.8, hitT: -9, perm: false, ph: f * 9 }); });
-      const fp = S[e - 12];
+    // ---- pinball tables: pop bumpers, flippers, neon edges, and a mega launch bumper at the end of each that fires you over the gap
+    this.popBumpers = []; this.flippers = []; this.pads = []; this.hoops = [];
+    const isTab = i => S[i] && S[i].pin && !S[i].gap;
+    for (let i = 0; i < N; i++) if (isTab(i) && !isTab(i - 1)) {
+      let e = i; while (isTab(e + 1)) e++;
+      const launch = S[e + 1] && S[e + 1].pinGap >= 0, end = launch ? e - 16 : e - 2, len = end - i;
+      const at = (f, lat) => { const p = S[Math.round(i + len * f)]; return [p, ...edge(p, lat * p.w)]; };
+      [[.12, -.42], [.22, .32], [.36, -.05], [.5, .45], [.6, -.38], [.74, .12], [.86, -.2]].forEach(([f, lt]) => { const [p, x, y, z] = at(f, lt); this.popBumpers.push({ x, y, z, r: 2.8, hitT: -9, perm: false, ph: f * 9 }); });
+      const fp = S[launch ? e - 13 : e - 12];
       for (const side of [-1, 1]) {
         const [x, y, z] = edge(fp, side * fp.w * .72);
         this.flippers.push({ id: this.flippers.length, x, y, z, side, dx: fp.tz, dz: -fp.tx, tx: fp.tx, tz: fp.tz, len: fp.w * .38, ph: (this.flippers.length >> 1) * .9 + (side > 0 ? .08 : 0), hitT: -9 });
         add('cyl', M4.TRS(x, y + .5, z, 0, 1.6, 1, 1.6), '#c9d0db');
       }
-      const g = S[i + 4]; // the gateway arch
-      for (const sg of [-1, 1]) { const [x, y, z] = edge(g, sg * (g.E - 1)); add('box', M4.TRS(x, y + 5, z, g.ang, 1.4, 10, 1.4), '#2a1f4a'); this.addStatic(x, z, .8, y - 2, y + 11); }
-      { const [x, y, z] = edge(g, 0); add('box', M4.TRS(x, y + 10.4, z, g.ang, g.E * 2, 1.8, .8), '#2a1f4a');
-        for (let k = 0; k < 18; k++) { const [bx, by, bz] = edge(g, (k / 17 - .5) * (g.E * 2 - 3)); addTo(glow, 'sphere', M4.TRS(bx, by + 10.4, bz, 0, .5, .5, .5), ['#ff3ccf', '#ffd23a', '#33e6ff'][k % 3]); } }
+      for (let k = i; k <= e; k += 2) for (const sg of [-1, 1]) {     // neon strips down both edges of the table
+        const q = S[k], [x, y, z] = edge(q, sg * (q.E - .4));
+        addTo(glow, 'box', M4.TRS(x, y + .35, z, q.ang, .35, .5, 2.1), (k >> 1) % 6 < 3 ? '#ff3ccf' : '#33e6ff');
+      }
+      if (!(S[i - 1] && S[i - 1].gap)) { // the gateway arch onto the first table
+        const g = S[i + 4];
+        for (const sg of [-1, 1]) { const [x, y, z] = edge(g, sg * (g.E - 1)); add('box', M4.TRS(x, y + 5, z, g.ang, 1.4, 10, 1.4), '#2a1f4a'); this.addStatic(x, z, .8, y - 2, y + 11); }
+        const [x, y, z] = edge(g, 0); add('box', M4.TRS(x, y + 10.4, z, g.ang, g.E * 2, 1.8, .8), '#2a1f4a');
+        for (let k = 0; k < 18; k++) { const [bx, by, bz] = edge(g, (k / 17 - .5) * (g.E * 2 - 3)); addTo(glow, 'sphere', M4.TRS(bx, by + 10.4, bz, 0, .5, .5, .5), ['#ff3ccf', '#ffd23a', '#33e6ff'][k % 3]); }
+      }
+      if (launch) {
+        const gi = S[e + 1].pinGap, G0 = T.pinGaps[gi], pc = T.sampleAt((G0.pad0 + G0.pad1) / 2);
+        this.pads.push({ g: gi, x: pc.x, y: pc.y, z: pc.z, ang: pc.ang, w: pc.w, len: G0.pad1 - G0.pad0, tx: pc.tx, tz: pc.tz });
+        for (const sg of [-1, 1]) { // big striped posts either side of the launcher
+          const [x, y, z] = edge(pc, sg * (pc.E - 1.2));
+          add('cyl', M4.TRS(x, y + 3, z, 0, 1.8, 6, 1.8), '#2a1f4a'); this.addStatic(x, z, 1, y - 2, y + 7);
+          for (let k = 0; k < 4; k++) addTo(glow, 'cyl', M4.TRS(x, y + 1 + k * 1.4, z, 0, 1.95, .35, 1.95), k % 2 ? '#ffd23a' : '#ff3ccf');
+        }
+        // neon hoops along the flight path (for a car launched down the middle)
+        const Ld = S[G0.land], x0 = pc.x, y0 = pc.y + 1.3, z0 = pc.z, D = Math.hypot(Ld.x - x0, Ld.z - z0), Tf = Math.max(1.9, Math.min(3.6, D / 38)), gA = PH.G * .72;
+        const vx = (Ld.x - x0) / Tf, vz = (Ld.z - z0) / Tf, vy = (Ld.y + 1.3 - y0) / Tf + .5 * gA * Tf;
+        for (const u of [.3, .5, .7]) { const tt = u * Tf; this.hoops.push({ x: x0 + vx * tt, y: y0 + 1 + vy * tt - .5 * gA * tt * tt, z: z0 + vz * tt, yaw: Math.atan2(vx, vz), r: 8.5, ph: u * 5 }); }
+      }
     }
     // ---- updraft gorges: three giant fans down in each gorge, in big steel housings
     this.fans = [];
@@ -1109,7 +1221,16 @@ class World {
         this.fans.push({ x: p.x, y, z: p.z, R, ang: p.ang });
         for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; add('box', M4.chain(M4.T(p.x + Math.cos(a) * (R + .6), y, p.z + Math.sin(a) * (R + .6)), M4.RY(-a), M4.S(.8, 3, 2 * Math.PI * (R + .6) / 24 + .1)), k % 2 ? '#ffd23a' : '#3a3f4a'); }
         add('cyl', M4.TRS(p.x, y - 1.6, p.z, 0, R * 2, .6, R * 2), '#2a2d33');
-        add('box', M4.TRS(p.x, y - 10, p.z, 0, 3, 18, 3), '#5b6270');
+        { // a steel lattice tower holding it up, from far down in the haze
+          const top = y - 1.9, h = top - deep, lg = R * .55;
+          for (const [ox, oz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add('box', M4.TRS(p.x + ox * lg, top - h / 2, p.z + oz * lg, 0, 1.3, h, 1.3), '#5b6270');
+          for (let yy = top - 3; yy > deep + 6; yy -= 12) {
+            for (const [ox, oz, w2, d2] of [[0, -1, lg * 2, .5], [0, 1, lg * 2, .5], [-1, 0, .5, lg * 2], [1, 0, .5, lg * 2]]) add('box', M4.TRS(p.x + ox * lg, yy, p.z + oz * lg, 0, w2 + .4, .6, d2 + .4), (yy / 12 | 0) % 2 ? '#ffd23a' : '#6b7280');
+            for (const sg of [-1, 1]) for (const [ox, oz, ya] of [[0, -1, 0], [0, 1, 0], [-1, 0, Math.PI / 2], [1, 0, Math.PI / 2]]) // cross braces
+              add('box', M4.chain(M4.T(p.x + ox * lg, yy - 6, p.z + oz * lg), M4.RY(ya), M4.RZ(sg * Math.atan2(12, lg * 2)), M4.S(.35, Math.hypot(12, lg * 2), .35)), '#7a808a');
+          }
+          add('cyl', M4.TRS(p.x, y - 3, p.z, 0, 3.4, 2.6, 3.4), '#3a3f4a');   // the motor
+        }
       }
       for (const q of [S[i - 1], S[e + 1]]) for (const sg of [-1, 1]) { // wind socks at the edges of the gorge
         const [x, y, z] = edge(q, sg * (q.w + 2)); add('box', M4.TRS(x, y + 2.5, z, 0, .2, 5, .2), '#c9d0db'); this.addStatic(x, z, .3, y - 2, y + 5);
@@ -1144,14 +1265,46 @@ class World {
       }
     }
     const cx = T.w * CELL / 2, cz = T.h * CELL / 2, R = Math.max(T.w, T.h) * CELL * .75;
-    for (let i = 0; i < 18; i++) {
-      const a = i / 18 * Math.PI * 2 + hash2(i, 1), rr = R + 40 + hash2(i, 2) * 160;
-      const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, y = T.midY - 30 + hash2(i, 3) * 70, s = 14 + hash2(i, 4) * 26;
-      add('cone', M4.chain(M4.T(x, y - s * .9, z), M4.RX(Math.PI), M4.S(s * 2, s * 1.8, s * 2)), th.dirt[0]);
-      add('cyl', M4.TRS(x, y, z, 0, s * 2.05, 1.2, s * 2.05), th.grass[0]);
-      for (let k = 0; k < 4; k++) {
-        const tx = x + (hash2(i, k + 5) - .5) * s, tz = z + (hash2(k, i + 9) - .5) * s, ts = s * .12;
-        add('cone', M4.TRS(tx, y + ts * 3, tz, 0, ts * 3, ts * 5, ts * 3), th.tree[0]);
+    const nearRail = (x, z, r) => T.rail && T.rail.P.some(q => Math.hypot(q[0] - x, q[2] - z) < r);
+    const ROCK = ['#6e6156', '#7b5a3c', '#5c544e', '#8a7a6a'];
+    // rocks hanging under the islands
+    for (let i = 6; i < N - 6; i += 5) {
+      const p = S[i]; if (p.gap || p.spin >= 0 || p.db >= 0 || p.roller >= 0 || hash2(i, 41) < .35) continue;
+      const f = (hash2(i, 42) - .5) * 1.3, k = Math.round((f + 1) / 2 * 10), yb = p.y - this.underDepth(i, f, k) + 1.5, lat = f * p.E;
+      const len = 6 + hash2(i, 43) * 16, w = 3 + hash2(i, 44) * 5, x = p.x + p.tz * lat, z = p.z - p.tx * lat;
+      add('cone', M4.chain(M4.T(x, yb - len / 2, z), M4.RX(Math.PI), M4.RY(hash2(i, 45) * 6), M4.S(w, len, w * .8)), ROCK[i % 4]);
+      if (hash2(i, 46) < .4) add('cone', M4.chain(M4.T(x + w * .4, yb - len * .3, z + w * .3), M4.RX(Math.PI), M4.S(w * .5, len * .6, w * .5)), ROCK[(i + 1) % 4]);
+    }
+    // little floating rocks drifting beside the track
+    this.floaters = [];
+    for (let k = 0; k < 34; k++) {
+      const i = 10 + Math.floor(hash2(k, 51) * (N - 20)), p = S[i], sg = hash2(k, 52) < .5 ? -1 : 1, off = p.E + 22 + hash2(k, 53) * 60;
+      const x = p.x + p.tz * sg * off, z = p.z - p.tx * sg * off, y = p.y - 20 + hash2(k, 54) * 40, r = 2 + hash2(k, 55) * 5;
+      const inf = T.info(x, z); if ((inf && inf.al < inf.p.E + 14) || nearRail(x, z, 18)) continue;
+      add('cone', M4.chain(M4.T(x, y - r * 1.1, z), M4.RX(Math.PI), M4.S(r * 2, r * 2.4, r * 1.8)), ROCK[k % 4]);
+      add('cyl', M4.TRS(x, y, z, hash2(k, 56) * 3, r * 2.05, .6, r * 1.85), th.grass[k % 2]);
+      if (r > 4) add('cone', M4.TRS(x + r * .2, y + r * .6, z, 0, r * .5, r * 1.2, r * .5), th.tree[k % 3]);
+    }
+    // big islands in the distance, with trees, cliffs and waterfalls pouring into the clouds
+    for (let i = 0; i < 22; i++) {
+      const a = i / 22 * Math.PI * 2 + hash2(i, 1), rr = R + 60 + hash2(i, 2) * 220;
+      const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, y = T.midY - 40 + hash2(i, 3) * 90, s = 16 + hash2(i, 4) * 34;
+      add('cone', M4.chain(M4.T(x, y - s * 1.3, z), M4.RX(Math.PI), M4.S(s * 2, s * 2.6, s * 1.9)), ROCK[i % 4]);
+      add('cone', M4.chain(M4.T(x + s * .3, y - s * .5, z - s * .2), M4.RX(Math.PI), M4.S(s * 1.7, s * 1.2, s * 1.6)), th.dirt[0]);
+      add('cone', M4.chain(M4.T(x - s * .4, y - s * 2.4, z + s * .1), M4.RX(Math.PI), M4.S(s * .8, s * 1.8, s * .8)), ROCK[(i + 2) % 4]);
+      add('cyl', M4.TRS(x, y, z, 0, s * 2.05, 1.6, s * 1.95), th.grass[0]);
+      add('cyl', M4.TRS(x, y - 1.2, z, 0, s * 2.1, 1.2, s * 2.0), th.lip);
+      if (hash2(i, 9) < .5) add('cone', M4.TRS(x + s * .3, y + s * .45, z - s * .2, 0, s * .9, s * .9, s * .9), th.grass[1]);   // a hill
+      for (let k = 0; k < 7; k++) {
+        const tx = x + (hash2(i, k + 5) - .5) * s * 1.4, tz = z + (hash2(k, i + 9) - .5) * s * 1.4, ts = s * (.07 + hash2(i, k + 20) * .06);
+        add('cyl', M4.TRS(tx, y + ts * 1.2, tz, 0, ts * .5, ts * 2.4, ts * .5), th.trunk);
+        add('cone', M4.TRS(tx, y + ts * 4, tz, 0, ts * 3, ts * 5, ts * 3), th.tree[k % 3]);
+      }
+      if (hash2(i, 30) < .6) { // a waterfall off the edge
+        const wa = hash2(i, 31) * 6.28, wx = x + Math.cos(wa) * s * .95, wz = z + Math.sin(wa) * s * .9, wl = 140;
+        addTo(glow, 'box', M4.TRS(wx, y - wl / 2, wz, -wa + Math.PI / 2, s * .22, wl, 1.2), '#d9f1ff');
+        addTo(glow, 'box', M4.TRS(wx - Math.cos(wa) * .3, y - wl / 2, wz - Math.sin(wa) * .3, -wa + Math.PI / 2, s * .14, wl, 1.3), '#ffffff');
+        add('cyl', M4.TRS(x + Math.cos(wa) * s * .5, y + .3, z + Math.sin(wa) * s * .5, -wa, s * .9, .4, s * .25), '#3aa8f0');   // the stream feeding it
       }
     }
     this.meshes.decor = GL.upload(d);
@@ -1165,37 +1318,64 @@ class World {
       const x = cx + (hash2(i, 11) - .5) * R * 3.2, z = cz + (hash2(i, 12) - .5) * R * 3.2, y = T.minY - 45 + hash2(i, 13) * 30, s = 12 + hash2(i, 14) * 22;
       for (let k = 0; k < 3; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1) * s * .7, y + (k === 1 ? s * .15 : 0), z + hash2(i, k) * 6, 0, s * 1.3, s * .45, s), '#ffffff');
     }
+    for (let i = 0; i < 40; i++) { // puffy clouds at track height, drifting between the islands
+      const x = cx + (hash2(i, 61) - .5) * R * 2.6, z = cz + (hash2(i, 62) - .5) * R * 2.6, y = T.midY - 10 + hash2(i, 63) * 60, s2 = 8 + hash2(i, 64) * 14;
+      const inf = T.info(x, z); if ((inf && inf.al < inf.p.E + 30) || nearRail(x, z, 30)) continue;
+      for (let k = 0; k < 4; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1.5) * s2 * .6, y + (k % 2 ? s2 * .18 : 0), z + hash2(i, k + 3) * 5, 0, s2 * (1.1 + hash2(i, k) * .4), s2 * .55, s2 * .9), '#ffffff');
+    }
     this.meshes.clouds = GL.upload(cl);
   }
 
   // trains, crossing lights and barriers, pinball bumpers and flippers, gorge fans and their air
   drawFeatures(t) {
     const T = this.track;
-    T.trains.forEach((tr, k) => {
-      const warn = this.trainWarn(k, t), q = this.trainAt(k, t), yaw = Math.atan2(tr.dx, tr.dz), blink = (t * 3 | 0) % 2;
+    T.trains.forEach((tr, k) => { // crossing lights and barrier arms that swing down and bounce as they land
+      const warn = this.trainWarn(k, t), down = this.barrierDown(k, t), yaw = Math.atan2(tr.dx, tr.dz), blink = (t * 3 | 0) % 2;
       for (const sg of [-1, 1]) for (const sa of [-1, 1]) {
         const r = sg * (tr.E0 - .8), x = tr.x + tr.dx * r + tr.tx * sa * 4.2, z = tr.z + tr.dz * r + tr.tz * sa * 4.2;
         for (const o of [-.35, .35]) GL.draw('sphere', M4.TRS(x + tr.dx * o, tr.y + 3.2, z + tr.dz * o, 0, .32, .32, .32), warn && (blink ^ (o > 0)) ? '#ff2a2a' : '#4a1515', 1, warn && (blink ^ (o > 0)) ? 1 : 0, 0);
-        const lift = warn ? 0 : 1.35, L = tr.E0 - .8;   // the barrier arm swings down across the road
+        const lift = 1.4 * (1 - down), L = tr.E0 - .8;
         const A = M4.chain(M4.T(x, tr.y + 1.1, z), M4.RY(yaw + (sg > 0 ? Math.PI : 0)), M4.RX(-lift));
+        GL.draw('box', M4.mul(A, M4.TRS(0, 0, -.8, 0, .5, .5, 1.6)), '#2a2d33', 1, 0, 4);   // counterweight
         for (let j = 0; j < 8; j++) GL.draw('box', M4.mul(A, M4.TRS(0, 0, (j + .5) * L / 8, 0, .45, .45, L / 8 + .01)), j % 2 ? '#ffffff' : '#e8323f', 1, .1, 4);
-        GL.draw('sphere', M4.mul(A, M4.TRS(0, .35, L * .75, 0, .28, .28, .28)), warn && blink ? '#ff2a2a' : '#4a1515', 1, warn && blink ? 1 : 0, 0);
+        for (const f of [.4, .75]) GL.draw('sphere', M4.mul(A, M4.TRS(0, .35, L * f, 0, .26, .26, .26)), warn && (blink ^ (f > .5)) ? '#ff2a2a' : '#4a1515', 1, warn && (blink ^ (f > .5)) ? 1 : 0, 0);
       }
-      if (!q) return;
-      for (let c = 0; c < 4; c++) { // a locomotive and three coaches
-        const mid = q.head - q.dir * (5 + c * 10), x = tr.x + tr.dx * mid, z = tr.z + tr.dz * mid, M = M4.chain(M4.T(x, tr.y, z), M4.RY(yaw + (q.dir < 0 ? Math.PI : 0)));
+    });
+    const RL = T.rail;
+    if (RL) for (let j = 0; j < RL.n; j++) { // three trains: a locomotive and three coaches each, following the loop's bends and climbs
+      const h = this.trainHead(j, t), livery = [['#e8323f', '#ffd23a'], ['#2f8cff', '#f4f4f4'], ['#3ddc84', '#2a2d33']][j];
+      for (let c = 0; c < 4; c++) {
+        const q = RL.at(h - 5.2 - c * 10.3), yaw = Math.atan2(q.dx, q.dz), pit = Math.atan2(q.dy, Math.hypot(q.dx, q.dz));
+        const M = M4.chain(M4.T(q.x, q.y, q.z), M4.RY(yaw), M4.RX(-pit));
         const D = (n, m, col, e = 0) => GL.draw(n, M4.mul(M, m), col, 1, e, c ? 4 : GL.MAT.CAR);
         if (c === 0) {
-          D('box', M4.TRS(0, 2.3, -.5, 0, 3.2, 3.2, 8.4), '#e8323f'); D('box', M4.TRS(0, 2.3, 3.9, 0, 3.2, 2.2, 1.4), '#e8323f');
-          D('box', M4.TRS(0, 3.1, 3.2, 0, 3.0, 1, .2), '#1b2230'); D('box', M4.TRS(0, 1.3, -.5, 0, 3.3, .4, 8.5), '#ffd23a');
+          D('box', M4.TRS(0, 2.3, -.5, 0, 3.2, 3.2, 8.4), livery[0]); D('box', M4.TRS(0, 2.3, 3.9, 0, 3.2, 2.2, 1.4), livery[0]);
+          D('box', M4.TRS(0, 3.1, 3.2, 0, 3.0, 1, .2), '#1b2230'); D('box', M4.TRS(0, 1.3, -.5, 0, 3.3, .4, 8.5), livery[1]);
+          D('box', M4.TRS(0, 4.1, -2, 0, 1.2, .8, 1.2), '#2a2d33');
           D('cyl', M4.chain(M4.T(0, 1.5, 4.7), M4.RX(Math.PI / 2), M4.S(2.6, .4, 2)), '#2a2d33'); for (const sx of [-.9, .9]) D('sphere', M4.TRS(sx, 2.2, 4.65, 0, .5, .5, .2), '#fff8d6', 1);
         } else {
-          D('box', M4.TRS(0, 2.4, 0, 0, 3.1, 3.4, 9.3), ['#2f8cff', '#3ddc84', '#ffd23a'][c - 1]); D('box', M4.TRS(0, 4.15, 0, 0, 2.8, .2, 9), '#c9d0db');
+          D('box', M4.TRS(0, 2.4, 0, 0, 3.1, 3.4, 9.3), c % 2 ? livery[0] : livery[1]); D('box', M4.TRS(0, 4.15, 0, 0, 2.8, .2, 9), '#c9d0db');
           for (let w = -3; w <= 3; w++) D('box', M4.TRS(0, 2.9, w * 1.25, 0, 3.15, .9, .8), '#1b2230');
         }
         for (const wz of [-3, 3]) for (const sx of [-1.2, 1.2]) D('cyl', M4.chain(M4.T(sx, .55, wz), M4.RZ(Math.PI / 2), M4.S(1, .3, 1)), '#2a2d33');
       }
-    });
+    }
+    for (const pd of this.pads || []) { // mega launch bumpers: a glowing pad that flashes and kicks when it fires
+      const hit = Math.max(0, 1 - (gameClock() - ((this.padHit || [])[pd.g] ?? -9)) * 2.5), pulse = .35 + .25 * Math.sin(t * 6);
+      for (let k = 0; k < 4; k++) { // chevrons that chase towards the gap
+        const f = ((k / 4 + t * 1.2) % 1) - .5, ch = (k + (t * 4.8 | 0)) % 4 === 0;
+        for (const sg of [-1, 1]) GL.draw('box', M4.chain(M4.T(pd.x + pd.tx * f * pd.len, pd.y + .06, pd.z + pd.tz * f * pd.len), M4.RY(pd.ang + sg * .9), M4.T(sg * pd.w * .25, 0, 0), M4.S(.9, .08, pd.w * .62)), ch || hit > .2 ? '#ffd23a' : '#ff3ccf', 1, .5 + hit * .5, 0, false);
+      }
+      for (const lt of [-.55, 0, .55]) { // three huge bumper caps sunk in the pad
+        const x = pd.x + pd.tz * lt * pd.w, z = pd.z - pd.tx * lt * pd.w, sq = 1 - hit * .6;
+        GL.draw('cyl', M4.TRS(x, pd.y + .1, z, 0, pd.w * .5, .2, pd.w * .5), '#ffffff', 1, .1, 4);
+        GL.draw('cyl', M4.TRS(x, pd.y + .25 * sq, z, 0, pd.w * .42, .35 * sq + .05, pd.w * .42), hit > .1 ? '#ffd23a' : '#33e6ff', 1, pulse + hit, GL.MAT.CAR);
+      }
+    }
+    for (const hp of this.hoops || []) { // neon hoops floating over the gap: fly through them
+      const n = 22, M = M4.chain(M4.T(hp.x, hp.y + Math.sin(t * 1.5 + hp.ph) * .4, hp.z), M4.RY(hp.yaw), M4.RZ(t * .6 + hp.ph));
+      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; GL.draw('box', M4.mul(M, M4.chain(M4.T(Math.cos(a) * hp.r, Math.sin(a) * hp.r, 0), M4.RZ(a), M4.S(.5, 2 * Math.PI * hp.r / n + .1, .5))), k % 2 ? '#ff3ccf' : '#33e6ff', 1, .9, 0, false); }
+    }
     for (const b of this.popBumpers || []) { // springy mushrooms that light up when hit
       const lit = Math.max(0, 1 - (gameClock() - b.hitT) * 3), pulse = .3 + .2 * Math.sin(t * 5 + b.ph);
       GL.draw('cyl', M4.TRS(b.x, b.y + .9, b.z, 0, b.r * 2, 1.8, b.r * 2), '#ffffff', 1, 0, 4);
@@ -1280,6 +1460,20 @@ class World {
     if (this.stands) this.drawStands(t);
     this.drawFeatures(t);
     GL.draw(m.clouds, I, [1, 1, 1], 1, .55, GL.MAT.PLAIN, false);
+    { // flocks of birds circling over the track
+      const T2 = this.track, cx = T2.w * CELL / 2, cz = T2.h * CELL / 2;
+      for (let f = 0; f < 3; f++) {
+        const ang = t * (.05 + f * .015) * (f % 2 ? -1 : 1) + f * 2.1, rad = 120 + f * 70, fx0 = cx + Math.cos(ang) * rad, fz0 = cz + Math.sin(ang) * rad, fy = T2.midY + 35 + f * 12;
+        const head = ang + (f % 2 ? -1 : 1) * Math.PI / 2;
+        for (let b = 0; b < 7; b++) {
+          const row = Math.ceil(b / 2), side = b % 2 ? 1 : -1, ox = -row * 3.2, oz = b ? side * row * 2.6 : 0;
+          const c = Math.cos(-head), sn = Math.sin(-head), x = fx0 + ox * Math.sin(head) + oz * Math.cos(head), z = fz0 + ox * Math.cos(head) - oz * Math.sin(head);
+          const flap = Math.sin(t * 9 + b * 1.3 + f) * .55, M = M4.chain(M4.T(x, fy + Math.sin(t * 2 + b) * .6, z), M4.RY(head));
+          GL.draw('box', M4.mul(M, M4.TRS(0, 0, 0, 0, .35, .3, 1.1)), '#2a2d33', 1, 0, 0, false);
+          for (const sg of [-1, 1]) GL.draw('box', M4.mul(M, M4.chain(M4.RZ(sg * flap), M4.T(sg * 1, 0, 0), M4.S(2, .08, .6))), '#3a3f4a', 1, 0, 0, false);
+        }
+      }
+    }
     if (m.glass.count && !noRoof) GL.draw(m.glass, I, [1, 1, 1], .42, .25, GL.MAT.GLOSS, false);
     this.track.spins.forEach((sp, k) => {
       const saved = this.track.time; this.track.time = t;

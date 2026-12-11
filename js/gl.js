@@ -134,7 +134,7 @@ const GL = (() => {
     float sh = shadow();
     float d = max(dot(n, uLight), 0.)*sh;
     float hemi = .5+.5*n.y;
-    vec3 amb = mix(vec3(.30,.27,.25), vec3(.50,.60,.78), hemi);
+    vec3 amb = mix(vec3(.40,.40,.42), vec3(.50,.60,.78), hemi);   // light bounces up off the sea of clouds below
     vec3 c = base*(amb*.85 + uSun*d*1.05);
     if(spec>0.){ vec3 hv = normalize(uLight - V); c += uSun*pow(max(dot(n,hv),0.), 60.)*spec*sh; }
     if(uMat==4){ float fr = pow(1.-max(dot(n,-V),0.), 3.); c += sky(reflect(V,n))*fr*.35; }
@@ -151,8 +151,10 @@ const GL = (() => {
     c = c*(1.06) / (1. + c*.06);                       // gentle highlight roll-off
     float lum = dot(c, vec3(.299,.587,.114)); c = mix(vec3(lum), c, 1.12); // a touch more colour
     float f = smoothstep(uFogN, uFogF, dist);
-    f = max(f, smoothstep(uHazeY, uHazeY-60., vW.y)*.85);   // haze in the depths below the islands
-    c = mix(c, sky(normalize(vec3(V.x, max(V.y, .02), V.z))), f);
+    f = max(f, smoothstep(uHazeY, uHazeY-110., vW.y));   // haze in the depths: pillars and towers vanish into it
+    vec3 fogc = sky(normalize(vec3(V.x, max(V.y, .02), V.z)));
+    fogc = mix(fogc, vec3(.93,.96,1.), smoothstep(uHazeY+20., uHazeY-90., vW.y)*.6);   // the depths glow a soft cloud white
+    c = mix(c, fogc, f);
     o = vec4(c, uAlpha);
   }`;
   const DVS = `#version 300 es

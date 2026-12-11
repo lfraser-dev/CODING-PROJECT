@@ -420,6 +420,14 @@ function humanInput() {
     handbrake: k.has('ShiftLeft') || k.has('ShiftRight'),
     aim: k.has('Space') || G.rmb,
   };
+  { // keys steer smoothly: the wheel winds on over about a third of a second and eases back to centre, instead of snapping
+    const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - (G.kT || now))), want = inp.steer; G.kT = now;
+    let v = G.kSteer || 0;
+    if (want && Math.sign(want) !== Math.sign(v) && v) v += (0 - v) * Math.min(1, dt * 14);    // swapping sides: unwind quickly first
+    const rate = want ? 3.2 : 6.5;
+    v += Math.max(-rate * dt, Math.min(rate * dt, want - v));
+    G.kSteer = v; inp.steer = Math.sign(v) * (Math.abs(v) * .35 + Math.pow(Math.abs(v), 1.6) * .65);
+  }
   const g = gamepad();
   if (g) { // left stick steers, RT/LT (or A/B) drive, X handbrake, LB aim, RB fire, right stick moves the crosshair
     const ax = g.axes[0] || 0, b = i => g.buttons[i] ? g.buttons[i].value : 0;
@@ -735,6 +743,7 @@ function onFx(kind, p, car, at) {
   else if (kind === 'crumble') act({ c: 'crumble', piece: p.id });
   else if (kind === 'train') { SFX.crash(1.3); SFX.horn(4); if (car.local) Weap.applyHit(car, { d: 38, daze: 1.2, why: 'HIT BY A TRAIN' }); if (car === G.follow) G.shake = Math.max(G.shake, .9); }
   else if (kind === 'flipper') { SFX.bump(); SFX.spring(); if (car === G.follow) G.shake = Math.max(G.shake, .4); }
+  else if (kind === 'pinlaunch') { SFX.spring(); SFX.boing(); SFX.bump(); if (car === G.follow) { G.shake = Math.max(G.shake, .7); if (SFX.cheer) SFX.cheer(); } }
   else if (kind === 'dozer') { SFX.crash(.8); if (car.local) Weap.applyHit(car, { d: 7, why: 'BULLDOZED' }); if (car === G.follow) G.shake = Math.max(G.shake, .5); }
   else if (kind === 'twister') { SFX.launch(); if (car.local) Weap.applyHit(car, { d: 8, daze: 1.2, why: 'TWISTED' }); }
   else if (kind === 'grab') { SFX.claw(); if (car === G.follow) { G.shake = Math.max(G.shake, .35); feed('🦾 The claw has got you!'); } }
