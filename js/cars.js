@@ -346,7 +346,7 @@ function collideCars(cars) {
   const pts = c => [-1.3, 0, 1.3].map(z => v3.add(c.pos, qrot(c.q, [0, 0, z])));
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j];
-    if (!a.alive || !b.alive || a.finished || b.finished || (a.remote && b.remote)) continue;
+    if (!a.alive || !b.alive || a.finished || b.finished || (a.remote && b.remote) || a.fly || b.fly) continue;   // cars bouncing across a bumper bridge pass through each other
     if (Math.hypot(a.x - b.x, a.z - b.z) > 6) continue;
     const pa = pts(a), pb = pts(b), R = 1.1;
     for (const p of pa) for (const q of pb) {

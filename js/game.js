@@ -60,6 +60,40 @@ async function checkForUpdate() {
   } catch (e) { /* offline: carry on */ }
 }
 
+// what each kind of section is called on the menu, its icon and its colour on the mini map
+const FEATS = { ice: ['🧊', 'Icy bobsled', '#9fe6ff'], roller: ['🪵', 'Log roller', '#d39a5a'], spin: ['🌀', 'Spinning tube', '#b388ff'], wallride: ['🧱', 'Wall ride', '#ff8a1f'],
+  drawbridge: ['🌉', 'Drawbridge', '#c9a46a'], bouncy: ['🏰', 'Bouncy castle', '#ff5fa2'], boulder: ['🪨', 'Boulder run', '#b9c1cc'], train: ['🚂', 'Railway crossing', '#ff4d5e'],
+  pinball: ['🎰', 'Pinball table', '#ff3ccf'], pingap: ['💥', 'Bumper bridge', '#ffd23a'], updraft: ['🌪️', 'Updraft gorge', '#7fe3c4'] };
+// a little map of the track: the road as a smooth line, its special sections picked out in colour, start and finish marked
+function trackSVG(def) {
+  const P = def.pts, pts = [];
+  for (let i = 0; i < P.length - 1; i++) { // a smooth curve through the points
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+    for (let k = 0; k < 8; k++) { const t = k / 8, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); pts.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]); }
+  }
+  pts.push([P[P.length - 1][0], P[P.length - 1][1]]);
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const W = 134, H = 84, pad = 10, sc = Math.min((W - pad * 2) / (x1 - x0 || 1), (H - pad * 2) / (z1 - z0 || 1)), ox = (W - (x1 - x0) * sc) / 2, oy = (H - (z1 - z0) * sc) / 2;
+  const XY = p => [(ox + (p[0] - x0) * sc).toFixed(1), (oy + (p[1] - z0) * sc).toFixed(1)];
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cum[cum.length - 1], path = (f0, f1) => pts.filter((_, i) => cum[i] >= f0 * L - 1e-6 && cum[i] <= f1 * L + 1e-6).map(XY).map((q, i) => (i ? 'L' : 'M') + q.join(',')).join('');
+  let h = `<svg viewBox="0 0 ${W} ${H}"><path d="${path(0, 1)}" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  h += `<path d="${path(0, 1)}" fill="none" stroke="#e8edf5" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  for (const [type, f0, f1] of def.sections || []) { const F = FEATS[type]; if (!F) continue;
+    const gap = type === 'pingap' || type === 'updraft';
+    h += `<path d="${path(f0, f1)}" fill="none" stroke="${F[2]}" stroke-width="${gap ? 3.2 : 4}" stroke-linecap="round" ${gap ? 'stroke-dasharray="1 4"' : ''}/>`; }
+  for (const [f] of def.jumps || []) { const i = cum.findIndex(c => c >= f * L), q = XY(pts[Math.max(0, i)]); h += `<circle cx="${q[0]}" cy="${q[1]}" r="2.4" fill="#fff" stroke="#1d2438" stroke-width="1"/>`; }
+  const s0 = XY(pts[0]), s1 = XY(pts[pts.length - 1]);
+  h += `<circle cx="${s0[0]}" cy="${s0[1]}" r="4" fill="#3ddc84" stroke="#0d1220" stroke-width="1.5"/><rect x="${s1[0] - 4}" y="${s1[1] - 4}" width="8" height="8" fill="#fff" stroke="#0d1220" stroke-width="1.5"/>`;
+  return h + '</svg>';
+}
+function trackFeats(def) {
+  const seen = new Map();
+  for (const [type] of def.sections || []) if (FEATS[type]) seen.set(type, (seen.get(type) || 0) + 1);
+  const out = [...seen].map(([type, n]) => { const F = FEATS[type]; return `<span><i style="background:${F[2]}"></i>${F[0]} ${n > 1 ? n + ' × ' : ''}${F[1]}</span>`; });
+  const j = (def.jumps || []).length; if (j) out.push(`<span><i style="background:#fff"></i>🛫 ${j} jump${j > 1 ? 's' : ''}</span>`);
+  return out.join('');
+}
 function buildMenu() {
   const mk = (box, items, get, set) => {
     $(box).innerHTML = '';
@@ -70,13 +104,27 @@ function buildMenu() {
       $(box).appendChild(b);
     });
   };
-  mk('mapBtns', TRACKS.map((m, i) => [m.name, i]), () => G.mapIdx, v => { G.mapIdx = v; loadMap(v); });
+  const cards = box => {
+    const el = $(box); el.innerHTML = '';
+    TRACKS.forEach((m, i) => {
+      const b = document.createElement('button'); b.className = 'tc' + (G.mapIdx === i ? ' on' : '');
+      b.innerHTML = `${trackSVG(m)}<b>${esc(m.name)}</b><em>TRACK ${i + 1}</em>`;
+      b.onclick = () => { if (G.mapIdx === i) return; G.mapIdx = i; loadMap(i); SFX.init(); SFX.pick(); buildMenu(); hostLobbyChanged(); };
+      el.appendChild(b);
+    });
+    const on = el.querySelector('.tc.on'); if (on && el.offsetParent && el.scrollWidth > el.clientWidth) { const r = on.getBoundingClientRect(), c = el.getBoundingClientRect(); el.scrollLeft += (r.left + r.width / 2) - (c.left + c.width / 2); }
+  };
+  cards('mapBtns'); cards('mapBtns2');
   mk('skillBtns', [['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']], () => G.skill, v => G.skill = v);
   mk('ptsBtns', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
-  mk('mapBtns2', TRACKS.map((m, i) => [m.name, i]), () => G.mapIdx, v => { G.mapIdx = v; loadMap(v); });
   mk('ptsBtns2', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
-  $('mapDesc').textContent = TRACKS[G.mapIdx].desc;
+  const def = TRACKS[G.mapIdx];
+  $('mapDesc').textContent = def.desc;
+  $('tNum').textContent = `TRACK ${G.mapIdx + 1} OF ${TRACKS.length}`;
+  const tn = $('tName'); if (tn.textContent !== def.name) { tn.textContent = def.name; tn.style.animation = 'none'; void tn.offsetWidth; tn.style.animation = ''; }
+  $('tFeats').innerHTML = trackFeats(def);
 }
+function stepTrack(d) { G.mapIdx = (G.mapIdx + d + TRACKS.length) % TRACKS.length; loadMap(G.mapIdx); SFX.init(); SFX.pick(); buildMenu(); hostLobbyChanged(); }
 
 function loadMap(i) { G.world = new World(buildTrack(TRACKS[i])); G.skids = []; }
 
@@ -743,7 +791,8 @@ function onFx(kind, p, car, at) {
   else if (kind === 'crumble') act({ c: 'crumble', piece: p.id });
   else if (kind === 'train') { SFX.crash(1.3); SFX.horn(4); if (car.local) Weap.applyHit(car, { d: 38, daze: 1.2, why: 'HIT BY A TRAIN' }); if (car === G.follow) G.shake = Math.max(G.shake, .9); }
   else if (kind === 'flipper') { SFX.bump(); SFX.spring(); if (car === G.follow) G.shake = Math.max(G.shake, .4); }
-  else if (kind === 'pinlaunch') { SFX.spring(); SFX.boing(); SFX.bump(); if (car === G.follow) { G.shake = Math.max(G.shake, .7); if (SFX.cheer) SFX.cheer(); } }
+  else if (kind === 'bumper') { SFX.boing(); SFX.spring(); if (SFX.ding) SFX.ding(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
+  else if (kind === 'ball') { SFX.crash ? SFX.crash(.7) : SFX.bump(); SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .8); }
   else if (kind === 'dozer') { SFX.crash(.8); if (car.local) Weap.applyHit(car, { d: 7, why: 'BULLDOZED' }); if (car === G.follow) G.shake = Math.max(G.shake, .5); }
   else if (kind === 'twister') { SFX.launch(); if (car.local) Weap.applyHit(car, { d: 8, daze: 1.2, why: 'TWISTED' }); }
   else if (kind === 'grab') { SFX.claw(); if (car === G.follow) { G.shake = Math.max(G.shake, .35); feed('🦾 The claw has got you!'); } }
@@ -1239,6 +1288,7 @@ function bindInput() {
     if (e.code === 'KeyB' && !e.repeat) { SFX.init(); feed(SFX.toggleAll() ? '🔊 Sound on' : '🔇 Sound off'); soundBtns(); }
     if ((e.code === 'Space' && G.phase === 'results') || e.code === 'Enter') continueFromResults();
     if (e.code === 'KeyH' && !e.repeat && (G.phase === 'race' || G.phase === 'countdown')) { const me = human(); if (me) SFX.horn(me.style); }
+    if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && G.phase === 'menu' && !$('menu').classList.contains('hide') && document.activeElement.tagName !== 'INPUT') stepTrack(e.code === 'ArrowLeft' ? -1 : 1);
     if (e.code === 'Escape' && G.phase === 'garage') Shop.close();
     else if (e.code === 'Escape' && G.phase !== 'menu') toMenu();
   });
@@ -1275,6 +1325,7 @@ function bindInput() {
   cv.addEventListener('click', () => continueFromResults());
   $('results').addEventListener('click', () => continueFromResults());
   $('playBtn').onclick = () => startSolo(false);
+  $('tPrev').onclick = () => stepTrack(-1); $('tNext').onclick = () => stepTrack(1);
   $('watchBtn').onclick = () => startSolo(true);
   $('onlineBtn').onclick = () => showOnline();
   $('garageBtn').onclick = () => { SFX.init(); Shop.open('menu'); };

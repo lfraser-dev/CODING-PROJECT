@@ -259,6 +259,7 @@ const SFX = (() => {
     btIn() { tone(220, .6, 'sine', .12, 70); noise(.5, .08, 400); },
     btOut() { tone(90, .4, 'sine', .1, 260); },
     boing() { tone(180, .3, 'sine', .14, 520); tone(90, .25, 'triangle', .08, 260); },
+    ding() { tone(1568, .35, 'sine', .1); tone(2093, .25, 'sine', .06, null, .02); tone(784, .4, 'triangle', .05); },
     coin() { tone(988, .08, 'square', .08); tone(1319, .25, 'square', .07, null, .07); },
     gun() { noise(.06, .15, 3000); thump(.15); },
     splat() { noise(.15, .2, 700); tone(300, .12, 'sine', .1, 100); },

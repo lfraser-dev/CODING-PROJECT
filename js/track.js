@@ -73,7 +73,7 @@ const TRACKS = [
     sections: [['train', .2, 0], ['train', .5, 0], ['train', .74, 0]],
   },
   {
-    name: 'Pinball Palace', desc: 'Four giant neon pinball tables floating in the sky. Pop bumpers knock you about, flippers bat you down the table, and a mega launch bumper at the end of each one fires you across a huge gap to the next.',
+    name: 'Pinball Palace', desc: 'You are the ball. Four giant neon pinball tables: dodge the steel balls rolling down at you, spin the spinners, get batted by the flippers, then drop off the end onto giant bumpers that bounce you across the gap',
     pts: [[0,0,30,16],[0,90,30,16],[20,180,28,17],[80,250,26,18],[170,270,24,18],[250,240,22,18],[290,170,20,17],[280,90,18,17],[330,30,16,17],
       [410,20,14,18],[470,70,12,18],[480,160,10,18],[440,240,8,17],[470,320,6,16],[550,340,4,16]],
     jumps: [],

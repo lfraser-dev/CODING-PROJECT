@@ -6,6 +6,8 @@ A 3D party racer where the players build the track, and your co-driver has a gun
 
 ## Online
 
+The main menu shows the selected track flying past behind it. Pick a track from the strip of cards along the bottom (each has a little map of the track with its special sections coloured in), or flip through them with **←** and **→**.
+
 Press **ONLINE** on the menu. One player presses **HOST A ROOM** and gets a 4-letter code. Friends type the code and press **JOIN**. The host picks the track and the points to win, then presses **START RACE**. Up to 4 players can join, and empty seats get AI drivers. If someone leaves mid-game, a bot takes over their car. Everyone brings their own car, paint and hat from their garage.
 
 Players connect through a free public message server over a secure websocket (MQTT: HiveMQ, EMQX or Mosquitto, whichever answers), so it works across different home networks and on GitHub Pages with no server of your own. If none of those can be reached, it falls back to direct browser-to-browser connections (PeerJS). The host's browser runs the game. Each player drives their own car and shares its position about 15 times a second. Each machine only damages its own cars, so a hit on a friend's car is sent to their machine. Keep the host's tab in front, because browsers slow down background tabs.
@@ -152,7 +154,8 @@ The tracks start empty: no obstacles until players build them. They're all big a
 - **Rolling boulder**: a giant boulder that keeps rolling down the hill at you, weaving side to side.
 - **Wall-ride banks** and **cliff drops**.
 - **Railway loop**: one big railway loop weaves through the sky on a viaduct, with pillars that drop away into the haze, and crosses the road three times. Three trains run round it non-stop. At each crossing the lights flash, a horn blares and the barrier arms swing down about 2.5 seconds before a train arrives, then lift once it's gone. Get hit and you're thrown down the line.
-- **Pinball tables**: wide purple checkerboard tables full of glowing pop bumpers that fling you away, with flippers that bat you forward. At the end of each table, a mega launch bumper fires you over a huge gap (about 95 m), through neon hoops, onto the next table.
+- **Pinball tables**: you are the ball. Wide neon tables with pop bumpers, flippers that bat you forward, spinner gates that whirl as you pass under them, and a backbox light show at the start of each table. Giant steel balls roll down the outside lanes at you, and the flippers lob them back up the table over your head.
+- **Bumper bridge**: drive off the end of a pinball table and three giant bumpers on springs, rising out of the depths, catch you. Each one dings, squashes and bounces you on to the next, then onto the next table. Cars pass through each other while bouncing across.
 - **Updraft gorge**: the road ends at a canyon. Giant fans on steel towers rising out of the depths blow a column of air that carries you across.
 
 The tracks:
@@ -167,10 +170,10 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill
 - **Rolling Hills**: a boulder run, a bouncy castle, two drawbridges and the spinning tube
 - **Express Junction**: a railway loop with three trains crossing the road three times, plus two jumps
-- **Pinball Palace**: four pinball tables, with launch bumpers firing you across the gaps between them
+- **Pinball Palace**: four pinball tables joined by three bumper bridges
 - **Updraft Gorge**: two updraft fan canyons to float over, then an icy bobsled
 
-The islands have rocky undersides hanging down into a sea of cloud, with floating rocks, distant islands with waterfalls, and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
+The islands have rocky undersides hanging down into a sea of cloud, with floating rocks; distant islands with craggy undersides, dangling roots, cottages, windmills, lighthouses, castle towers, ruins and waterfalls; and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
 
 ## Files
 
