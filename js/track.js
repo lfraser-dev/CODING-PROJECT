@@ -44,11 +44,11 @@ const TRACKS = [
     sections: [['roller', .2, 0], ['ice', .42, .57], ['spin', .62, 0], ['wallride', .76, .82]],
   },
   {
-    name: 'The Big Drop', theme: 'falls', desc: 'Starts way up high. Three cliff drops, an icy bobsled and a log roller.',
-    pts: [[0,0,120,18],[0,80,118,18],[30,150,108,20],[90,190,100,22],[160,190,94,22],[210,150,86,18],[220,80,80,16],[260,20,74,16],
-      [330,10,70,18],[390,50,68,18],[400,130,62,18],[370,200,56,18],[300,240,50,18],[230,270,46,18],[170,320,40,20],[200,390,34,20],[280,410,30,20]],
-    jumps: [[.2, 14], [.46, 30], [.7, 12], [.9, 0]],
-    sections: [['ice', .25, .42], ['roller', .6, 0], ['spin', .8, 0]],
+    name: 'The Big Drop', theme: 'falls', desc: 'Thunder Falls: start on a snowy summit, race along a ledge cut into a sheer cliff while waterfalls pour across the road and shove you at the drop, tear through a crystal cave behind a mega waterfall, then plunge off the biggest drop in the game, under a rainbow and down to the lake.',
+    pts: [[0,0,150,18],[0,80,148,18],[30,150,142,19],[90,190,136,20],[160,190,130,20],[210,150,122,18],[220,80,114,16],[260,20,106,16],
+      [330,10,100,18],[390,50,96,18],[400,130,88,18],[370,200,80,18],[300,240,72,18],[230,270,64,18],[170,320,56,20],[200,390,48,20],[280,410,42,20]],
+    jumps: [[.25, 20], [.47, 34], [.83, 14]],
+    sections: [['ledge', .05, .21, 1], ['cave', .31, .4], ['ice', .53, .66], ['roller', .74, 0]],
   },
   {
     name: 'Ice Caves', theme: 'snow', desc: 'Three icy bobsled runs, a spinning tube and a log roller.',
@@ -79,11 +79,11 @@ const TRACKS = [
     sections: [['drawbridge', .14, 0], ['boulder', .38, .56], ['bouncy', .61, .69], ['drawbridge', .79, 0], ['spin', .87, 0]],
   },
   {
-    name: 'Express Junction', theme: 'rail', desc: 'Race through Grand Central: the railway runs right down the middle of the station street and the express comes at you head-on, so pick a side. Then the line loops off through the sky and crosses the road twice more.',
-    pts: [[0,0,4,16],[0,100,4,16],[30,190,6,16],[100,240,8,16],[190,250,8,16],[280,252,8,16],[370,250,8,16],[440,230,8,16],[490,170,8,16],[500,90,10,16],
+    name: 'Express Junction', theme: 'rail', desc: 'Race through Grand Central with the express coming at you head-on down the middle of the station street, then dodge five shunting freight trains sliding across the road in the container yard, like the world\'s worst game of Frogger. One more level crossing before the finish.',
+    pts: [[0,0,4,16],[0,100,4,16],[30,190,6,16],[100,240,8,16],[190,250,8,16],[280,252,8,16],[370,250,8,16],[440,230,8,16],[500,180,8,16],[530,110,10,16],
       [540,20,10,16],[620,0,8,16],[680,50,6,16],[690,140,4,16],[650,220,4,16],[680,300,4,16]],
-    jumps: [[.52, 6], [.95, 0]],
-    sections: [['street', .24, .44], ['train', .66, 0], ['train', .84, 0]],
+    jumps: [[.5, 6], [.95, 0]],
+    sections: [['street', .24, .44], ['yard', .57, .65], ['train', .8, 0]],
   },
   {
     name: 'Pinball Palace', theme: 'neon', desc: 'You are the ball. Four giant neon pinball tables: dodge the steel balls rolling down at you, spin the spinners, get batted by the flippers, then drop off the end onto giant bumpers that bounce you across the gap',
@@ -124,7 +124,7 @@ function buildTrack(def) {
     const k = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
     S.push({ s, x: raw[j][0] + (raw[j + 1][0] - raw[j][0]) * k, z: raw[j][1] + (raw[j + 1][1] - raw[j][1]) * k,
       y: raw[j][2] + (raw[j + 1][2] - raw[j][2]) * k, w: raw[j][3] + (raw[j + 1][3] - raw[j][3]) * k,
-      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1, pinGap: -1, street: 0 });
+      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1, pinGap: -1, street: 0, ledge: 0, yard: 0 });
   }
   const N = S.length;
   S.forEach((p, i) => p.i = i);
@@ -149,7 +149,7 @@ function buildTrack(def) {
   // stretches of road (ice, wall rides, bouncy castles) go down first, then the rides find a clear spot that doesn't overlap them
   const PLACED = ['spin', 'roller', 'drawbridge'];
   const order = (def.sections || []).slice().sort((a, b) => PLACED.includes(a[0]) - PLACED.includes(b[0]));
-  T0: for (const [type, f0, f1] of order) {
+  T0: for (const [type, f0, f1, side] of order) {
     if (type === 'boulder') { boulders.push({ s0: f0 * L, s1: f1 * L }); continue; }
     if (type === 'train') { // a level crossing on the straightest bit of road nearby, away from jumps
       const c = idx(f0); let best = -1, bt = Infinity;
@@ -181,6 +181,9 @@ function buildTrack(def) {
       if (type === 'pingap') { p.pin = 1; p.gap = true; p.pinGap = 1; }
       if (type === 'updraft') p.updraft = 1;
       if (type === 'street') p.street = 1;
+      if (type === 'ledge') p.ledge = side || 1;
+      if (type === 'cave') p.tunnel = 3;
+      if (type === 'yard') p.yard = 1;
     }
   }
 
@@ -196,7 +199,8 @@ function buildTrack(def) {
     S[i].bank = Math.max(-.2 * S[i].bankMul, Math.min(.2 * S[i].bankMul, curv * 7 * S[i].bankMul));
   }
   for (let k = 0; k < 4; k++) for (let i = 1; i < N - 1; i++) S[i].bank = (S[i - 1].bank + S[i].bank * 2 + S[i + 1].bank) / 4;
-  for (const p of S) if (p.pin || p.train >= 0 || p.updraft || p.street) p.bank = 0;   // level crossings, tables and gorges are dead flat
+  for (const p of S) if (p.pin || p.train >= 0 || p.updraft || p.street || p.yard) p.bank = 0;
+  for (const p of S) if (p.ledge || p.tunnel === 3) p.bank *= .3;   // level crossings, tables and gorges are dead flat
   for (const p of S) if (p.updraft) p.gap = true;
 
   // 5. jump kickers, gaps, and drops (the road after a drop is lower)
@@ -207,7 +211,7 @@ function buildTrack(def) {
     if (Math.abs(p.s - s0) < 30) { p.bank *= Math.min(1, Math.abs(p.s - s0) / 30); p.tunnel = 0; }
     if (p.s > s0 - KICK - 4 && p.s < s0 + GAP + drop * .35 + 4) p.tunnel = 0;
   }
-  for (const p of S) { p.E = p.w + SHOULDER; p.rail = p.s < L - 30 && p.spin < 0; if (p.spin >= 0 || p.roller >= 0) p.bank = 0; if (p.gap || p.kick) p.pipe = p.bouncy = 0; }
+  for (const p of S) { p.E = p.w + SHOULDER; p.rail = p.s < L - 30 && p.spin < 0 && !p.ledge; if (p.spin >= 0 || p.roller >= 0) p.bank = 0; if (p.gap || p.kick) p.pipe = p.bouncy = 0; }
   // drawbridges: dead level, the road eases into them, and the leaves hinge at each end
   const DB = [];
   for (let i = 0; i < N; i++) if (S[i].db >= 0 && (i === 0 || S[i - 1].db < 0)) {
@@ -324,7 +328,7 @@ function buildTrack(def) {
   // the nearest bit of road's own height (for aiming at empty air)
   T.baseY = (x, z) => { const i = T.info(x, z); return i ? i.p.y : T.midY; };
   T.sampleAt = s => S[Math.max(0, Math.min(N - 1, Math.round(s / 2)))];
-  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).street || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
+  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).street || T.sampleAt(s).yard || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
 
   // pinball launch gaps: the last stretch of each table before a gap is a mega launch bumper that fires you to the next table
   T.pinGaps = [];

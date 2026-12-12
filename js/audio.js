@@ -6,13 +6,25 @@ const SFX = (() => {
   let ac = null, master, comp, sfxBus, engBus, crowdBus, musicBus, noiseBuf, crunchCurve;
   const E = {};            // engine nodes
   // recorded sounds (in /audio): loaded once, and the made-up versions fill in until they arrive or if they can't load
-  const BUF = {}, LOOPS = { engine_low: [.12, 4.12], engine_high: [.12, 3.32] };
+  // the steady stretch of each engine recording (their first half-second dips, which made the engine pulse every loop)
+  const BUF = {}, LOOPS = { engine_low: [.55, 3.778, .01, false], engine_high: [.5, 3.05, .3, true] };   // [start, end, cross-fade, equal-power]: the low loop's ends were matched so its waveform lines up
+  // cut that stretch out and cross-fade its end into its start, so it repeats with no pulse and no click
+  function seamless(b, [a0, a1, xf, pow]) {
+    const sr = b.sampleRate, A = Math.floor(a0 * sr), B = Math.min(b.length, Math.floor(a1 * sr)), X = Math.max(1, Math.floor(xf * sr)), n = pow ? B - A - X : B - A;
+    const out = ac.createBuffer(b.numberOfChannels, n, sr);
+    for (let c = 0; c < b.numberOfChannels; c++) {
+      const src = b.getChannelData(c), dst = out.getChannelData(c);
+      for (let i = 0; i < n; i++) dst[i] = src[A + i];
+      for (let i = 0; i < X; i++) { const u = i / X; dst[i] = pow ? src[A + i] * Math.sqrt(u) + src[B - X + i] * Math.sqrt(1 - u) : src[A + i] * u + src[B + i] * (1 - u); }
+    }
+    return out;
+  }
   function loadSamples() {
     const v = (window.BUILD || '1');
     for (const name of ['engine_low', 'engine_high', 'crash', 'horn', 'horn_long', 'rev']) {
       fetch('audio/' + name + '.mp3?v=' + v).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
         .then(a => new Promise((res, rej) => ac.decodeAudioData(a, res, rej)))
-        .then(b => { BUF[name] = b; if (name.startsWith('engine')) startSampleEngine(); })
+        .then(b => { BUF[name] = LOOPS[name] ? seamless(b, LOOPS[name]) : b; if (name.startsWith('engine')) startSampleEngine(); })
         .catch(() => { /* keep the synth */ });
     }
   }
@@ -29,7 +41,7 @@ const SFX = (() => {
     E.smpOut = ac.createGain(); E.smpOut.gain.value = 0; E.smpF.connect(E.smpOut); E.smpOut.connect(engBus);
     for (const name of ['engine_low', 'engine_high']) {
       const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = BUF[name]; src.loop = true;
-      [src.loopStart, src.loopEnd] = LOOPS[name]; g.gain.value = 0; src.connect(g); g.connect(E.smpF); src.start(now(), LOOPS[name][0]);
+      g.gain.value = 0; src.connect(g); g.connect(E.smpF); src.start(now());
       E.smp[name] = { src, g };
     }
   }
@@ -81,18 +93,18 @@ const SFX = (() => {
     if (!ac) return;
     const t = now(), v = Math.abs(speed);
     let g = 0; while (v > GEARS[g + 1] && g < GEARS.length - 2) g++;
-    if (g !== E.gear) { if (g > E.gear && on > .5) { E.shiftT = t; if (throttle > .6 && g > 1) noise(.22, .07, 6000, 0, 'highpass', .8, engBus, 2500); } E.gear = g; }
+    if (g !== E.gear) E.gear = g;   // changing gear: the revs just slide down (the pitch glides, below), no hiss
     const f = Math.min(1, (v - GEARS[g]) / (GEARS[g + 1] - GEARS[g])), rpm = (g === 0 ? .18 : .42) + f * (g === 0 ? .82 : .58);
-    const dip = t - E.shiftT < .12 ? .82 : 1;               // the revs drop for a moment on each upshift
+    const dip = 1;
     const th = Math.max(0, Math.min(1, throttle)), base = (34 + rpm * 120) * dip;
-    for (const { o, mul } of E.oscs) o.frequency.setTargetAtTime(base * mul, t, .03);
+    for (const { o, mul } of E.oscs) o.frequency.setTargetAtTime(base * mul, t, .09);
     E.lfo.frequency.setTargetAtTime(base * .5, t, .03);
     E.filt.frequency.setTargetAtTime(380 + rpm * 900 + th * 1300, t, .05);
     const loud = on ? (.12 + rpm * .1) * (.55 + th * .45) * Math.min(1, on) : 0;
     if (E.smp) { // recorded engine on top, the synth underneath just for a bit of growl
       const hi = Math.max(0, Math.min(1, (rpm - .5) / .4)), hs = hi * hi * (3 - 2 * hi);
-      E.smp.engine_low.src.playbackRate.setTargetAtTime((.62 + rpm * .75) * dip, t, .04);
-      E.smp.engine_high.src.playbackRate.setTargetAtTime((.55 + rpm * .6) * dip, t, .04);
+      E.smp.engine_low.src.playbackRate.setTargetAtTime((.62 + rpm * .75) * dip, t, .09);
+      E.smp.engine_high.src.playbackRate.setTargetAtTime((.55 + rpm * .6) * dip, t, .09);
       E.smp.engine_low.g.gain.setTargetAtTime(1 - hs * .85, t, .08);
       E.smp.engine_high.g.gain.setTargetAtTime(hs * .9, t, .08);
       E.smpF.frequency.setTargetAtTime(1400 + th * 3500 + rpm * 1500, t, .06);
@@ -111,8 +123,8 @@ const SFX = (() => {
     if (!ac || !BUF.engine_low) return;
     while (OTH.length < 3) {
       const src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
-      src.buffer = BUF.engine_low; src.loop = true; [src.loopStart, src.loopEnd] = LOOPS.engine_low;
-      f.type = 'lowpass'; f.frequency.value = 1800; g.gain.value = 0; src.connect(f); f.connect(g); g.connect(engBus); src.start(now(), LOOPS.engine_low[0] + OTH.length * .9);
+      src.buffer = BUF.engine_low; src.loop = true;
+      f.type = 'lowpass'; f.frequency.value = 1800; g.gain.value = 0; src.connect(f); f.connect(g); g.connect(engBus); src.start(now(), OTH.length * .9);
       OTH.push({ src, g, f });
     }
     const t = now();
@@ -151,7 +163,6 @@ const SFX = (() => {
     const t = now(), v = near * (.12 + hype * .5);
     C.g.gain.setTargetAtTime(v, t, .25);
     C.f.frequency.setTargetAtTime(800 + hype * 600, t, .3);
-    if (near > .3 && hype > .5 && t - C.lastWhistle > 1.2 && Math.random() < .04) { C.lastWhistle = t; whistle(near); }
   }
   function whistle(k) {
     const t = now(), o = ac.createOscillator(), g = ac.createGain(), f = 1800 + Math.random() * 600;

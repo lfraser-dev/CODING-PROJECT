@@ -417,6 +417,7 @@ function aiDrive(car, world, t, dt) {
   }
   { // the station street: keep well to one side of the rails in the middle, the express comes straight down them
     const tin = world.track.info(tx, tz);
+    if (!onLog && tin && tin.p.ledge && !tin.p.gap) { const p = tin.p, lat = p.ledge * p.w * .5; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }   // ledges: hug the cliff, away from the drop
     if (!onLog && tin && tin.p.street) { const side = (ai.seed | 0) % 2 ? 1 : -1, p = tin.p, lat = side * p.w * .55; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }
   }
   dx = tx - car.x; dz = tz - car.z;

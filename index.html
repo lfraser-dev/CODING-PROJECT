@@ -319,7 +319,7 @@
           Got a gun? Hold <kbd>Space</kbd> or right-click to lean out and aim (bullet time vs AI), click to fire, <kbd>F</kbd> quick shot. In the cockpit camera you aim first-person<br>
           Flipped? Steer left/right to rock it back over (5 seconds or you're out)<br>
           Build anywhere: <b>mouse</b> to aim, <kbd>R</kbd> / right-click / <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>W A S D</kbd> to move, scroll to zoom<br>
-          Round 1 is a clean run. Finish to pick a card. Finishers score 2, first place +1, a solo finish +1.<br>
+          Round 1 is a clean run. Then everyone picks a trap and builds it into the track: timing traps stretch right across the road, so you can't steer round them. Finishers score 2, first place +1, a solo finish +1.<br>
           If <b>everyone</b> finishes, it was too easy: nobody scores.
         </div>
       </details>
@@ -443,7 +443,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-12-b';
+    window.BUILD = '2026-12-12-c';
     for (const f of ['gl', 'track', 'pieces', 'cars', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
   </script>

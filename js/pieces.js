@@ -63,6 +63,7 @@ function makePiece(type, x, z, yaw, owner, by = 0, o = {}) {
 const UPRIGHT = new Set(['wrecking', 'windmill', 'crusher', 'claw']);
 const HOLE = new Set(['pit', 'trapdoor', 'crumble']);
 function fitToRoad(p, T) {
+  spanFit(p, T);
   const h = (x, z) => T.height(x, z), e = 3;
   p.by = h(p.x, p.z);
   if (UPRIGHT.has(p.type)) { p.tq = [0, 0, 0, 1]; return p; }
@@ -77,6 +78,18 @@ function fitToRoad(p, T) {
   const l = Math.hypot(dx, 1, dz), n = [-dx / l, 1 / l, -dz / l];
   const ax = n[2], az = -n[0], al = Math.hypot(ax, az), ang = Math.acos(Math.min(1, n[1]));
   p.tq = al < 1e-6 ? [0, 0, 0, 1] : [ax / al * Math.sin(ang / 2), 0, az / al * Math.sin(ang / 2), Math.cos(ang / 2)];
+  return p;
+}
+// traps that stretch right across the road wherever they're put on it, so you can't just steer round them: time them or take the hit
+const SPAN = new Set(['saw', 'spikes', 'shredder', 'crusher', 'flame', 'gate', 'dozer', 'trapdoor', 'crumble', 'minefield', 'lava', 'mud', 'sand', 'ice', 'glue', 'wrecking', 'tornado']);
+function spanFit(p, T) {
+  if (!SPAN.has(p.type)) return p;
+  const inf = T.info(p.x, p.z); if (!inf || !inf.inside) return p;
+  const q = inf.p;
+  p.x -= q.tz * inf.lat; p.z += q.tx * inf.lat; p.cx = p.x; p.cz = p.z;    // slide it to the middle of the road
+  p.yaw = q.ang; p.cos = Math.cos(p.yaw); p.sin = Math.sin(p.yaw);        // square across it
+  p.lw = 2 * q.E - .6; p.spanned = true;                                   // edge to edge, verges too
+  p.reach = Math.hypot(p.lw, p.ld) / 2 + 2;
   return p;
 }
 function spinMatrix(sp, a) {
@@ -140,7 +153,7 @@ const Haz = {
   },
   twister(p, t) { const u = t + p.ph; return [Math.sin(u * .9) * (p.lw / 2 - 3), Math.sin(u * .33) * (p.ld / 2 - 4)]; },
   door(p, t) { const u = (t + p.ph) % 4.4; return u < 1.9 ? 0 : u < 2.1 ? (u - 1.9) / .2 : u < 4 ? 1 : u < 4.25 ? 1 - (u - 4) / .25 : 0; },   // 0 shut, 1 wide open
-  mines(p) { if (!p.mineXY) p.mineXY = Array.from({ length: 7 }, (_, i) => [(hash2(p.id, i) - .5) * (p.lw - 3), (hash2(i, p.id + 7) - .5) * (p.ld - 3)]); return p.mineXY; },
+  mines(p) { if (!p.mineXY) p.mineXY = Array.from({ length: Math.max(7, Math.round(p.lw * .55)) }, (_, i) => [(hash2(p.id, i) - .5) * (p.lw - 3), (hash2(i, p.id + 7) - .5) * (p.ld - 3)]); return p.mineXY; },
 };
 const WRECK_L = 10, WRECK_TOP = 12.8, MILL_R = 9.5;
 function wreckBall(p, t) {
@@ -226,15 +239,16 @@ class World {
 
   // '' when the piece can go there, otherwise the reason it can't
   checkPlace(type, x, z, yaw) {
-    const T = this.track, def = PIECES[type], tmp = makePiece(type, x, z, yaw, null);
+    const T = this.track, def = PIECES[type], tmp = spanFit(makePiece(type, x, z, yaw, null), T);
     const ci = T.info(x, z);
     if (!def.offroad && (!ci || !ci.inside)) return 'Off the track';
     if (type === 'bomb') return ci && ci.inside ? '' : 'Off the track';
-    const nx = Math.max(2, Math.ceil(def.lw / 2)), nz = Math.max(2, Math.ceil(def.ld / 2));
+    const nx = Math.max(2, Math.ceil(tmp.lw / 2)), nz = Math.max(2, Math.ceil(tmp.ld / 2));
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
-      const [px, pz] = toWorld(tmp, (i / nx - .5) * def.lw * .96, (j / nz - .5) * def.ld * .96);
+      const [px, pz] = toWorld(tmp, (i / nx - .5) * tmp.lw * .96, (j / nz - .5) * tmp.ld * .96);
       const inf = T.info(px, pz);
       if (!inf || !inf.inside) {
+        if (tmp.spanned) continue;   // stretched edge to edge: its corners can poke past the edge on a bend
         if (!def.offroad) return 'Off the track';
         if (j === 0) return 'The back end has to be on the road';
         continue;
@@ -372,8 +386,9 @@ class World {
   pointSolid(x, y, z) {
     const T = this.track, inf = T.info(x, z);
     // low rails along the edges (none near the finish)
-    if (inf && !inf.gap && !inf.inside && (inf.p.rail || inf.p.tunnel) && inf.al < inf.p.E + 2.5 && !(inf.b === 0 || inf.b === T.S.length - 1)) {
-      const top = inf.y + (inf.p.tunnel ? 7.5 : inf.p.bouncy ? 3.6 : 1.9);   // a bit taller than it looks, so you can't hop it by riding along it
+    const cliff = inf && inf.p.ledge && (Math.sign(inf.lat) || 1) === inf.p.ledge;   // the cliff face along a ledge
+    if (inf && !inf.gap && !inf.inside && (inf.p.rail || inf.p.tunnel || inf.p.yard || cliff) && inf.al < inf.p.E + 2.5 && !(inf.b === 0 || inf.b === T.S.length - 1)) {
+      const top = inf.y + (inf.p.tunnel || cliff ? 7.5 : inf.p.yard ? 3.2 : inf.p.bouncy ? 3.6 : 1.9);   // a bit taller than it looks, so you can't hop it by riding along it
       if (y < top && y > top - 6) {
         const sg = Math.sign(inf.lat) || 1;
         return { nx: -sg * inf.p.tz, nz: sg * inf.p.tx, pen: inf.al - inf.p.E + .05 };
@@ -400,7 +415,8 @@ class World {
   // what kills a car whose centre is at (x, y, z) at race time t; '' if nothing
   deadlyAt(x, z, y, t, ahead = 0) {
     if (!ahead && this.track.dbs.length) { const inf = this.track.info(x, z); if (inf && inf.p.db >= 0 && y < this.track.dbs[inf.p.db].y - 8) return 'FELL IN THE MOAT'; }
-    if (ahead && this.track.rail && this.trainNear(x, z, y, t)) return 'HIT BY A TRAIN';   // where the trains will really be then, not just whether the barriers are down
+    if (ahead && this.track.rail && this.trainNear(x, z, y, t)) return 'HIT BY A TRAIN';
+    if (ahead && this.shunters && this.shunters.length && this.shuntNear(x, z, y, t)) return 'HIT BY A TRAIN';   // where the trains will really be then, not just whether the barriers are down
     if (ahead) for (let k = 0; k < this.track.boulders.length; k++) {
       const b = this.boulderAt(k, t + ahead);
       if (b && Math.hypot(b.x - x, b.z - z) < BOULDER_R + 2.5) return 'SQUASHED';
@@ -499,6 +515,22 @@ class World {
         const q = R.at(h - 5.2 - c * 10.3), hl = Math.hypot(q.dx, q.dz) || 1, rx = x - q.x, rz = z - q.z;
         if (Math.abs(y - q.y) < 7 && Math.abs((rx * q.dx + rz * q.dz) / hl) < 5.6 + mA && Math.abs((rx * q.dz - rz * q.dx) / hl) < 3 + mS) return true;
       }
+    }
+    return false;
+  }
+  // the freight yard's shunting trains: each waits off one side of the road, slides across, waits, slides back
+  shuntAt(sh, t) {
+    const T2 = 2 * sh.A / sh.v, P = 2 * (sh.dw + T2), u = ((t + sh.ph) % P + P) % P, E = k => k * k * (3 - 2 * k), dE = k => 6 * k * (1 - k);
+    if (u < sh.dw) return { off: -sh.A, v: 0 };
+    if (u < sh.dw + T2) { const k = (u - sh.dw) / T2; return { off: -sh.A + 2 * sh.A * E(k), v: 2 * sh.A * dE(k) / T2 }; }
+    if (u < 2 * sh.dw + T2) return { off: sh.A, v: 0 };
+    const k = (u - 2 * sh.dw - T2) / T2; return { off: sh.A - 2 * sh.A * E(k), v: -2 * sh.A * dE(k) / T2 };
+  }
+  // is a shunter (give or take) at (x, z) at time t?
+  shuntNear(x, z, y, t, mA = 3, mS = 2.5) {
+    for (const sh of this.shunters || []) for (const dt of [-.2, 0, .2]) {
+      const st = this.shuntAt(sh, t + dt), rx = x - sh.x, rz = z - sh.z, along = rx * sh.ax + rz * sh.az - st.off, side = rx * sh.az - rz * sh.ax;
+      if (Math.abs(along) < sh.half + mA && Math.abs(side) < 1.7 + mS && Math.abs(y - sh.y) < 6) return true;
     }
     return false;
   }
@@ -651,6 +683,25 @@ class World {
     for (const sp of this.spinners || []) { // whizz under a spinner and it whirls
       const along = (car.x - sp.x) * sp.tx + (car.z - sp.z) * sp.tz, side = (car.x - sp.x) * sp.tz - (car.z - sp.z) * sp.tx;
       if (Math.abs(along) < 2.5 && Math.abs(side) < sp.w && car.y < sp.y) sp.wv = Math.max(sp.wv, 18 + v3.len(car.vel) * .5);
+    }
+    for (let j = 0; j < (this.shunters || []).length; j++) { // the freight yard's shunters
+      const sh = this.shunters[j], st = this.shuntAt(sh, t), rx = car.x - sh.x, rz = car.z - sh.z, along = rx * sh.ax + rz * sh.az - st.off, side = rx * sh.az - rz * sh.ax;
+      if (Math.abs(along) > sh.half + 1.2 || Math.abs(side) > 2.9 || Math.abs(car.y - sh.y - 1) > 4.5) continue;
+      const sg = Math.sign(side) || 1, push = 2.9 - Math.abs(side);
+      car.pos = [car.pos[0] + sh.az * sg * push, car.pos[1], car.pos[2] - sh.ax * sg * push]; car.x = car.pos[0]; car.z = car.pos[2];
+      if (Math.abs(st.v) > 2 && t > (car.cd['sh' + j] || 0)) {
+        car.cd['sh' + j] = t + 1.2; const dir = Math.sign(st.v);
+        car.vel = [sh.ax * dir * (Math.abs(st.v) + 10), 9, sh.az * dir * (Math.abs(st.v) + 10)];
+        car.w = [car.w[0] + (Math.random() - .5) * 6, car.w[1] + 5, car.w[2] + (Math.random() - .5) * 6];
+        fx && fx('train', { x: car.x, y: car.y, z: car.z }, car);
+      }
+    }
+    for (const c of this.curtains || []) { // a curtain of water across the ledge: it shoves you towards the drop and knocks you down
+      const rx = car.x - c.x, rz = car.z - c.z, along = rx * c.tx + rz * c.tz, lat = rx * c.tz - rz * c.tx;
+      if (Math.abs(along) > 2.6 || Math.abs(lat) > c.E + 3 || car.y > c.y + 9 || car.y < c.y - 4) continue;
+      const k = -c.side * 52 * dt;
+      car.vel = [car.vel[0] + c.tz * k, car.vel[1] - 14 * dt, car.vel[2] - c.tx * k];
+      if (t > (car.cd.cur || 0)) { car.cd.cur = t + .8; fx && fx('curtain', { x: car.x, y: car.y, z: car.z }, car); }
     }
     { // the updraft: a column of air that floats you across the gorge
       const inf = this.track.info(car.x, car.z);
@@ -1018,6 +1069,7 @@ class World {
     this.turbines = [];
     const veil = mk();   // see-through glowing things: water, spray, the rainbow
     const TK = th.key || 'sky';
+    const ROCKS = ['#6e6156', '#7b6a5a', '#5c544e', '#857563'], CLIFF = ['#8a6a4a', '#7b5a3c', '#9a7a5a', '#6e6156', '#857563', '#5c544e'];
     // trees of every sort the themes use
     const tree = (dst, x, y, z, s, kind, k) => {
       const T3 = th.tree, tk = th.trunk;
@@ -1121,15 +1173,31 @@ class World {
       }
       for (const sg of [-1, 1]) {
         const A = edge(a, sg * (a.E - .15)), B = edge(b, sg * (b.E - .15));
-        if (a.tunnel) {
+        if (a.tunnel === 3) { // the crystal cave: solid rock on the cliff side, rough pillars looking out at the waterfall on the other
+          const Aw = edge(a, sg * (a.E + 1.2)), Bw = edge(b, sg * (b.E + 1.2));
+          if (sg < 0) { span(d, Aw, Bw, 5, 12, 2.4, ROCKS[(i >> 1) % 4]); if (i % 3 === 0) add('lowsphere', M4.TRS(Aw[0], Aw[1] + 2 + hash2(i, 3) * 6, Aw[2], i, 2.2, 1.8 + hash2(i, 4) * 2, 2.4), ROCKS[(i + 1) % 4]); }
+          else if (i % 7 < 2) { span(d, Aw, Bw, 5, 12, 2.6, ROCKS[(i >> 1) % 4]); }
+          else if (i % 7 === 3) add('lowsphere', M4.TRS(Aw[0], Aw[1] + .6, Aw[2], i, 2.4, 1.4, 2.4), ROCKS[i % 4]);
+        } else if (a.ledge && sg === a.ledge) { // the cliff face: towering strata right at the road's edge
+          if (i % 2 === 0) { const [cx0, cy0, cz0] = edge(a, sg * (a.E + 9)), b2 = S[i + 2] || b; const H2 = 70 + hash2(i, 9) * 18;
+            for (let k = 0, yy = cy0 + H2; yy > cy0 - 60; k++, yy -= 14) add('box', M4.TRS(cx0, yy - 7, cz0, a.ang, 18 - (k % 2) * 1.6 + hash2(i, k) * 1.5, 14.2, 4.3), CLIFF[(k + (i >> 2)) % CLIFF.length]);
+            if (hash2(i, 13) < .35) add('lowsphere', M4.TRS(cx0 - a.tz * sg * 8.5, cy0 + 4 + hash2(i, 14) * 30, cz0 + a.tx * sg * 8.5, i, 2, 2.5, 3), th.tree[i % 3]);   // moss
+            if (hash2(i, 15) < .3) for (let k = 0; k < 3; k++) add('box', M4.TRS(cx0 - a.tz * sg * 8.6, cy0 + 12 + k * 9 + hash2(i, k) * 5, cz0 + a.tx * sg * 8.6, a.ang, .3, 6 + hash2(k, i) * 6, .3), '#3f7a30');   // dangling vines
+            if (hash2(i, 16) < .25) { const [fx, fy, fz] = edge(a, sg * (a.E + .6)); for (let k = 0; k < 4; k++) add('cone', M4.chain(M4.T(fx + a.tx * (k - 1.5), fy + .5, fz + a.tz * (k - 1.5)), M4.RY(k), M4.RX(.6), M4.T(0, 1, 0), M4.S(.6, 2.2, .2)), th.tree[k % 3]); }   // ferns at its foot
+          }
+        } else if (a.tunnel) {
           const ice = a.tunnel === 2;
           const Aw = edge(a, sg * (a.E + .3)), Bw = edge(b, sg * (b.E + .3));
           span(ice ? glass : d, Aw, Bw, 3.3, 7.6, .6, ice ? '#a8dcff' : '#8d939d');
           if (!ice && i % 2 === 0) span(d, Aw, Bw, 2.2, .25, .7, '#ffd23a');
+        } else if (a.ledge) {
+          // the open side of the ledge: no rail, just a sheer drop
         } else if (sp >= 0) {
           // the tube itself is the wall here
         } else if (a.rail && a.pipe) {
           span(dst, A, B, .55, 1.1, .7, (i >> 1) % 2 ? '#dff3ff' : '#bfe6ff');
+        } else if (a.yard) {
+          if (i % 2 === 0) { const [x, y, z] = A; add('box', M4.TRS(x, y + .7, z, a.ang, .9, 1.4, 2.1), (i >> 1) % 2 ? '#ffd23a' : '#2a2d33'); }   // striped concrete barriers
         } else if (a.rail && !a.pipe) {
           if (a.bouncy) { // fat inflatable walls instead of a rail
             const o = sg * (a.E + .6), [x0, y0, z0] = edge(a, o), [x1, y1, z1] = edge(b, o);
@@ -1138,7 +1206,7 @@ class World {
           } else span(dst, A, B, .8, .35, .3, (i >> 1) % 2 ? (sp >= 0 ? '#ffd23a' : th.rail) : '#f2f2f2');
           if (i % 2 === 0) addTo(dst, 'box', M4.TRS(A[0], A[1] + .4, A[2], 0, .22, .8, .22), '#9aa3b2');
         }
-        if (!a.tunnel && !a.pipe && !a.bouncy && !a.pin && !a.street && a.train < 0 && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && a.s > 20) { // trees, bushes, flowers and rocks on the verges
+        if (!a.tunnel && !a.pipe && !a.bouncy && !a.pin && !a.street && !a.yard && a.train < 0 && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && a.s > 20) { // trees, bushes, flowers and rocks on the verges
           const r = hash2(i * 1.7, sg), kinds = th.trees || ['pine'];
           if (r < .12) {
             const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .75 + hash2(sg, i) * .65;
@@ -1161,8 +1229,38 @@ class World {
           }
           if (i % 22 === (sg > 0 ? 3 : 14) && hash2(i, sg * 17) < .8) prop(a, sg, i);
         }
+        { // finer detail: grass tufts, lamp posts, and grass or icicles hanging over the island's edge
+          const plain = !a.gap && sp < 0 && !a.pipe && !a.tunnel && !a.street && !a.yard && !a.pin && a.roller < 0 && a.db < 0 && !a.bouncy && a.train < 0 && !(a.ledge && sg === a.ledge);
+          if (plain && TK !== 'snow' && TK !== 'neon' && hash2(i * 2.3, sg * 5) < .45) { // a tuft of grass
+            const [x, y, z] = edge(a, sg * (a.w + .8 + hash2(i, sg * 21) * (a.E - a.w - 1.4))), c = TK === 'desert' ? '#b99a5a' : shade(th.grass[1], .78);
+            for (let k = 0; k < 3; k++) add('cone', M4.chain(M4.T(x + (k - 1) * .25, y + .3, z + hash2(k, i) * .3), M4.RZ((k - 1) * .35), M4.S(.22, .7 + hash2(i, k) * .3, .22)), c);
+          }
+          if (plain && i % 30 === (sg > 0 ? 0 : 15) && i > 10 && i < N - 10 && Math.abs(a.bank) < .12) { // a lamp post, its arm reaching over the road
+            const [x, y, z] = edge(a, sg * (a.E - .9)), ox = -a.tz * sg, oz = a.tx * sg, neon = TK === 'neon';
+            add('cyl', M4.TRS(x, y + 4, z, 0, .28, 8, .28), neon ? '#2a1f4a' : '#3a3f4a'); add('cyl', M4.TRS(x, y + .3, z, 0, .55, .6, .55), '#2a2d33');
+            add('box', M4.chain(M4.T(x + ox * 1.4, y + 8, z + oz * 1.4), M4.RY(Math.atan2(ox, oz)), M4.S(.18, .18, 2.8)), neon ? '#2a1f4a' : '#3a3f4a');
+            add('box', M4.TRS(x + ox * 2.7, y + 7.85, z + oz * 2.7, a.ang, .7, .3, 1.1), '#2a2d33');
+            addTo(glow, 'box', M4.TRS(x + ox * 2.7, y + 7.65, z + oz * 2.7, a.ang, .55, .1, .9), neon ? ['#ff3ccf', '#33e6ff'][(i / 30 | 0) % 2] : '#fff2c4');
+            this.addStatic(x, z, .4, y - 2, y + 8);
+          }
+          if (!a.gap && sp < 0 && !a.tunnel && !a.yard && !a.street && !(a.ledge && sg === a.ledge) && a.roller < 0 && a.db < 0 && i % 2 === 0) { // hanging off the edge
+            const [x, y, z] = edge(a, sg * (a.E + .25)), l = .8 + hash2(i, sg * 23) * (TK === 'desert' ? 1 : 3.2);
+            if (TK === 'snow') add('cone', M4.chain(M4.T(x, y - .6 - l / 2, z), M4.RX(Math.PI), M4.S(.35, l, .35)), '#e6f6ff');
+            else if (TK !== 'desert' && TK !== 'neon') add('box', M4.TRS(x + a.tx * (hash2(i, 3) - .5), y - .5 - l / 2, z + a.tz * (hash2(i, 3) - .5), a.ang, .2, l, .5), hash2(i, sg) < .5 ? th.lip : '#3f6b2e');
+            if (i % 6 === 0 && hash2(i, sg * 29) < .6) add('lowsphere', M4.TRS(x, y - 2.5 - hash2(i, 31) * 3, z, i, .9 + hash2(i, 32), .7, .9), ROCKS[i % 4]);   // stones in the cliff
+          }
+        }
       }
-      if (a.tunnel) { // glass roof, ribs, lights, icicles
+      if (a.tunnel === 3) { // the cave roof: slabs of rock, stalactites, glowing crystals and lanterns
+        const [mx, my, mz] = edge(a, 0), [nx2, , nz2] = edge(b, 0);
+        span(roof, [mx, my, mz], [nx2, (b.y), nz2], 10.5, 3, (a.E + 2) * 2, ROCKS[(i >> 2) % 4]);
+        if (i % 2 === 0) for (let k = 0; k < 2; k++) { const [x, y, z] = edge(a, (hash2(i, k + 20) - .5) * a.E * 1.7), l = 1.5 + hash2(k, i + 3) * 3.5;
+          addTo(roof, 'cone', M4.chain(M4.T(x, y + 9 - l / 2, z), M4.RX(Math.PI), M4.S(.9, l, .9)), ROCKS[(i + k) % 4]); }
+        if (i % 4 === 0) for (const sg2 of [-1, 1]) { const [x, y, z] = edge(a, sg2 * (a.E - .2)), c = ['#b388ff', '#33e6ff', '#ff5fa2'][(i >> 2) % 3];
+          for (let k = 0; k < 3; k++) addTo(glow, 'cone', M4.chain(M4.T(x + a.tx * (k - 1) * .7, y + 1.2 + k * .3, z + a.tz * (k - 1) * .7), M4.RZ((k - 1) * .35 * sg2), M4.S(.45, 1.8 + k * .5, .45)), c); }
+        if (i % 6 === 0) { const [x, y, z] = edge(a, 0); add('cyl', M4.TRS(x, y + 8.6, z, 0, .06, 1.6, .06), '#2a2d33'); addTo(glow, 'box', M4.TRS(x, y + 7.6, z, a.ang, .7, .9, .7), '#ffcf6a'); }
+      }
+      if (a.tunnel && a.tunnel !== 3) { // glass roof, ribs, lights, icicles
         const ice = a.tunnel === 2, L0 = edge(a, -(a.E + .3)), R0 = edge(a, a.E + .3), L1 = edge(b, -(b.E + .3)), R1 = edge(b, b.E + .3);
         const mid0 = [(L0[0] + R0[0]) / 2, (L0[1] + R0[1]) / 2, (L0[2] + R0[2]) / 2], mid1 = [(L1[0] + R1[0]) / 2, (L1[1] + R1[1]) / 2, (L1[2] + R1[2]) / 2];
         if (ice) span(glass, mid0, mid1, 7.6, .25, (a.E + .3) * 2, '#cdeeff');
@@ -1400,6 +1498,58 @@ class World {
           this.clocks = this.clocks || []; this.clocks.push({ x: x + fx2 * 4.5, y: y + 28, z: z + fz2 * 4.5, a });
         }
         add('box', M4.TRS(x, (y - 2 + deep) / 2, z, p.ang, 6, y - 2 - deep, 6), BRICK[2]);   // its footing, down into the haze
+      }
+    }
+    // ---- the freight yard: five shunting trains slide back and forth across the road between stacks of containers
+    this.shunters = []; this.cranes = [];
+    { let y0 = S.findIndex(q => q.yard), y1 = y0; while (y0 >= 0 && y1 + 1 < N && S[y1 + 1].yard) y1++;
+      if (y0 >= 0) {
+        const CONT = ['#c4302b', '#2f6bd1', '#e8a21f', '#3d9a4a', '#7a3fb6', '#d9d9d9', '#1f8a8a', '#e05a1f'], FLOOR = 52;
+        const tracks = [], nT = 5;
+        for (let k = 0; k < nT; k++) tracks.push(Math.round(y0 + 8 + (y1 - y0 - 16) * k / (nT - 1)));
+        // the yard floor either side, gravel over rock
+        for (let i = y0 - 6; i <= y1 + 6; i++) { const p = S[i], q = S[i + 1] || p; for (const sg of [-1, 1]) {
+          const A = edge(p, sg * (p.E + FLOOR / 2)), B = edge(q, sg * (q.E + FLOOR / 2));
+          span(d, [A[0], A[1] - .5, A[2]], [B[0], B[1] - .5, B[2]], 0, 1, FLOOR, (i >> 1) % 2 ? '#8a857c' : '#928c82');
+          span(d, [A[0], A[1] - 5, A[2]], [B[0], B[1] - 5, B[2]], 0, 8, FLOOR - 2, ROCKS[(i >> 2) % 4]);
+          if (i % 4 === 0) add('cone', M4.chain(M4.T(A[0], A[1] - 18, A[2]), M4.RX(Math.PI), M4.S(FLOOR * .6, 22 + hash2(i, sg) * 18, 8)), ROCKS[(i >> 2) % 4]);
+        } }
+        tracks.forEach((ti, k) => {
+          const q = S[ti], ax = q.tz, az = -q.tx, A = q.E + 18, ext = q.E + FLOOR - 3;
+          // track right across: sleepers and rails, buffer stops at each end
+          for (let o = -ext; o <= ext; o += 1.3) { const x = q.x + ax * o, z = q.z + az * o; add('box', M4.TRS(x, q.y + .03, z, q.ang + Math.PI / 2, .5, .1, 3), Math.abs(o) < q.E ? '#4a3a2a' : '#5a4632'); }
+          for (const r of [-.75, .75]) span(d, [q.x - ax * ext + q.tx * r, q.y + .12, q.z - az * ext + q.tz * r], [q.x + ax * ext + q.tx * r, q.y + .12, q.z + az * ext + q.tz * r], 0, .14, .14, '#c9d0db');
+          for (const sg of [-1, 1]) { const x = q.x + ax * sg * (ext + .6), z = q.z + az * sg * (ext + .6); add('box', M4.TRS(x, q.y + .8, z, q.ang, 3.2, 1.6, .8), '#e8323f'); add('box', M4.TRS(x, q.y + 1.2, z, q.ang, 3.3, .3, .9), '#ffffff'); }
+          this.shunters.push({ x: q.x, y: q.y, z: q.z, ax, az, ang: q.ang, A, half: 15.6, v: 15 + hash2(k, 61) * 7, dw: 1.4 + hash2(k, 62) * 2.6, ph: hash2(k, 63) * 20, E: q.E, k });
+        });
+        // container stacks on the floor between the tracks
+        for (let i = y0 - 4; i <= y1 + 4; i += 3) { if (tracks.some(ti => Math.abs(ti - i) < 4)) continue;
+          const p = S[i];
+          for (const sg of [-1, 1]) for (const off of [10, 19, 28, 37]) { if (hash2(i * 3 + off, sg) < .3) continue;
+            const [x, y, z] = edge(p, sg * (p.E + off)), h = 1 + Math.floor(hash2(i, off + sg) * 3);
+            for (let lv = 0; lv < h; lv++) { const c = CONT[(i + off + lv * 3 + (sg > 0 ? 1 : 0)) % CONT.length], yy = y + 1.35 + lv * 2.75;
+              add('box', M4.TRS(x, yy, z, p.ang + Math.PI / 2, 8, 2.6, 2.5), c);
+              for (let r = -3; r <= 3; r++) add('box', M4.TRS(x + p.tz * sg * 0 + p.tz * r * 1.1, yy, z - p.tx * r * 1.1, p.ang + Math.PI / 2, .12, 2.5, 2.6), shade(c, .8));   // corrugated ribs
+              add('box', M4.TRS(x, yy, z, p.ang + Math.PI / 2, 8.1, .2, 2.6), shade(c, .7)); } } }
+        { // a gantry crane straddling the road over the middle of the yard (its trolley moves)
+          const q = S[(y0 + y1) >> 1], W = q.E + 30, H = 24;
+          for (const sg of [-1, 1]) for (const al of [-9, 9]) { const x = q.x + q.tz * sg * W + q.tx * al, z = q.z - q.tx * sg * W + q.tz * al; add('box', M4.TRS(x, q.y + H / 2, z, q.ang, 1.4, H, 1.4), '#ffb21f'); }
+          for (const al of [-9, 9]) span(d, [q.x - q.tz * W + q.tx * al, q.y + H, q.z + q.tx * W + q.tz * al], [q.x + q.tz * W + q.tx * al, q.y + H, q.z - q.tx * W + q.tz * al], 0, 2, 1.6, '#ffb21f');
+          for (const sg of [-1, 1]) span(d, [q.x + q.tz * sg * W - q.tx * 9, q.y + H, q.z - q.tx * sg * W - q.tz * 9], [q.x + q.tz * sg * W + q.tx * 9, q.y + H, q.z - q.tx * sg * W + q.tz * 9], 0, 1.6, 1.4, '#ffb21f');
+          add('box', M4.TRS(q.x + q.tz * W, q.y + H - 3, q.z - q.tx * W, q.ang, 4, 4, 5), '#3a3f4a');   // the operator's cab
+          this.cranes.push({ x: q.x, y: q.y + H, z: q.z, tz: q.tz, tx: q.tx, ang: q.ang, W });
+        }
+        for (const [ie, sg] of [[y0 - 3, -1], [y0 - 3, 1], [y1 + 3, -1], [y1 + 3, 1]]) { // floodlight towers
+          const p = S[ie], [x, y, z] = edge(p, sg * (p.E + 46));
+          add('cyl', M4.TRS(x, y + 15, z, 0, .7, 30, .7), '#7a808a'); add('box', M4.TRS(x, y + 30.5, z, p.ang, 5, 2.2, 1), '#3a3f4a');
+          for (let k = 0; k < 4; k++) addTo(glow, 'box', M4.TRS(x - p.tz * sg * .55 + p.tx * (k - 1.5) * 1.1, y + 30.5, z + p.tx * sg * .55 + p.tz * (k - 1.5) * 1.1, p.ang, .9, 1.6, .2), '#fff6d0');
+        }
+        { // the goods shed
+          const p = S[y1 - 4], [x, y, z] = edge(p, -(p.E + 40));
+          add('box', M4.TRS(x, y + 6, z, p.ang, 22, 12, 34), '#a24a32');
+          for (let k = 0; k < 5; k++) add('wedge', M4.TRS(x + p.tx * (k - 2) * 6.6, y + 13.6, z + p.tz * (k - 2) * 6.6, p.ang + Math.PI / 2, 6.6, 3.2, 22.4), k % 2 ? '#5c626c' : '#6b7280');
+          for (let k = 0; k < 3; k++) { const [dx2, dy2, dz2] = edge(p, -(p.E + 28.9)); add('box', M4.TRS(dx2 + p.tx * (k - 1) * 10, dy2 + 3.5, dz2 + p.tz * (k - 1) * 10, p.ang, .3, 7, 6), '#3a3f4a'); }
+        }
       }
     }
     // ---- pinball tables: pop bumpers, flippers, giant steel balls, spinner gates and a backbox light show on each table,
@@ -1669,6 +1819,63 @@ class World {
       add('cyl', M4.TRS(x, y + 19, z, 0, 9, 10, 9), '#7a5232'); for (const hh of [15, 19, 23]) add('cyl', M4.TRS(x, y + hh, z, 0, 9.3, .5, 9.3), '#3a3f4a');
       add('cone', M4.TRS(x, y + 26, z, 0, 10, 4, 10), '#3a3f4a'); add('box', M4.TRS(x + 5, y + 16, z, 0, 4, .6, .6), '#3a3f4a');
     }
+    // ---- Thunder Falls (The Big Drop): water curtains across the ledge, a mega waterfall past the cave, a summit and a lake
+    this.curtains = [];
+    for (let i = 1; i < N; i++) if (S[i].ledge && !S[i - 1].ledge) {
+      let e = i; while (e + 1 < N && S[e + 1].ledge) e++;
+      for (const f of [.33, .7]) {
+        const c = S[Math.round(i + (e - i) * f)], side = c.ledge, top = c.y + 38, ox = -c.tz * side, oz = c.tx * side, wide = c.E * 2 + 8;
+        const [mx, my, mz] = edge(c, 0), [lx, ly, lz] = edge(c, side * (c.E + 2));
+        // the overhang the water spills off, with the stream running out along it
+        add('box', M4.TRS(lx + ox * 4, top + 2, lz + oz * 4, c.ang, 14, 5, 12), CLIFF[1]); add('box', M4.TRS(lx + ox * 3, top + 4.6, lz + oz * 3, c.ang, 10, .4, 6), '#3aa8f0');
+        add('lowsphere', M4.TRS(lx + ox * 9, top - .5, lz + oz * 9, i, 4, 3, 6), CLIFF[3]);
+        addTo(veil, 'box', M4.TRS(mx, (top + 4 + deep) / 2, mz, c.ang, wide, top + 4 - deep, 4.5), '#a9e2ff');
+        for (const o of [-.3, 0, .3]) addTo(veil, 'box', M4.TRS(mx + c.tz * o * wide, (top + deep) / 2, mz - c.tx * o * wide, c.ang, 2.2, top - deep, 4.7), '#ffffff');
+        for (let k = 0; k < 3; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(mx - ox * (8 + k * 8), my - 4 - k * 12, mz - oz * (8 + k * 8), k, 10 + k * 4, 4, 8), '#ffffff');
+        this.curtains.push({ x: mx, y: my, z: mz, tx: c.tx, tz: c.tz, side, E: c.E });
+        this.falls.push({ x: mx, y: top + 4, z: mz, yaw: c.ang, w: wide * .9, drop: top + 4 - deep, big: true });
+      }
+    }
+    if (TK === 'falls') {
+      // the mega waterfall pouring past the cave's open side
+      let c0 = S.findIndex(q => q.tunnel === 3), c1 = c0; while (c1 + 1 < N && S[c1 + 1].tunnel === 3) c1++;
+      if (c0 >= 0) for (let i = c0 - 6; i <= c1 + 6; i += 3) {
+        const p = S[i], [x, y, z] = edge(p, p.E + 8), top = y + 75;
+        addTo(veil, 'box', M4.TRS(x, (top + deep) / 2, z, p.ang, 7, top - deep, 6.4), (i / 3 | 0) % 2 ? '#a9e2ff' : '#bfe9ff');
+        if (i % 6 === 0) { addTo(veil, 'box', M4.TRS(x + p.tz * .5, (top + deep) / 2, z - p.tx * .5, p.ang, 2, top - deep, 6.6), '#ffffff'); this.falls.push({ x: x + p.tz * 3.4, y: top, z: z - p.tx * 3.4, yaw: p.ang + Math.PI / 2, w: 6, drop: top - deep, big: true }); }
+        for (let k = 0, yy = top + 25; yy > deep + 10; k++, yy -= 16) add('box', M4.TRS(x + p.tz * 22, yy - 8, z - p.tx * 22, p.ang, 26, 16.2, 6.4), CLIFF[(k + (i >> 2)) % CLIFF.length]);   // the cliff the falls come off, beyond
+        add('box', M4.TRS(x - p.tz * (p.E + 6), y + 14, z + p.tx * (p.E + 6), p.ang, 4 * p.E, 6, 6.4), CLIFF[(i >> 3) % CLIFF.length]);   // rock over the cave
+        if (i % 9 === 0) GL.addPrim(cl, 'lowsphere', M4.TRS(x + p.tz * 4, y - 2, z - p.tx * 4, i, 14, 5, 10), '#ffffff');
+      }
+      for (const [ie, dir] of [[c0, -1], [c1, 1]]) if (ie >= 0) { // rough rock portals at each end of the cave
+        const p = S[ie];
+        for (let k = 0; k <= 12; k++) { const a = k / 12 * Math.PI, [x, y, z] = edge(p, -Math.cos(a) * (p.E + 3)); add('lowsphere', M4.TRS(x + p.tx * dir, y + Math.sin(a) * 11 + 1, z + p.tz * dir, k, 3.4, 3, 3.4), CLIFF[k % CLIFF.length]); }
+      }
+      { // the summit: the start sits on a snowy peak, with prayer flags and a cairn
+        const p = S[2], [x, y, z] = edge(p, 0);
+        const Hm = y - 4 - deep;   // a mountain peak right under the start, its slopes spreading down into the haze, snow on top
+        add('cone', M4.TRS(x, (y - 4 + deep) / 2, z, .3, 150, Hm, 140), ROCKS[0]);
+        add('cone', M4.TRS(x, y - 4 - 45 / 2 + .5, z, .3, 150 * 45 / Hm + 1, 45, 140 * 45 / Hm + 1), '#f4f8fc');
+        for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28 + .4, r = 60 + hash2(k, 1) * 30, h2 = 60 + hash2(k, 2) * 50; add('cone', M4.TRS(x + Math.cos(a) * r, y - 30 - h2 / 2, z + Math.sin(a) * r, k, 40, h2, 36), ROCKS[k % 4]); add('cone', M4.TRS(x + Math.cos(a) * r, y - 30 - 9, z + Math.sin(a) * r, k, 40 * 18 / h2 + .5, 18, 36 * 18 / h2 + .5), '#f4f8fc'); }
+        const [px, py, pz] = edge(S[0], -(S[0].E + 30)), pk = py + 60;   // a taller peak behind
+        add('cone', M4.TRS(px - S[0].tx * 40, (pk + deep) / 2, pz - S[0].tz * 40, .4, 70, pk - deep, 66), ROCKS[1]); add('cone', M4.TRS(px - S[0].tx * 40, pk - 12, pz - S[0].tz * 40, .4, 25, 26, 24), '#f7fbff');
+        const [c1x, c1y, c1z] = edge(S[6], -(S[6].E + 2.5)), [c2x, , c2z] = edge(S[6], S[6].E + 2.5);
+        for (let k = 0; k < 4; k++) add('box', M4.TRS(c1x, c1y + .4 + k * .7, c1z, k, 1.6 - k * .3, .7, 1.4 - k * .3), ROCKS[k % 4]);
+        add('cyl', M4.TRS(c1x, c1y + 4, c1z, 0, .15, 8, .15), '#7a5232'); add('cyl', M4.TRS(c2x, c1y + 4, c2z, 0, .15, 8, .15), '#7a5232');
+        for (let k = 0; k < 14; k++) { const u = (k + .5) / 14, fx = c1x + (c2x - c1x) * u, fz = c1z + (c2z - c1z) * u, sag = Math.sin(u * Math.PI) * 1.6;
+          add('box', M4.TRS(fx, c1y + 7.2 - sag, fz, S[6].ang + Math.PI / 2, 1, 1.1, .05), ['#2f8cff', '#ffffff', '#e8323f', '#3ddc84', '#ffd23a'][k % 5]); }
+      }
+      { // the lake at the bottom, beside the finish
+        const p = S[N - 12], [x, y, z] = edge(p, p.E + 46);
+        add('cyl', M4.TRS(x, y - 12, z, 0, 96, 22, 84), ROCKS[0]); add('cone', M4.chain(M4.T(x, y - 40, z), M4.RX(Math.PI), M4.S(96, 60, 84)), ROCKS[2]);
+        add('cyl', M4.TRS(x, y - .9, z, 0, 90, .4, 78), th.grass[0]);
+        add('cyl', M4.TRS(x, y - .6, z, 0, 74, .5, 62), '#2f9ad8'); addTo(glow, 'cyl', M4.TRS(x, y - .5, z, 0, 50, .3, 40), '#7fd3ff');
+        for (let k = 0; k < 16; k++) { const a = hash2(k, 7) * 6.28, r = 20 + hash2(k, 8) * 14; add('cyl', M4.TRS(x + Math.cos(a) * r, y - .25, z + Math.sin(a) * r, 0, 2.4, .1, 2.4), '#3f9a3c'); if (k % 4 === 0) add('sphere', M4.TRS(x + Math.cos(a) * r, y + .1, z + Math.sin(a) * r, 0, .5, .3, .5), '#ff8ec7'); }
+        for (let k = 0; k < 22; k++) { const a = k / 22 * 6.28; add('lowsphere', M4.TRS(x + Math.cos(a) * 37, y - .3, z + Math.sin(a) * 31, k, 3, 1.6, 3), ROCKS[k % 4]); }
+        for (let k = 0; k < 9; k++) { const a = hash2(k, 40) * 6.28, r = 40 + hash2(k, 41) * 6; tree(d, x + Math.cos(a) * r, y - .7, z + Math.sin(a) * r, 1.3 + hash2(k, 42) * .6, (th.trees || ['round'])[k % 3], k); }
+        for (let k = 0; k < 5; k++) { const a = hash2(k, 50) * 6.28, r = 12 + hash2(k, 51) * 18; add('lowsphere', M4.TRS(x + Math.cos(a) * r, y - .2, z + Math.sin(a) * r, a, .7, .45, .9), '#ffffff'); add('sphere', M4.TRS(x + Math.cos(a) * r + Math.cos(a + 1.57) * .7, y + .35, z + Math.sin(a) * r + Math.sin(a + 1.57) * .7, 0, .3, .3, .3), '#ffffff'); }   // ducks
+      }
+    }
     if (TK === 'falls' && T.jumps.length) { // The Big Drop's showpiece: a huge layered cliff beside the biggest drop, a mega waterfall down it and a rainbow over the landing
       const J = T.jumps.reduce((a, b) => b.drop > a.drop ? b : a), lip = S.findIndex(q => q.s >= J.s), land = Math.min(N - 1, lip + Math.round((GAP + 14 + J.drop * .4) / 2));
       let sg = 1; { const p = S[lip], [ax, , az] = edge(p, (p.E + 60)), [bx, , bz] = edge(p, -(p.E + 60)), ia = T.info(ax, az), ib = T.info(bx, bz); if (ia && ia.al < ia.p.E + 20 && !(ib && ib.al < ib.p.E + 20)) sg = -1; }
@@ -1742,6 +1949,30 @@ class World {
         }
         for (const wz of [-3, 3]) for (const sx of [-1.2, 1.2]) D('cyl', M4.chain(M4.T(sx, .55, wz), M4.RZ(Math.PI / 2), M4.S(1, .3, 1)), '#2a2d33');
       }
+    }
+    for (const sh of this.shunters || []) { // the shunters: a yellow loco pushing two container wagons, and the signals either side of the road
+      const st = this.shuntAt(sh, t), cx = sh.x + sh.ax * st.off, cz = sh.z + sh.az * st.off, yaw = Math.atan2(sh.ax, sh.az);
+      const M = M4.chain(M4.T(cx, sh.y, cz), M4.RY(yaw));
+      const D = (m, col, e = 0, mat = 4) => GL.draw('box', M4.mul(M, m), col, 1, e, mat);
+      D(M4.TRS(0, 2.3, 10.4, 0, 3, 2.6, 8.6), '#ffc21f', 0, GL.MAT.CAR); D(M4.TRS(0, 3.9, 12.8, 0, 3, 1.6, 3.6), '#ffc21f', 0, GL.MAT.CAR);
+      D(M4.TRS(0, 4.1, 12.8, 0, 3.05, .8, 3.65), '#1b2230'); D(M4.TRS(0, 1.2, 10.4, 0, 3.1, .5, 8.8), '#2a2d33');
+      for (let k = -3; k <= 3; k++) D(M4.TRS(0, 2.3, 10.4 + k * 1.2, 0, 3.05, .35, .5), k % 2 ? '#1b1d22' : '#ffc21f');
+      GL.draw('sphere', M4.mul(M, M4.TRS(0, 5, 12.8, 0, .35, .35, .35)), '#ff8a1f', 1, (t * 3 | 0) % 2 ? 1 : .1, 0, false);   // the beacon
+      for (const w of [0, -10.6]) { const cc = ['#c4302b', '#2f6bd1', '#3d9a4a', '#e8a21f', '#7a3fb6'][(sh.k + (w ? 1 : 0)) % 5]; D(M4.TRS(0, 1.1, w, 0, 2.8, .5, 10), '#3a3f4a'); D(M4.TRS(0, 2.75, w, 0, 2.6, 2.6, 9.4), cc);
+        for (let r = -4; r <= 4; r++) D(M4.TRS(0, 2.75, w + r * 1.05, 0, 2.7, 2.5, .12), shade(cc, .75)); }
+      for (const wz of [13, 8, 3, -2, -8, -13]) for (const sx of [-1.15, 1.15]) GL.draw('cyl', M4.mul(M, M4.chain(M4.T(sx, .5, wz), M4.RZ(Math.PI / 2), M4.S(.9, .3, .9))), '#2a2d33', 1, 0, 4);
+      const coming = Math.abs(st.off) < sh.A - 2 || (st.v === 0 && false);
+      for (const sg of [-1, 1]) { // signal posts at the road's edges
+        const x = sh.x + sh.ax * sg * (sh.E + .2) + Math.sin(sh.ang) * 2.4, z = sh.z + sh.az * sg * (sh.E + .2) + Math.cos(sh.ang) * 2.4;
+        GL.draw('cyl', M4.TRS(x, sh.y + 2, z, 0, .2, 4, .2), '#3a3f4a', 1, 0, 4);
+        GL.draw('sphere', M4.TRS(x, sh.y + 4.2, z, 0, .4, .4, .4), coming ? '#ff2a2a' : '#3ddc84', 1, 1, 0, false);
+      }
+    }
+    for (const cr of this.cranes || []) { // the gantry crane's trolley drifts back and forth with a container hanging off it
+      const u = Math.sin(t * .25) * cr.W * .8, x = cr.x + cr.tz * u, z = cr.z - cr.tx * u, sway = Math.sin(t * 1.3) * .5;
+      GL.draw('box', M4.TRS(x, cr.y + 1.6, z, cr.ang, 4, 2, 20), '#3a3f4a', 1, 0, 4);
+      for (const o of [-1.2, 1.2]) GL.draw('box', M4.TRS(x + cr.tx * o + cr.tz * sway * .5, cr.y - 4, z + cr.tz * o - cr.tx * sway * .5, cr.ang, .08, 10, .08), '#1b1d22', 1, 0, 0, false);
+      GL.draw('box', M4.TRS(x + cr.tz * sway, cr.y - 10, z - cr.tx * sway, cr.ang + Math.PI / 2, 8, 2.6, 2.5), '#2f6bd1', 1, 0, 4);
     }
     for (const f of this.falls || []) { // foam sliding down the waterfalls
       const n = f.big ? 10 : 4, sp = f.big ? 26 : 18;

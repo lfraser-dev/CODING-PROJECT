@@ -239,27 +239,31 @@ function apply(c) {
 }
 
 // ---------------- draft ----------------
+// the deck: mostly real traps. Helpful pieces (ramps, boost pads, bridges) are rare, at most one a round
 function dealDeck() {
-  const types = Object.keys(PIECES), deck = [], count = {};
-  const total = types.reduce((s, t) => s + PIECES[t].weight, 0);
-  let deadly = 0;
-  while (deck.length < DECK_SIZE) {
+  const types = Object.keys(PIECES), deck = [], count = {}, kinds = {};
+  const wt = t => PIECES[t].weight * ({ deadly: 1.6, knock: 1.2, block: .45, help: .3, bomb: 1 }[PIECES[t].kind] || 1);
+  const total = types.reduce((s, t) => s + wt(t), 0), size = Math.max(DECK_SIZE, G.cars.length + 3);
+  for (let guard = 0; deck.length < size && guard < 5000; guard++) {
     let r = Math.random() * total, t = types[0];
-    for (const k of types) { r -= PIECES[k].weight; if (r <= 0) { t = k; break; } }
+    for (const k of types) { r -= wt(k); if (r <= 0) { t = k; break; } }
+    const kd = PIECES[t].kind;
     if (t === 'bomb' && G.world.pieces.length < 3) continue;
     if ((count[t] || 0) >= 2) continue;
-    if (PIECES[t].kind === 'deadly' && deadly >= 3) continue;
-    if (PIECES[t].kind === 'deadly') deadly++;
-    count[t] = (count[t] || 0) + 1;
+    if (kd === 'help' && (kinds.help || 0) >= 1) continue;
+    if (kd === 'block' && (kinds.block || 0) >= 1) continue;
+    count[t] = (count[t] || 0) + 1; kinds[kd] = (kinds[kd] || 0) + 1;
     deck.push(t);
   }
   return deck;
 }
+// everyone builds every round. Whoever didn't finish picks first, the winner picks last.
+// Now and then there's one gun on offer as well, but taking it means you don't build anything
 function nextDraft() {
-  const fin = G.finishers;
-  const pickers = fin.length ? fin.map(c => c.id) : shuffle(G.cars.map(c => c.id));
-  const note = !fin.length ? 'Nobody finished: everyone picks' : fin.length === G.cars.length ? 'Too easy! Make it harder' : 'Finishers pick, fastest first';
-  const guns = shuffle(Object.keys(GUNS)).slice(0, 3);
+  const fin = G.finishers, rest = shuffle(G.cars.filter(c => !fin.includes(c)));
+  const pickers = [...rest, ...fin.slice().reverse()].map(c => c.id);
+  const note = !fin.length ? 'Nobody finished!' : fin.length === G.cars.length ? 'Too easy! Make it nastier' : 'Everyone builds · slowest picks first';
+  const guns = Math.random() < .45 ? shuffle(Object.keys(GUNS)).slice(0, 1) : [];
   act({ c: 'draft', round: G.round + 1, deck: dealDeck(), guns, pickers, note });
 }
 function goDraft(c) {
@@ -313,7 +317,7 @@ function aiChooseCard() {
   let best = free[0], bs = -1;
   for (const [d, i] of free) {
     const k = PIECES[d.type].kind;
-    let s = Math.random() * 2.2 + ({ deadly: 1.3, knock: 1.6, block: 1.2, help: 1.1, bomb: n > 8 ? 2.4 : .3 })[k] - (PIECES[d.type].offroad && d.type !== 'ramp' ? .8 : 0);
+    let s = Math.random() * 2.2 + ({ deadly: 2, knock: 1.7, block: .9, help: .5, bomb: n > 8 ? 2.4 : .3 })[k] - (PIECES[d.type].offroad && d.type !== 'ramp' ? .8 : 0);
     if (G.dry && k === 'bomb') s += 2;
     if (G.dry && k === 'deadly') s -= 1.5;
     if (s > bs) { bs = s; best = [d, i]; }
@@ -329,7 +333,7 @@ function updateDraft(dt) {
   if (cur && cur.human && G.pickT > PICK_TIME && !G.pickSent) { G.pickSent = true; act(auto()); setTimeout(() => G.pickSent = false, 800); }
   if (!authority()) return;
   if (!cur) { if (G.pickT > .9) act({ c: 'placeStart' }); return; }
-  if (cur.ai && G.pickT > cur.pickDelay) { const w = aiChooseGun(); act(w >= 0 && Math.random() < (cur.gun ? .15 : .4) ? { c: 'wpick', car: cur.id, idx: w } : { c: 'pick', car: cur.id, idx: aiChooseCard() }); }
+  if (cur.ai && G.pickT > cur.pickDelay) { const w = aiChooseGun(); act(w >= 0 && Math.random() < (cur.gun ? .05 : .2) ? { c: 'wpick', car: cur.id, idx: w } : { c: 'pick', car: cur.id, idx: aiChooseCard() }); }
   else if (!cur.ai && !cur.human && G.pickT > PICK_TIME + 2) act(auto());
 }
 
@@ -782,6 +786,7 @@ function onFx(kind, p, car, at) {
   else if (kind === 'tnt') { p.exploded = false; act({ c: 'tnt', piece: p.id }); }
   else if (kind === 'crumble') act({ c: 'crumble', piece: p.id });
   else if (kind === 'train') { SFX.crash(1.3); SFX.horn(4); if (car.local) Weap.applyHit(car, { d: 38, daze: 1.2, why: 'HIT BY A TRAIN' }); if (car === G.follow) G.shake = Math.max(G.shake, .9); }
+  else if (kind === 'curtain') { SFX.splat(); if (car.local && car.human) car.splatT = Math.max(car.splatT || 0, .9); if (car === G.follow) G.shake = Math.max(G.shake, .35); }
   else if (kind === 'flipper') { SFX.bump(); SFX.spring(); if (car === G.follow) G.shake = Math.max(G.shake, .4); }
   else if (kind === 'bumper') { SFX.boing(); SFX.spring(); if (SFX.ding) SFX.ding(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
   else if (kind === 'ball') { SFX.crash ? SFX.crash(.7) : SFX.bump(); SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .8); }
