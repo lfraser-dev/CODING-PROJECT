@@ -153,7 +153,7 @@ The tracks start empty: no obstacles until players build them. They're all big a
 - **Bouncy castle**: a stretch of inflatable road with puffy walls that keeps bouncing you up into the air.
 - **Rolling boulder**: a giant boulder that keeps rolling down the hill at you, weaving side to side.
 - **Wall-ride banks** and **cliff drops**.
-- **Railway loop**: one big railway loop weaves through the sky on a viaduct, with pillars that drop away into the haze, and crosses the road three times. Three trains run round it non-stop. At each crossing the lights flash, a horn blares and the barrier arms swing down about 2.5 seconds before a train arrives, then lift once it's gone. Get hit and you're thrown down the line.
+- **Railway loop and Grand Central**: a railway loop weaves through the sky on a viaduct, with pillars that drop away into the haze. It runs right down the middle of the station street through a grand station hall (iron arches, platforms full of waiting passengers, departure boards, a clock tower showing the real time), with the express coming at you head-on, so pick a side. Then it loops off and crosses the road twice more at level crossings, where the lights flash and the barriers swing down. The AI times the trains rather than waiting for every one, so you have to as well.
 - **Pinball tables**: you are the ball. Wide neon tables with pop bumpers, flippers that bat you forward, spinner gates that whirl as you pass under them, and a backbox light show at the start of each table. Giant steel balls roll down the outside lanes at you, and the flippers lob them back up the table over your head.
 - **Bumper bridge**: drive off the end of a pinball table and three giant bumpers on springs, rising out of the depths, catch you. Each one dings, squashes and bounces you on to the next, then onto the next table. Cars pass through each other while bouncing across.
 - **Updraft gorge**: the road ends at a canyon. Giant fans on steel towers rising out of the depths blow a column of air that carries you across.
@@ -164,16 +164,16 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
-- **The Big Drop**: starts way up high, with three cliff drops, an icy bobsled, a log roller and the spinning tube
+- **The Big Drop**: starts way up high: three cliff drops, an icy bobsled and a log roller. The biggest drop runs beside a huge layered cliff with a mega waterfall pouring down it into the clouds, and you land under a rainbow
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill
 - **Rolling Hills**: a boulder run, a bouncy castle, two drawbridges and the spinning tube
-- **Express Junction**: a railway loop with three trains crossing the road three times, plus two jumps
+- **Express Junction**: the station street with trains coming head-on, two level crossings and a drop
 - **Pinball Palace**: four pinball tables joined by three bumper bridges
 - **Updraft Gorge**: two updraft fan canyons to float over, then an icy bobsled
 
-The islands have rocky undersides hanging down into a sea of cloud, with floating rocks; distant islands with craggy undersides, dangling roots, cottages, windmills, lighthouses, castle towers, ruins and waterfalls; and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
+Every track has its own look: alpine peaks, lush waterfalls, snow with snowmen and ice crystals, a red-rock desert with cacti and mesas, castle banners, a farm with hay bales, sheep and barns, railway signals, neon, and wind turbines. Waterfalls pour off the islands, and the verges have trees, bushes, flowers and rocks. The islands have rocky undersides hanging down into a sea of cloud, with floating rocks; distant islands with craggy undersides, dangling roots, cottages, windmills, lighthouses, castle towers, ruins and waterfalls; and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
 
 ## Files
 

@@ -98,8 +98,10 @@ function stepCar(car, inp, world, dt, now) {
   let F = [0, 0, 0], Tq = [0, 0, 0];
   const sp = v3.len(car.vel);
   // steering: quick to turn in, quicker to centre, less lock at speed
+  // people get a slightly softer wheel than the AI: it winds on over about a fifth of a second (less at speed) and springs back quickly
   const sIn = inp.steer, back = !sIn || Math.sign(sIn) !== Math.sign(car.steer);
-  car.steer += (sIn - car.steer) * Math.min(1, dt * (back ? 16 : 10));
+  const rIn = car.ai ? 10 : 7.5 - 2.5 * Math.min(1, sp0(car) / 45), rBack = car.ai ? 16 : 12;
+  car.steer += (sIn - car.steer) * Math.min(1, dt * (back ? rBack : rIn));
   car.throttle = inp.throttle; car.handbrake = !!inp.handbrake;
   const steerA = -car.steer * (.6 - .38 * Math.min(1, sp / 42));
   let surf = world.surfaceAt(car.pos[0], car.pos[2]);
@@ -180,7 +182,7 @@ function stepCar(car, inp, world, dt, now) {
   // stability: damp spinning when you're not asking to turn (unless drifting)
   if (contacts >= 3 && !car.handbrake) {
     const yawRate = v3.dot(car.w, up), fdir = Math.sign(v3.dot(car.vel, fw)) || 1, want = -car.steer * fdir * Math.min(1, sp / 8) * 1.6;
-    Tq = v3.add(Tq, v3.mul(up, (want - yawRate) * (Math.abs(inp.steer) ? .5 : 1.4)));
+    Tq = v3.add(Tq, v3.mul(up, (want - yawRate) * (car.ai ? (Math.abs(inp.steer) ? .5 : 1.4) : 1.4 - .9 * Math.min(1, Math.abs(car.steer) * 3))));   // steady the yaw: firmly when the wheel is straight, gently while turning
   }
   if (surf && surf.type === 'boost' && contacts) { F = v3.add(F, [surf.dx * 70, 0, surf.dz * 70]); car.boostT = .7; }
   // air drag, ground drag, downforce
@@ -395,6 +397,7 @@ function aiWalk(car, world, steps) {
 }
 function wrapA(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 
+function sp0(car) { return Math.hypot(car.vel[0], car.vel[2]); }
 function aiDrive(car, world, t, dt) {
   const ai = car.ai, sp = speedOf(car), h = heading(car);
   const near = 3 + Math.min(7, Math.floor(sp / 6));
@@ -411,6 +414,10 @@ function aiDrive(car, world, t, dt) {
     const ro = world.track.rollers[(ahead && ahead.p.roller >= 0 ? ahead : here0).p.roller], hl = Math.hypot(ro.tx, ro.tz), ux = ro.tx / hl, uz = ro.tz / hl;
     const along = Math.max(0, Math.min(ro.len * hl, (car.x - ro.ax) * ux + (car.z - ro.az) * uz + 14));
     tx = ro.ax + ux * along; tz = ro.az + uz * along;
+  }
+  { // the station street: keep well to one side of the rails in the middle, the express comes straight down them
+    const tin = world.track.info(tx, tz);
+    if (!onLog && tin && tin.p.street) { const side = (ai.seed | 0) % 2 ? 1 : -1, p = tin.p, lat = side * p.w * .55; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }
   }
   dx = tx - car.x; dz = tz - car.z;
   const diff = wrapA(Math.atan2(dx, dz) - h);

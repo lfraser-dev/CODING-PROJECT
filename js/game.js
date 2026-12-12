@@ -468,14 +468,6 @@ function humanInput() {
     handbrake: k.has('ShiftLeft') || k.has('ShiftRight'),
     aim: k.has('Space') || G.rmb,
   };
-  { // keys steer smoothly: the wheel winds on over about a third of a second and eases back to centre, instead of snapping
-    const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - (G.kT || now))), want = inp.steer; G.kT = now;
-    let v = G.kSteer || 0;
-    if (want && Math.sign(want) !== Math.sign(v) && v) v += (0 - v) * Math.min(1, dt * 14);    // swapping sides: unwind quickly first
-    const rate = want ? 3.2 : 6.5;
-    v += Math.max(-rate * dt, Math.min(rate * dt, want - v));
-    G.kSteer = v; inp.steer = Math.sign(v) * (Math.abs(v) * .35 + Math.pow(Math.abs(v), 1.6) * .65);
-  }
   const g = gamepad();
   if (g) { // left stick steers, RT/LT (or A/B) drive, X handbrake, LB aim, RB fire, right stick moves the crosshair
     const ax = g.axes[0] || 0, b = i => g.buttons[i] ? g.buttons[i].value : 0;
