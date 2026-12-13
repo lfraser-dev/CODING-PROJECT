@@ -6,7 +6,7 @@ const PAINT_PRICE = { '#ffd23b': 200 };
 
 const Shop = (() => {
   const KEY = 'tlrs-save';
-  const fresh = () => ({ coins: 150, own: ['car0', 'car1', 'car2', 'car3', 'none', 'helmet', 'cap'], car: 0, paint: null, hat: 'helmet', skin: 0, rim: 'std', livery: 'none', spoiler: 'none', glow: 'none', exhaust: 'std', accent: '#ffffff' });
+  const fresh = () => ({ coins: 150, own: ['car0', 'car1', 'car2', 'car3', 'none', 'helmet', 'cap'], car: 0, paint: null, hat: 'helmet', skin: 0, rim: 'std', livery: 'none', spoiler: 'none', aero: 'none', hood: 'stock', roof: 'none', exhaust: 'std', accent: '#ffffff' });
   let data = fresh(), tab = 'cars';
   delete data.load;
   try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && typeof d === 'object') data = Object.assign(fresh(), d); } catch (e) { /* no storage */ }
@@ -33,7 +33,7 @@ const Shop = (() => {
     const el = $('rideSum'); if (!el) return;
     el.innerHTML = `${CAR_STYLES[data.car]} · ${HATS[data.hat].icon} ${HATS[data.hat].name}`;
   }
-  function cos() { return { style: data.car, paint: data.paint, hat: data.hat, skin: data.skin, rim: data.rim, livery: data.livery, spoiler: data.spoiler, glow: data.glow, exhaust: data.exhaust, accent: data.accent }; }
+  function cos() { return { style: data.car, paint: data.paint, hat: data.hat, skin: data.skin, rim: data.rim, livery: data.livery, spoiler: data.spoiler, aero: data.aero, hood: data.hood, roof: data.roof, exhaust: data.exhaust, accent: data.accent }; }
 
   const bar = (label, v) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.max(6, Math.min(100, v))}%"></b></i></div>`;
   const tag = (id, on) => on ? '<em class="eq">EQUIPPED</em>' : owns(id) ? '<em>OWNED</em>' : `<em class="pr">💰 ${priceOf(id)}</em>`;
@@ -50,7 +50,7 @@ const Shop = (() => {
     } else if (tab === 'mods') {
       h += `<div class="gd" style="margin-bottom:6px">Make it yours. Looks only: nothing here changes how the car drives.</div>`;
       h += `<div class="gh">ACCENT COLOUR</div><div class="sw">` + ACCENTS.map(c => `<span class="${data.accent === c ? 'sel' : ''}" data-act="accent" data-v="${c}" style="background:${c}"></span>`).join('') + `</div>`;
-      for (const [cat, label] of [['rim', 'RIMS'], ['livery', 'LIVERY'], ['spoiler', 'SPOILER'], ['glow', 'UNDERGLOW'], ['exhaust', 'EXHAUST']]) {
+      for (const [cat, label] of [['rim', 'RIMS'], ['livery', 'LIVERY'], ['spoiler', 'SPOILER'], ['aero', 'AERO'], ['hood', 'BONNET'], ['roof', 'ROOF'], ['exhaust', 'EXHAUST']]) {
         h += `<div class="gh">${label}</div><div class="hats">` + Object.entries(MODS[cat]).map(([k, [nm]]) => `<div class="gi ${data[cat] === k ? 'sel' : ''}" data-act="mod" data-v="${cat}:${k}"><div class="gn">${nm} ${tag(cat + ':' + k, data[cat] === k)}</div></div>`).join('') + `</div>`;
       }
     } else {
@@ -76,10 +76,10 @@ const Shop = (() => {
     if (!G.world) return;
     const T = G.world.track, s = T.S[8];
     const car = makeCar(0, 'YOU', COLORS[0], true, 'normal');
-    Object.assign(car, { style: data.car, paint: data.paint, hat: data.hat, skin: SKINS[data.skin], rim: data.rim, livery: data.livery, spoiler: data.spoiler, glow: data.glow, exhaust: data.exhaust, accent: data.accent, owner: 'me', local: true, remote: false });
+    Object.assign(car, { style: data.car, paint: data.paint, hat: data.hat, skin: SKINS[data.skin], rim: data.rim, livery: data.livery, spoiler: data.spoiler, aero: data.aero, hood: data.hood, roof: data.roof, exhaust: data.exhaust, accent: data.accent, owner: 'me', local: true, remote: false });
     resetCar(car, s.x, s.z, s.ang + .6, G.world); Weap.arm(car);
     car.comp = [.3, .3, .3, .3]; car.contact = [true, true, true, true];
-    const g = G.world.groundAt(s.x, s.z); car.pos[1] = g + .45 + (car.style === 4 ? .55 : 0);
+    const g = G.world.groundAt(s.x, s.z); car.pos[1] = g + .45;
     car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
     G.preview = car;
   }

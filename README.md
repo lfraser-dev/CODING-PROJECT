@@ -17,7 +17,7 @@ For testing on one computer without internet, add `?net=local` to the address an
 ## How a round works
 
 1. **Race.** 4 cars race along a long track with hills, banked corners, jumps and rides. You get 120 seconds. **Round 1 is a clean run** with nothing placed on the track and nobody armed yet.
-2. **Draft.** **Everyone** picks one card every round. Whoever didn't finish picks first, and the winner picks last. The deck is mostly real traps; helpful pieces like ramps and boost pads are rare (one at most). About half the time there's also a single weapon on offer, but take it and you don't build anything that round. Once a card is taken, nobody else can have it.
+2. **Draft.** **Everyone** picks one card every round. Whoever didn't finish picks first, and the winner picks last. Each round's deck has six traps plus three weapons to choose from; take a weapon and you don't build anything that round. Once a card is taken, nobody else can have it. Traps that span the road can be turned at an angle, and the AI drivers angle theirs too.
 
    **Timing traps stretch right across the road**, edge to edge, wherever you put them on it: saws, spikes, shredders, crushers, flame jets, boom gates, bulldozers, trapdoors, crumbling road, minefields, puddles, wrecking balls and tornadoes. You can't steer round them, so you have to time them or take the hit.
 3. **Build.** Everyone who picked a trap places it at the same time, within 20 seconds. Pieces go **anywhere**, at **any angle**. R / Q / E turn them 15° at a time. A **blue** outline means the piece can go there. A **red** outline means it can't, and a note says why. Ramps, the Mega Ramp, the Plank Bridge and the Car Cannon can **hang off the edge**: only their back end needs to be on the road, so you can point them across a corner, or from one lane to another.
@@ -86,8 +86,8 @@ The garage is looks only. Every car drives exactly the same.
 
 The cars have a proper car-paint finish: a clear coat that reflects the sky and the ground with a horizon line sliding over the curves, a sharp sun glint and a little metallic flake. The bodies are smoothed curves, with flared arches, skirts, door lines, chrome light surrounds and detailed wheels.
 
-- **Cars**: Sport, Muscle, Buggy and Van, plus the Monster Truck (350), the Formula car (450, your co-driver rides on the back) and the Ice Cream Van (250, press H for its tune).
-- **Mods**: an accent colour, rims (sport 5-spoke, mesh, deep dish, tri-spoke, stealth black, gold), a livery (racing stripes, flames, checker band, two-tone, race number), a spoiler (lip, ducktail, GT wing), underglow (blue, pink, green, gold) and exhausts (big twins, or flame pops that bang when you lift off at speed). Other players see your mods online, and the AI drivers pick their own.
+- **Cars**: GT Coupe, Muscle, Buggy and Van, plus the Touring car (250), the Rally car (300), the Hypercar (450) and the Formula car (450, your co-driver rides on the back). Every car has a smooth body with proper wheel arches, a glass cabin, headlights and tail lights, and every add-on is fixed to the body all the way along.
+- **Mods**: an accent colour, rims, a livery (racing stripes, flames, checker band, two-tone, race number), a spoiler (lip, ducktail, GT wing, swan-neck wing), aero (front splitter, canards, rear diffuser), a bonnet (vents, carbon, scoop), a roof add-on (fin, scoop, light pod, rack) and exhausts (twin, quad, or flame pops that bang when you lift off at speed). Other players see your mods online, and the AI drivers pick their own.
 - **Look**: paint (or your team colour, or gold), skin tone and a hat for your driver: helmet, cap, party hat, traffic cone, top hat, cowboy hat, chef hat, viking helmet or a crown.
 
 ## Driving
@@ -169,7 +169,7 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
-- **The Big Drop (Thunder Falls)**: start on a snowy summit, race along the cliff ledge through the water curtains, tear through the crystal cave, then plunge off the biggest drop in the game beside a huge cliff and its mega waterfall, landing under a rainbow. An icy flume and a log roller take you down to the finish by a lake
+- **The Big Drop**: pure airtime. Start high in the clouds and fly down the mountain off eight giant kickers, some launching you off huge drops. Halfway down, a glowing sky-plank path leaves the road, with a gap to jump, and curves back to skip a whole bend. It is fast but hard to stay on: fall off and you're out.
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill

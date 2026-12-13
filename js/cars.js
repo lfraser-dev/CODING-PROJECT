@@ -6,19 +6,8 @@ const PH = { G: 26, K: 50, DAMP: 6.5, REST: .75, MAXF: 80, ENGINE: 9.5, VMAX: 55
 const HALF = [1.0, .5, 2.1];
 const WHEELS = [[-.95, -.25, 1.35, 1], [.95, -.25, 1.35, 1], [-.95, -.25, -1.35, 0], [.95, -.25, -1.35, 0]];
 const IINV = [1 / 1.8, 1 / 2.0, 1 / 1.1];
-// the monster truck sits on long legs and huge wheels
-const MONSTER_WHEELS = [[-1.15, -.5, 1.45, 1], [1.15, -.5, 1.45, 1], [-1.15, -.5, -1.4, 0], [1.15, -.5, -1.4, 0]];
 // spd: top speed, acc: pick-up, grip, wt: weight (heavier = harder to knock about), hp: how much damage it takes
 // every car drives exactly the same: the garage is looks only
-const CAR_STATS = [
-  { price: 0,   desc: 'The classic. Low, sleek and pointy.' },
-  { price: 0,   desc: 'A big lump of American steel with a bonnet scoop.' },
-  { price: 0,   desc: 'Roll cage, fat tyres, no roof.' },
-  { price: 0,   desc: 'A boxy van. Room for the whole crew.' },
-  { price: 350, desc: 'Massive wheels and a pickup bed.' },
-  { price: 450, desc: 'A long thin race car. Your co-driver rides on the back.' },
-  { price: 250, desc: 'Giant cone on the roof. Press H for the tune.' },
-];
 
 const SKILL = {
   easy:   { caution: .5, speed: .8, noise: .18 },
@@ -132,9 +121,9 @@ function stepCar(car, inp, world, dt, now) {
   for (let i = 0; i < 4; i++) {
     const wh = WH[i], r = qrot(car.q, [wh[0], wh[1], wh[2]]), A = v3.add(car.pos, r), popped = car.pop && car.pop[i];
     car.contact[i] = false;
-    const g = world.groundAt(A[0], A[2]);
+    const g = world.groundAt(A[0], A[2], A[1]);
     if (!isFinite(g) || up[1] < .15) { car.comp[i] *= .8; continue; }
-    const n = world.normalAt(A[0], A[2]), un = v3.dot(up, n);
+    const n = world.normalAt(A[0], A[2], A[1]), un = v3.dot(up, n);
     if (un < .2) { car.comp[i] *= .8; continue; }
     const d = (A[1] - g) * n[1] / un;     // distance along the suspension to the (sloped) ground
     const off = car.wOff === i, rest = REST - (off ? .36 : popped ? .2 : 0);   // a flat tyre sits low; no wheel at all drags on the hub
@@ -211,8 +200,8 @@ function stepCar(car, inp, world, dt, now) {
   // pushing out once per point added up and made the car jump forwards on dips and along rails
   const touches = [];
   for (const c of CORNERS) {
-    const P = v3.add(car.pos, qrot(car.q, c)), g = world.groundAt(P[0], P[2]);
-    if (isFinite(g) && P[1] < g + .05 && P[1] > g - 1) { car.touch = true; if (P[1] < g) touches.push([P, world.normalAt(P[0], P[2]), g - P[1], .1, .55]); }
+    const P = v3.add(car.pos, qrot(car.q, c)), g = world.groundAt(P[0], P[2], P[1] + .5);
+    if (isFinite(g) && P[1] < g + .05 && P[1] > g - 1) { car.touch = true; if (P[1] < g) touches.push([P, world.normalAt(P[0], P[2], P[1] + .5), g - P[1], .1, .55]); }
   }
   // body vs rails, the boom gate and the spinning tube's wall
   for (const c of SIDEPTS.concat(CORNERS)) {
@@ -291,54 +280,6 @@ function bodyVsSolids(car, world) {
       if (k < bd) { bd = k; bl = [lx, lz]; }
     }
     hitAt(bl[0], bl[1], best.n[0], best.n[1], best.ov);
-  }
-}
-
-// the garage mods on the body: livery, spoiler, underglow, exhausts
-function drawMods(car, base, style, paint) {
-  const acc = car.accent || '#ffffff', LK = carLook(style), B = (m, col, mat = 4, e = 0) => GL.draw('box', m, col, 1, e, mat);
-  const P = (x, y, z, sx, sy, sz) => M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz));
-  const along = (z0, z1, n, fn) => { for (let k = 0; k < n; k++) { const za = z0 + (z1 - z0) * k / n, zb = z0 + (z1 - z0) * (k + 1) / n; fn(za, zb, shapeAt(style, za), shapeAt(style, zb)); } };
-  const topSeg = (za, zb, ya, yb, x, w, col) => { const L = Math.hypot(zb - za, yb - ya); B(M4.chain(base, M4.T(x, (ya + yb) / 2, (za + zb) / 2), M4.RX(-Math.atan2(yb - ya, zb - za)), M4.S(w, .015, L + .01)), col, GL.MAT.CAR); };
-  const lv = car.livery || 'none', open = style === 2 || style === 5;
-  if (lv === 'stripes' && !open) along(-LK.front + .1, LK.front - .1, 16, (za, zb, a, b) => { for (const sx of [-.22, .22]) topSeg(za, zb, a.cy + a.hh + .012, b.cy + b.hh + .012, sx, .2, acc); });
-  if (lv === 'twotone' && !open) for (const sg of [-1, 1]) along(-LK.front + .15, LK.front - .15, 12, (za, zb, a) => B(P(sg * (a.hw + .008), a.cy - a.hh * .45, (za + zb) / 2, .012, a.hh * .7, zb - za + .01), acc, GL.MAT.CAR));
-  if (lv === 'checker' && !open) for (const sg of [-1, 1]) along(-LK.front + .4, LK.front - .4, 18, (za, zb, a) => { for (const row of [0, 1]) B(P(sg * (a.hw + .009), a.cy + .02 + row * .13, (za + zb) / 2, .012, .13, zb - za), ((Math.round(za * 4.4) + row) % 2) ? '#14171d' : '#f4f4f4', 4); });
-  if (lv === 'flames' && !open) for (const sg of [-1, 1]) for (let k = 0; k < 5; k++) { // tongues of flame licking back from the front wheels
-    const z = LK.front - .5, sh = shapeAt(style, z - .8), len = 1.3 + (k % 2) * .7 + (2 - Math.abs(k - 2)) * .35, y = sh.cy - sh.hh * .1 + (k - 2) * .13;
-    GL.draw('cone', M4.chain(base, M4.T(sg * (sh.hw + .012), y, z - len / 2), M4.RX(-Math.PI / 2), M4.S(.025, len, .36 - Math.abs(k - 2) * .05)), k % 2 ? acc : '#ff8a1f', 1, .2, 4);
-    GL.draw('cone', M4.chain(base, M4.T(sg * (sh.hw + .02), y, z - len * .35), M4.RX(-Math.PI / 2), M4.S(.025, len * .65, .2 - Math.abs(k - 2) * .03)), '#ffd23a', 1, .3, 4);
-  }
-  if (lv === 'number') { // a white roundel on the bonnet with your number in it
-    const z = (LK.bon[0] + LK.bon[1]) / 2, sh = shapeAt(style, z), y = sh.cy + sh.hh + .015, n = (car.id % 9) + 1;
-    GL.draw('cyl', M4.mul(base, M4.TRS(0, y, z, 0, .8, .02, .8)), '#f4f4f4', 1, 0, 4);
-    const SEG = [[0, .12, .14, .03], [.065, .06, .03, .13], [.065, -.06, .03, .13], [0, -.12, .14, .03], [-.065, -.06, .03, .13], [-.065, .06, .03, .13], [0, 0, .14, .03]];
-    const ON = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f][n];
-    SEG.forEach(([x, zz, w, d], i) => { if (ON & (1 << i)) B(P(x * 1.6, y + .012, z - zz * 1.6, w * 1.6, .01, d * 1.6), '#14171d', 4); });
-  }
-  // spoilers sit on the tail
-  const sp = car.spoiler || 'none';
-  if (sp !== 'none' && style !== 5 && style !== 2) {
-    const z = -LK.front + .3, sh = shapeAt(style, z), top = sh.cy + sh.hh, w = sh.hw * sh.tp * 1.9;
-    if (sp === 'lip') B(M4.chain(base, M4.T(0, top + .05, z - .1), M4.RX(-.35), M4.S(w, .05, .3)), paint, GL.MAT.CAR);
-    if (sp === 'duck') B(M4.chain(base, M4.T(0, top + .1, z - .05), M4.RX(-.6), M4.S(w + .05, .08, .45)), paint, GL.MAT.CAR);
-    if (sp === 'wing') { for (const sx of [-1, 1]) B(P(sx * w * .32, top + .28, z + .05, .07, .5, .18), '#22252c'); B(M4.chain(base, M4.T(0, top + .55, z - .05), M4.RX(.12), M4.S(w + .25, .07, .5)), acc, GL.MAT.CAR); for (const sx of [-1, 1]) B(P(sx * (w / 2 + .13), top + .52, z - .05, .04, .26, .56), '#22252c'); }
-  }
-  // underglow: a neon strip and a pool of light on the road
-  if (car.glow && GLOW_COL[car.glow] && style !== 5) {
-    const col = GLOW_COL[car.glow], pulse = .75 + Math.sin(G.clock * 4 + car.id) * .12;
-    B(P(0, -.3, 0, 1.75, .04, 3.7), col, 0, 1);
-    GL.draw('sphere', M4.mul(base, M4.TRS(0, -.62, 0, 0, 3.4, .06, 5.8)), col, .32 * pulse, 1, 0, false);
-  }
-  // exhausts
-  const ex = car.exhaust || 'std';
-  if (ex !== 'std' && style !== 5) {
-    const z = -LK.front - .05, y = -.22;
-    for (const sx of [-.45, .45]) {
-      GL.draw('cyl', M4.chain(base, M4.T(sx, y, z), M4.RX(Math.PI / 2), M4.S(.26, .3, .26)), '#d7dde6', 1, 0, GL.MAT.GLOSS);
-      GL.draw('cyl', M4.chain(base, M4.T(sx, y, z - .1), M4.RX(Math.PI / 2), M4.S(.17, .12, .17)), '#0b0d12', 1, 0, 4);
-      if (ex === 'flames' && car.popT > 0) GL.draw('cone', M4.chain(base, M4.T(sx, y, z - .45 - Math.random() * .2), M4.RX(-Math.PI / 2), M4.S(.28, .8 + Math.random() * .5, .28)), Math.random() < .5 ? '#ff8a1f' : '#ffd23a', .9, 1, 0, false);
-    }
   }
 }
 
@@ -484,267 +425,5 @@ function aiDrive(car, world, t, dt) {
   return { throttle, steer: Math.max(-1, Math.min(1, steer)), handbrake: false };
 }
 
-// ---------------- drawing ----------------
+// (the car models and drawCar are in carmodel.js)
 function shade(hex, f) { const c = hexRGB(hex); return [Math.min(1, c[0] * f), Math.min(1, c[1] * f), Math.min(1, c[2] * f)]; }
-const CAR_STYLES = ['Sport', 'Muscle', 'Buggy', 'Van', 'Monster Truck', 'Formula', 'Ice Cream Van'];
-
-function drawWheel(base, car, i, r, wide) {
-  if (car.wOff === i) { // just the bare hub and a stub of axle
-    const WH = car.wh || WHEELS, wh = WH[i];
-    GL.draw('cyl', M4.chain(base, M4.T(wh[0] * .95, wh[1] - (car.rest || PH.REST) + .2 + r * .6, wh[2]), M4.RZ(Math.PI / 2), M4.S(.32, .3, .32)), '#7a808a', 1, 0, 4);
-    return;
-  }
-  const WH = car.wh || WHEELS, wh = WH[i], popped = car.pop && car.pop[i];
-  if (popped) r *= .74;
-  const y = wh[1] - ((car.rest || PH.REST) - (popped ? .2 : 0) - car.comp[i]) + r;
-  const steer = wh[3] ? -car.steer * (.5 - .3 * Math.min(1, speedOf(car) / 40)) : 0;
-  const m = M4.chain(base, M4.T(wh[0] * 1.08, y, wh[2]), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
-  if (!popped) GL.draw('cyl', M4.mul(m, M4.S(r * 2, wide, r * 2)), '#15171c');
-  else for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.25), M4.T(r * 1.05, 0, 0), M4.S(.25, wide * .9, .35)), '#15171c'); // shredded rubber
-  if (!popped) for (let k = 0; k < 10; k++) GL.draw('box', M4.chain(m, M4.RY(k * .6283), M4.T(r * .99, 0, 0), M4.S(.06, wide * .92, r * .34)), '#22252b');   // tread blocks
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.5, wide + .02, r * 1.5)), popped ? '#7a808a' : '#2c3038');                     // sidewall
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.22, wide + .04, r * 1.22)), car.rim === 'gold' ? '#ffd86a' : car.rim === 'black' ? '#3a3f49' : '#dfe5ee', 1, 0, GL.MAT.GLOSS);   // rim lip
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.06, wide + .05, r * 1.06)), '#3a3f49', 1, 0, 4);                               // dark inside the rim
-  const rim = car.rim || 'std', metal = rim === 'gold' ? '#ffcf4a' : rim === 'black' ? '#2a2d33' : '#c9d0db', cap = car.accent || car.paint || car.color;
-  if (rim === 'mesh') for (let k = 0; k < 10; k++) GL.draw('box', M4.chain(m, M4.RY(k * .6283), M4.T(r * .28, 0, 0), M4.RY(.5), M4.S(r * .6, wide + .07, r * .06)), metal, 1, 0, GL.MAT.GLOSS);
-  else if (rim === 'tri') for (let k = 0; k < 3; k++) GL.draw('box', M4.chain(m, M4.RY(k * 2.094), M4.T(r * .3, 0, 0), M4.S(r * .6, wide + .07, r * .34)), metal, 1, 0, GL.MAT.GLOSS);
-  else if (rim === 'dish') { GL.draw('cyl', M4.mul(m, M4.S(r * 1.1, wide + .06, r * 1.1)), '#e8edf3', 1, 0, GL.MAT.GLOSS); for (let k = 0; k < 8; k++) GL.draw('box', M4.chain(m, M4.RY(k * .785), M4.T(r * .2, 0, 0), M4.S(r * .4, wide + .08, r * .1)), '#9aa3b2', 1, 0, GL.MAT.GLOSS); }
-  else for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.2566), M4.T(r * .28, 0, 0), M4.S(r * .56, wide + .07, r * .22)), metal, 1, 0, GL.MAT.GLOSS);
-  GL.draw('cyl', M4.mul(m, M4.S(r * .34, wide + .09, r * .34)), cap, 1, 0, GL.MAT.GLOSS);         // centre cap in your accent colour
-  if (r < .7) GL.draw('box', M4.chain(base, M4.T(wh[0] * 1.08 - Math.sign(wh[0]) * wide * .2, y + r * .35, wh[2] + r * .25), M4.S(.08, r * .42, r * .5)), '#e2262f', 1, .1, 4);   // brake caliper
-}
-
-// smooth car shells (built once): [z, centreY, halfHeight, halfWidth, topTaper]
-const CAR_SHAPES = [
-  { // Sport
-    body: [[-2.15, .02, .28, .96, .85], [-2.0, .05, .36, 1.03, .85], [-1.5, .07, .40, 1.06, .82], [-.6, .05, .40, 1.05, .85], [.4, .02, .37, 1.05, .88],
-      [1.2, -.03, .32, 1.04, .9], [1.8, -.08, .25, 1.0, .9], [2.15, -.12, .17, .93, .88], [2.25, -.14, .1, .8, .85]],
-    glass: [[-1.35, .5, .06, .7, .8], [-1.1, .57, .2, .74, .72], [-.5, .62, .24, .76, .72], [.2, .58, .2, .78, .75], [.6, .48, .1, .8, .8], [.8, .42, .03, .8, .8]],
-  },
-  { // Muscle
-    body: [[-2.25, .05, .32, .98, .92], [-2.1, .07, .42, 1.06, .92], [-1.2, .08, .44, 1.08, .92], [0, .07, .44, 1.08, .93], [1.2, .05, .42, 1.08, .94],
-      [1.95, .02, .38, 1.06, .94], [2.25, -.02, .3, 1.0, .92], [2.32, -.05, .2, .9, .9]],
-    glass: [[-1.25, .58, .05, .76, .8], [-1.0, .67, .2, .8, .75], [-.3, .72, .24, .82, .75], [.25, .66, .18, .84, .78], [.5, .55, .06, .85, .8]],
-  },
-  { // Buggy
-    body: [[-1.95, -.05, .25, .82, .9], [-1.7, -.02, .34, .9, .92], [.3, -.02, .34, .9, .92], [1.3, -.08, .27, .82, .9], [1.95, -.15, .16, .62, .85], [2.05, -.17, .1, .5, .8]],
-    glass: null,
-  },
-  { // Van
-    body: [[-2.2, .4, .78, 1.0, .92], [-2.1, .42, .86, 1.06, .93], [.9, .42, .86, 1.07, .93], [1.35, .3, .74, 1.07, .92], [1.85, .1, .5, 1.05, .92],
-      [2.2, 0, .4, 1.0, .9], [2.28, -.02, .3, .92, .9]],
-    glass: null,
-  },
-  { // Monster Truck: a pickup up on stilts
-    body: [[-2.3, .55, .3, 1.02, .95], [-2.2, .58, .36, 1.1, .95], [-.6, .6, .36, 1.1, .95], [-.45, .75, .5, 1.1, .95], [.75, .78, .5, 1.1, .95], [.95, .62, .36, 1.1, .95],
-      [2.1, .55, .32, 1.08, .94], [2.35, .5, .24, 1.0, .9]],
-    glass: [[-.45, 1.25, .04, .92, .85], [-.35, 1.32, .2, .95, .8], [.55, 1.3, .2, .95, .8], [.8, 1.2, .05, .95, .85]],
-  },
-  { // Formula: a long thin nose, open cockpit
-    body: [[-2.15, .02, .2, .55, .8], [-1.9, .06, .3, .62, .82], [-.9, .08, .32, .72, .82], [-.3, .06, .3, .62, .8], [.6, .02, .22, .38, .8], [1.6, -.06, .14, .26, .8], [2.3, -.1, .08, .2, .8]],
-    glass: null,
-  },
-  { // Ice Cream Van
-    body: [[-2.25, .55, .9, 1.04, .95], [-2.15, .58, .98, 1.08, .96], [.7, .58, .98, 1.08, .96], [1.15, .32, .72, 1.08, .94], [1.85, .1, .5, 1.05, .92],
-      [2.2, 0, .4, 1.0, .9], [2.28, -.02, .3, .92, .9]],
-    glass: null,
-  },
-];
-// the body's shape at a point along it: centre height, half height, half width, top taper
-function shapeAt(style, z) {
-  const B = CAR_SHAPES[style] ? CAR_SHAPES[style].body : CAR_SHAPES[0].body;
-  if (z <= B[0][0]) return { cy: B[0][1], hh: B[0][2], hw: B[0][3], tp: B[0][4] };
-  for (let i = 0; i < B.length - 1; i++) if (z <= B[i + 1][0]) {
-    const a = B[i], b = B[i + 1], f = (z - a[0]) / (b[0] - a[0] || 1), L = k => a[k] + (b[k] - a[k]) * f;
-    return { cy: L(1), hh: L(2), hw: L(3), tp: L(4) };
-  }
-  const e = B[B.length - 1]; return { cy: e[1], hh: e[2], hw: e[3], tp: e[4] };
-}
-// where the breakable panels sit on each style: bonnet [z0, z1], door centre, mirror z, bumper z
-const LOOKS = [{ bon: [.85, 1.95], door: -.3, mir: .55, front: 2.33 }, { bon: [.6, 2.05], door: -.3, mir: .45, front: 2.33 }, { bon: [.9, 1.8], door: -.2, mir: 0, front: 2.33 },
-  { bon: [1.45, 2.1], door: .4, mir: 1.05, front: 2.33 }, { bon: [1.0, 2.2], door: .2, mir: .9, front: 2.45 }, { bon: [.8, 1.8], door: -.3, mir: 0, front: 2.33 }, { bon: [1.25, 2.1], door: .3, mir: 1.05, front: 2.33 }];
-const carLook = st => LOOKS[st] || LOOKS[0];
-// garage mods: [name, price]. All looks: nothing changes how a car drives
-const MODS = {
-  rim: { std: ['Sport 5-spoke', 0], mesh: ['Mesh', 60], dish: ['Deep Dish', 80], tri: ['Tri-spoke', 60], black: ['Stealth Black', 70], gold: ['Gold', 150] },
-  livery: { none: ['Plain', 0], stripes: ['Racing Stripes', 50], flames: ['Flames', 120], checker: ['Checker Band', 90], twotone: ['Two-tone', 80], number: ['Race Number', 40] },
-  spoiler: { none: ['None', 0], lip: ['Lip', 40], duck: ['Ducktail', 70], wing: ['GT Wing', 100] },
-  glow: { none: ['None', 0], blue: ['Blue', 80], pink: ['Pink', 80], green: ['Green', 80], gold: ['Gold', 120] },
-  exhaust: { std: ['Standard', 0], twin: ['Big Twins', 50], flames: ['Flame Pops', 90] },
-};
-const ACCENTS = ['#ffffff', '#14171d', '#ff4d5e', '#ffd23a', '#3ddc84', '#2f8cff', '#ff8a1f', '#a14bff', '#c9d0db'];
-const GLOW_COL = { blue: '#33b4ff', pink: '#ff3ccf', green: '#3dff8a', gold: '#ffc533' };
-let CAR_MESH = null;
-function carMeshes() {
-  // the sections are smoothed with a curve through them (3 extra between each pair) and lofted with more sides, so the bodies are rounder
-  const smooth = st => { const out = [];
-    for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < 4; k++) {
-      const t = k / 4, a = st[Math.max(0, i - 1)], b = st[i], c = st[i + 1], d = st[Math.min(st.length - 1, i + 2)];
-      out.push(b.map((_, j) => .5 * (2 * b[j] + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t * t * t)));
-    }
-    out.push(st[st.length - 1]); return out; };
-  if (!CAR_MESH) CAR_MESH = CAR_SHAPES.map(sh => ({ body: GL.loft(smooth(sh.body), 36), glass: sh.glass ? GL.loft(smooth(sh.glass), 32) : null }));
-  return CAR_MESH;
-}
-
-function drawCar(car, world) {
-  if (!car.alive) return;
-  const base = M4.fromQuat(car.q, car.pos[0], car.pos[1], car.pos[2]);
-  const P = (x, y, z, sx, sy, sz, rx = 0, ry = 0) => rx ? M4.chain(base, M4.T(x, y, z), M4.RX(rx), M4.S(sx, sy, sz)) : M4.mul(base, M4.TRS(x, y, z, ry, sx, sy, sz));
-  const paint = car.paint || car.color, dk = shade(paint, .5), glass = '#101a28', chrome = '#d7dde6', black = '#14171d';
-  const B = (m, col, mat = 4, emis = 0) => GL.draw('box', m, col, 1, emis, mat);
-  const C = (m, col, mat = 4, emis = 0) => GL.draw('cyl', m, col, 1, emis, mat);
-  const style = car.style || 0, mesh = carMeshes()[style];
-  const gold = paint === '#ffd23b';
-  if (car === G.follow && G.fpMode === 'car') { drawCrew(car, base); return; }   // in the driver's seat: just the cockpit (drawn with the crew), not the shell around your head
-  GL.draw(mesh.body, base, paint, 1, gold ? .25 : 0, GL.MAT.CAR);
-  if (mesh.glass) GL.draw(mesh.glass, base, '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
-  if (style !== 5) B(P(0, -.36, 0, 1.7, .12, 3.6), black, 0);                    // underbody
-  drawCrew(car, base);
-  // damage: scorch marks, and bumpers that fall off
-  const parts = car.parts || 0, dmg = car.dmg || 0, LK = carLook(style);
-  if (parts >= 1) for (const [x, z, sz] of [[.9, .8, .9], [-.95, -.9, 1.1]]) { const sh = shapeAt(style, z); B(P(Math.sign(x) * (sh.hw + .005), sh.cy, z, .03, sh.hh * .9, sz), '#15161a', 0); }   // scorch marks
-  if (!(dmg & 1) && style !== 5) B(P(0, -.18, LK.front, 1.95, .22, .16), parts >= 1 ? '#4a4f59' : '#2a2d33', 4);
-  if (!(dmg & 2) && style !== 5) B(P(0, -.18, -LK.front, 1.95, .22, .16), '#2a2d33', 4);
-  if (dmg & 4) { // the bonnet's gone: you can see the engine
-    const z = (LK.bon[0] + LK.bon[1]) / 2, len = LK.bon[1] - LK.bon[0], sh = shapeAt(style, z), top = sh.cy + sh.hh, w = sh.hw * 1.6 * sh.tp;
-    B(P(0, top + .005, z, w, .03, len), '#1b1d22', 0);
-    B(P(0, top + .1, z - .05, w * .5, .2, len * .55), '#5a606b', 4);                               // engine block
-    for (const sx of [-1, 1]) C(M4.chain(base, M4.T(sx * w * .3, top + .22, z), M4.RX(Math.PI / 2), M4.S(.12, len * .5, .12)), chrome, 4);
-    C(M4.chain(base, M4.T(0, top + .25, z + len * .25), M4.S(.3, .06, .3)), '#e2262f', 4);
-  }
-  for (const [bit, sg] of [[8, 1], [16, -1]]) if (dmg & bit) { // a door's gone: a dark hole with the seat showing
-    const sh = shapeAt(style, LK.door);
-    B(P(sg * (sh.hw + .006), sh.cy - sh.hh * .05, LK.door, .02, sh.hh * 1.1, 1.25), '#16181d', 0);
-    B(P(sg * (sh.hw - .05), sh.cy - sh.hh * .2, LK.door - .2, .04, sh.hh * .5, .5), '#4a4f59', 0);
-  }
-  // lights: lenses plus a soft glow
-  const brake = car.throttle < 0;
-  const lights = (zf, zr, y, xs, w = .42) => {
-    for (const s of [-1, 1]) {
-      B(P(s * xs, y, zf - .03, w + .1, .22, .07), chrome, GL.MAT.GLOSS); B(P(s * xs, y, zr + .03, w + .13, .2, .07), '#2a2d33', 4);
-      B(P(s * xs, y, zf, w, .14, .08), '#fff8d6', 4, 1);
-      GL.draw('sphere', P(s * xs, y, zf + .12, w * 1.5, .35, .2), '#fff2b0', .25, 1, 0, false);
-      B(P(s * xs, y, zr, w + .05, .12, .08), '#ff2a2a', 4, brake ? 1 : .5);
-      if (brake) GL.draw('sphere', P(s * xs, y, zr - .12, w * 1.6, .35, .2), '#ff3030', .3, 1, 0, false);
-    }
-  };
-  // racing roundel on both doors
-  const side = (z, y, w) => { for (const s of [-1, 1]) if (!(car.dmg & (s > 0 ? 8 : 16))) C(M4.chain(base, M4.T(s * (w + .01), y, z), M4.RZ(Math.PI / 2), M4.S(.78, .04, .78)), '#f4f4f4', 4); };
-  const mirrors = (z, y, w) => { for (const s of [-1, 1]) if (!(car.dmg & (s > 0 ? 32 : 64))) B(P(s * (w + .12), y, z, .22, .14, .16), black, 4); };
-  switch (style) {
-    case 0: { // Sport
-      side(-.35, .12, 1.05);
-      for (const s of [-1, 1]) if (!(car.dmg & (s > 0 ? 8 : 16))) C(M4.chain(base, M4.T(s * 1.06, .12, -.35), M4.RZ(Math.PI / 2), M4.S(.5, .05, .5)), dk, 4);
-      B(P(0, .49, -.2, .34, .02, 3.6), '#ffffff', 4);                              // stripe
-      for (const s of [-1, 1]) B(P(s * .72, .72, -1.95, .1, .42, .14), black, 4);
-      B(P(0, .95, -2.0, 2.15, .07, .5), dk, 4); for (const s of [-1, 1]) B(P(s * 1.05, .9, -2.0, .06, .22, .55), dk, 4);
-      B(P(0, -.22, 2.2, 1.3, .14, .1), black, 0);                               // grille
-      mirrors(.55, .45, .95);
-      for (const s of [-1, 1]) C(M4.chain(base, M4.T(s * .45, -.25, -2.2), M4.RX(Math.PI / 2), M4.S(.18, .2, .18)), chrome, 4);
-      lights(2.12, -2.12, .08, .62);
-      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .42, .42);
-      break;
-    }
-    case 1: { // Muscle
-      side(-.3, .15, 1.08);
-      B(P(0, .54, 1.25, .7, .12, 1.1), black, 4);                                // hood scoop
-      for (const s of [-1, 1]) B(P(s * .3, .52, 0, .22, .02, 4.4), '#ffffff', 4);   // twin stripes
-      B(P(0, -.25, 2.3, 2.1, .2, .12), chrome, 4); B(P(0, -.25, -2.28, 2.1, .2, .12), chrome, 4);
-      B(P(0, .02, 2.3, 1.4, .22, .06), black, 0);
-      mirrors(.45, .52, 1.0);
-      for (const s of [-1, 1]) C(M4.chain(base, M4.T(s * .6, -.4, -2.3), M4.RX(Math.PI / 2), M4.S(.2, .35, .2)), chrome, 4);
-      lights(2.27, -2.27, .08, .7, .36);
-      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .46, .52);
-      break;
-    }
-    case 2: { // Buggy
-      B(P(0, .2, -.2, .9, .5, .8), black, 0);                                   // seat
-      const bar = '#e6e9ee';
-      for (const sx of [-1, 1]) {
-        B(P(sx * .72, .82, .35, .1, 1.2, .1), bar); B(P(sx * .72, .82, -.85, .1, 1.2, .1), bar);
-        B(P(sx * .72, 1.42, -.25, .1, .1, 1.3), bar);
-        B(M4.chain(base, M4.T(sx * .72, .95, .9), M4.RX(.6), M4.S(.1, .1, 1.3)), bar, 4);
-      }
-      B(P(0, 1.42, .35, 1.54, .1, .1), bar); B(P(0, 1.42, -.85, 1.54, .1, .1), bar);
-      for (let k = -1; k <= 1; k++) B(P(k * .45, 1.55, .37, .32, .2, .12), '#fff8d6', 4, 1);
-      C(M4.chain(base, M4.T(0, .45, -1.95), M4.RX(Math.PI / 2), M4.S(1.1, .35, 1.1)), black, 0);   // spare wheel
-      B(P(0, -.1, 2.05, 1.2, .2, .15), dk, 4);
-      lights(1.98, -1.9, -.02, .5, .3);
-      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .52, .62);
-      break;
-    }
-    case 4: { // Monster Truck
-      B(P(0, .2, 0, 1.6, .25, 3.2), black, 0);                                   // chassis
-      for (const s of [-1, 1]) { B(P(s * .6, -.05, 1.4, .2, .7, .2), '#c9d1dc'); B(P(s * .6, -.05, -1.4, .2, .7, .2), '#c9d1dc'); }
-      B(P(0, 1.08, -1.6, 1.9, .1, 1.1), dk, 4);                                   // bed cover
-      for (let k = 0; k < 4; k++) B(P(-.6 + k * .4, 1.42, .2, .26, .14, .16), '#fff8d6', 4, 1); // roof lights
-      for (const s of [-1, 1]) B(M4.chain(base, M4.T(s * 1.12, .7, 0), M4.S(.06, .4, 3.8)), '#ff6a1f', 4);
-      lights(2.3, -2.3, .55, .65, .34);
-      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .8, .85);
-      break;
-    }
-    case 5: { // Formula
-      B(P(0, .1, 2.25, 2.3, .06, .5), dk, 4); for (const s of [-1, 1]) B(P(s * 1.12, .2, 2.25, .06, .3, .6), paint, 4); // front wing
-      B(P(0, .95, -2.1, 2.2, .08, .55), dk, 4); for (const s of [-1, 1]) B(P(s * 1.05, .75, -2.1, .06, .5, .65), paint, 4); B(P(0, .6, -2, .2, .6, .2), black); // rear wing
-      for (const s of [-1, 1]) B(P(s * .78, .05, -.3, .5, .32, 1.6), paint, 4);  // side pods
-      B(P(0, .42, -.95, .5, .5, .9), black, 4);                                   // air box
-      B(P(0, .4, .2, .6, .05, .1), '#9fc4e8', 4);
-      for (const s of [-1, 1]) { B(P(s * .62, .05, 1.35, .55, .05, .08), '#9aa3b2'); B(P(s * .62, .05, -1.35, .55, .05, .08), '#9aa3b2'); }
-      B(P(0, -.12, -2.25, .4, .12, .1), '#ff2a2a', 4, car.throttle < 0 ? 1 : .4);
-      for (let i = 0; i < 4; i++) drawWheel(base, car, i, i < 2 ? .42 : .48, i < 2 ? .5 : .62);
-      break;
-    }
-    case 6: { // Ice Cream Van
-      for (const s of [-1, 1]) for (let k = 0; k < 6; k++) B(P(s * 1.09, .1 + (k % 2) * .14, -1.9 + k * .52, .03, .12, .48), k % 2 ? '#ff9ec7' : '#9ee7ff', 4);
-      B(P(1.09, .95, -.6, .03, .6, 1.3), '#1b2230', 4); B(P(1.11, .62, -.6, .1, .06, 1.4), '#ffffff', 4);   // serving hatch
-      GL.draw('box', M4.chain(base, M4.T(0, 1.05, 1.15), M4.RX(-.55), M4.S(1.9, .6, .06)), '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
-      C(P(0, 1.65, -.6, .35, .3, .35), '#7a5232', 4);
-      GL.draw('cone', M4.chain(base, M4.T(0, 2.05, -.6), M4.RX(Math.PI), M4.S(.9, 1.1, .9)), '#e0b070', 1, 0, 4);
-      GL.draw('sphere', M4.mul(base, M4.TRS(0, 2.55, -.6, 0, 1.15, .9, 1.15)), '#ffb3d1', 1, 0, 4);
-      GL.draw('sphere', M4.mul(base, M4.TRS(.1, 3.0, -.55, 0, .3, .3, .3)), '#ff3b4f', 1, .2, 4);
-      B(P(0, -.25, 2.25, 2.0, .25, .14), chrome, 4);
-      mirrors(1.05, .75, 1.05);
-      lights(2.25, -2.25, .1, .7, .36);
-      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .46, .5);
-      break;
-    }
-    default: { // Van
-      const Gw = m => GL.draw('box', m, '#9fc4e8', .32, 0, GL.MAT.GLOSS, false);
-      for (const s of [-1, 1]) { Gw(P(s * 1.075, .82, .3, .03, .5, 1.0)); B(P(s * 1.075, .82, -1.0, .03, .5, 1.6), glass, 4); }
-      Gw(M4.chain(base, M4.T(0, .95, 1.35), M4.RX(-.55), M4.S(1.9, .7, .06)));
-      B(P(0, .82, -2.24, 1.6, .5, .04), glass, 4);
-      side(-.4, .35, 1.07);
-      B(P(0, 1.33, -.4, 1.7, .06, 2.6), '#2a2e36', 0);
-      for (const z of [-1.5, -.4, .7]) B(P(0, 1.42, z, 1.8, .08, .08), '#9aa3b2', 4);
-      B(P(0, -.25, 2.25, 2.0, .25, .14), black, 0);
-      mirrors(1.05, .75, 1.05);
-      lights(2.25, -2.25, .1, .7, .36);
-      for (let i = 0; i < 4; i++) drawWheel(base, car, i, .46, .5);
-      break;
-    }
-  }
-  if (style !== 2 && style !== 5) { // shared detailing, placed from the body's own shape
-    const trim = shade(paint, .38), WH = car.wh || WHEELS, wr = style === 4 ? .8 : style === 1 ? .46 : style === 0 ? .42 : .46;
-    for (let i = 0; i < 4; i++) { // flared arches over each wheel
-      const wh = WH[i], sg = Math.sign(wh[0]), sh = shapeAt(style, wh[2]), yc = wh[1] - (car.rest || PH.REST) * .55 + wr * .9, ra = wr + .16;
-      for (let k = 0; k <= 6; k++) {
-        const a = k / 6 * Math.PI, zz = wh[2] + Math.cos(a) * ra, yy = yc + Math.sin(a) * ra;
-        if (yy > sh.cy + sh.hh - .05) continue;
-        B(M4.chain(base, M4.T(sg * (shapeAt(style, zz).hw + .03), yy, zz), M4.RX(-a + Math.PI / 2), M4.S(.12, .1, ra * .55)), trim, 4);
-      }
-    }
-    const zA = WH[0][2] - wr - .3, zB = WH[2][2] + wr + .3, sm = shapeAt(style, 0);
-    for (const sg of [-1, 1]) {
-      B(P(sg * (sm.hw + .02), sm.cy - sm.hh + .07, (zA + zB) / 2, .08, .12, zA - zB), trim, 4);                          // side skirt
-      if (style !== 4) B(P(sg * (sm.hw + .012), sm.cy + sm.hh * .28, 0, .015, .035, 3.4), shade(paint, 1.45), GL.MAT.GLOSS);   // pin stripe
-      const LK2 = carLook(style);
-      for (const dz of [-.66, .66]) { const z = LK2.door + dz, sd = shapeAt(style, z); if (!(car.dmg & (sg > 0 ? 8 : 16))) B(P(sg * (sd.hw + .006), sd.cy + sd.hh * .05, z, .01, sd.hh * 1.3, .025), shade(paint, .5), 0); }   // door shut lines
-    }
-  }
-  drawMods(car, base, style, paint);
-  if (car.boostT > 0) for (const s of [-1, 1]) {
-    const f = M4.chain(base, M4.T(s * .5, -.05, -2.5 - Math.random() * .4), M4.RX(-Math.PI / 2), M4.S(.55, 1.6 + Math.random() * .8, .55));
-    GL.draw('cone', f, '#ff8a1f', .9, 1, 0, false);
-  }
-}

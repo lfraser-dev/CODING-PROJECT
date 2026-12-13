@@ -1,0 +1,482 @@
+'use strict';
+// Car models. Each body is lofted from a smooth side profile with real wheel arches cut into it.
+// Windows, pillars, lights, grilles, panel lines and liveries are coloured regions of that same
+// surface, and every add-on (wings, mirrors, splitters, exhausts, scoops) is placed by measuring
+// the surface first, so its mounts start inside the bodywork. Nothing floats.
+// Car space: x right, y up, z forward. The road is at y = -0.87 under a car at rest.
+
+const GROUND_Y = -.87;
+const CAR_STYLES = ['GT Coupe', 'Muscle', 'Buggy', 'Van', 'Hypercar', 'Formula', 'Rally', 'Touring'];
+const CAR_STATS = [
+  { price: 0, desc: 'Low, wide fastback GT with big hips over the rear wheels.' },
+  { price: 0, desc: 'Long bonnet, fastback roof and a scoop. Pure American muscle.' },
+  { price: 0, desc: 'Tube-frame off-roader: roll cage, long-travel suspension, fat tyres.' },
+  { price: 0, desc: 'A boxy panel van. Room for the whole crew.' },
+  { price: 450, desc: 'A Le Mans prototype: bubble canopy, shark fin and a huge rear wing.' },
+  { price: 450, desc: 'Open-wheel single seater with wings and a halo. Your co-driver rides on the back.' },
+  { price: 300, desc: 'A rally hatch: box arches, mud flaps, roof scoop and a big wing.' },
+  { price: 250, desc: 'A boxy touring coupe with a ducktail. Made for going sideways.' },
+];
+// garage mods: [name, price]. Looks only: nothing changes how a car drives
+const MODS = {
+  rim: { std: ['5-spoke', 0], mesh: ['Mesh', 60], dish: ['Deep Dish', 80], tri: ['Tri-spoke', 60], black: ['Stealth Black', 70], gold: ['Gold', 150] },
+  livery: { none: ['Plain', 0], stripes: ['Racing Stripes', 50], flames: ['Flames', 120], checker: ['Checker Band', 90], twotone: ['Two-tone', 80], number: ['Race Number', 40] },
+  spoiler: { none: ['None', 0], lip: ['Lip', 40], duck: ['Ducktail', 70], wing: ['GT Wing', 100], swan: ['Swan-neck Wing', 140] },
+  aero: { none: ['None', 0], splitter: ['Front Splitter', 60], canards: ['Splitter + Canards', 110], diffuser: ['Rear Diffuser', 80] },
+  hood: { stock: ['Stock', 0], vents: ['Vented', 60], carbon: ['Carbon', 90], scoop: ['Scoop', 70] },
+  roof: { none: ['None', 0], fin: ['Shark Fin', 40], scoop: ['Roof Scoop', 70], lights: ['Light Pod', 90], rack: ['Roof Rack', 50] },
+  exhaust: { std: ['Standard', 0], twin: ['Big Twins', 50], quad: ['Quad Tips', 80], flames: ['Flame Pops', 90] },
+};
+const ACCENTS = ['#ffffff', '#14171d', '#ff4d5e', '#ffd23a', '#3ddc84', '#2f8cff', '#ff8a1f', '#a14bff', '#c9d0db'];
+
+// ---- the models. body: [z, bottom y, top y, half width, top width fraction, roundness] keyframes, rear to front.
+// cabin: [z, roof y (null = sits on the body), top width fraction]; r/w: wheel radius and width [front, rear]; track: wheel x.
+// head/tail: light panels [y0, y1, |x|0, |x|1]; grille: [y0, y1, |x| max]; doors: door shut lines (z); bonnet: bonnet's back edge (z)
+const MODELS = [
+  { name: 'GT Coupe', r: [.45, .47], w: [.44, .5], track: .9, xin: .6,
+    body: [[-2.33, -.5, -.1, .86, .8, .5], [-2.24, -.58, .04, 1.05, .8, .4], [-1.75, -.63, .13, 1.16, .76, .34], [-1.0, -.65, .11, 1.12, .76, .34], [-.2, -.66, .06, 1.06, .78, .34],
+      [.6, -.66, .02, 1.08, .8, .34], [1.35, -.64, -.01, 1.12, .8, .35], [1.95, -.6, -.09, 1.06, .78, .4], [2.28, -.54, -.2, .95, .74, .45], [2.37, -.47, -.3, .76, .7, .5]],
+    cabin: [[-1.62, null, .7], [-1.1, .3, .66], [-.5, .47, .64], [.05, .48, .64], [.42, .36, .66], [.85, null, .7]], cw: .84, bpillar: -.35,
+    head: [-.22, -.08, .42, .9], tail: [-.06, .05, .3, 1.0], grille: [-.5, -.34, .62], doors: [.55, -.95], bonnet: 1.0, deck: -1.95, mir: .55, front: 2.37,
+    exhaust: [[-.24, -.5], [.24, -.5]], seat: { x: .4, y: -.42, z: -.35, sc: .58 }, roof: .48 },
+  { name: 'Muscle', r: [.47, .48], w: [.46, .54], track: .9, xin: .6,
+    body: [[-2.37, -.5, .02, .96, .86, .3], [-2.27, -.6, .14, 1.1, .84, .28], [-1.4, -.63, .17, 1.15, .84, .28], [0, -.65, .11, 1.12, .85, .28], [1.4, -.64, .12, 1.15, .85, .28],
+      [2.2, -.6, .07, 1.1, .85, .3], [2.37, -.54, -.02, 1.0, .84, .34]],
+    cabin: [[-1.72, null, .72], [-1.2, .36, .68], [-.45, .54, .66], [.05, .54, .66], [.42, .45, .68], [.78, null, .72]], cw: .84, bpillar: -.4,
+    head: [-.12, .0, .62, .95], tail: [-.06, .08, .25, .98], grille: [-.15, .02, .6], doors: [.5, -1.0], bonnet: .85, deck: -2.0, mir: .45, front: 2.37,
+    exhaust: [[-.62, -.5], [.62, -.5]], seat: { x: .42, y: -.38, z: -.4, sc: .6 }, roof: .54 },
+  { name: 'Buggy', r: [.52, .54], w: [.5, .58], track: 1.02, xin: 2, open: true,
+    body: [[-1.95, -.5, -.18, .72, .86, .4], [-1.6, -.58, -.1, .82, .86, .34], [.3, -.6, -.12, .82, .86, .34], [1.3, -.55, -.2, .74, .84, .36], [2.0, -.45, -.3, .5, .8, .45]],
+    cabin: null, head: [-.3, -.22, .25, .5], tail: [-.26, -.18, .4, .68], grille: [-.45, -.3, .4], doors: [], bonnet: .9, deck: -1.5, mir: 0, front: 2.0,
+    exhaust: [[.5, -.4]], seat: { x: .38, y: -.38, z: -.2, sc: .7 }, roof: .55 },
+  { name: 'Van', r: [.46, .46], w: [.44, .48], track: .9, xin: .62,
+    body: [[-2.33, -.55, .88, 1.02, .96, .22], [-2.24, -.62, .98, 1.06, .95, .2], [.85, -.64, 1.0, 1.07, .95, .2], [1.3, -.64, .72, 1.07, .94, .24], [1.85, -.62, .2, 1.05, .9, .3],
+      [2.22, -.58, -.02, 1.0, .88, .34], [2.32, -.52, -.12, .92, .86, .4]],
+    cabin: null, head: [-.1, .06, .55, .9], tail: [.1, .62, .86, 1.0], grille: [-.12, .08, .52], doors: [1.25, .05, -1.95], bonnet: 1.5, deck: -2.0, mir: 1.15, front: 2.32,
+    exhaust: [[.55, -.52]], seat: { x: .45, y: -.1, z: .55, sc: .7 }, roof: 1.0,
+    glassAt: (C, N) => (Math.abs(N[0]) > .55 && C[1] > .32 && C[1] < .84 && C[2] > -1.95 && C[2] < 1.2 && Math.abs(C[2] - .05) > .09 && Math.abs(C[2] + 1.0) > .07) ||
+      (N[2] > .3 && C[1] > .3 && C[1] < .92 && Math.abs(C[0]) < .9) || (N[2] < -.4 && C[1] > .4 && C[1] < .86 && Math.abs(C[0]) > .08 && Math.abs(C[0]) < .86) },
+  { name: 'Hypercar', r: [.47, .48], w: [.46, .54], track: .92, xin: .62,
+    body: [[-2.42, -.56, .02, .94, .7, .42], [-2.12, -.63, .16, 1.13, .68, .36], [-1.35, -.66, .08, 1.18, .6, .32], [-.6, -.68, -.08, 1.1, .58, .32], [.4, -.68, -.14, 1.08, .58, .32],
+      [1.35, -.68, -.1, 1.16, .62, .32], [2.0, -.66, -.27, 1.1, .7, .36], [2.45, -.64, -.4, .96, .8, .45]],
+    cabin: [[-1.3, null, .62], [-.85, .2, .56], [-.25, .36, .54], [.25, .35, .54], [.65, .15, .56], [1.02, null, .62]], cw: .64, bpillar: -9,
+    head: [-.32, -.26, .5, .98], tail: [-.02, .04, .2, 1.05], grille: [-.6, -.42, .85], doors: [.55, -.6], bonnet: 1.1, deck: -2.0, mir: .75, front: 2.45,
+    exhaust: [[0, -.22]], seat: { x: .36, y: -.5, z: -.2, sc: .55 }, roof: .36 },
+  { name: 'Formula', r: [.44, .48], w: [.42, .56], track: .98, xin: 3, open: true, formula: true,
+    body: [[-2.3, -.62, -.22, .26, .8, .5], [-1.6, -.66, -.06, .4, .8, .4], [-1.0, -.66, .24, .44, .62, .4], [-.55, -.66, .3, .42, .55, .45], [-.32, -.66, .04, .42, .8, .4],
+      [.4, -.62, .02, .36, .8, .4], [1.2, -.56, -.1, .24, .85, .45], [2.0, -.52, -.22, .15, .85, .5], [2.45, -.5, -.28, .08, .9, .6]],
+    cabin: null, head: [9, 9, 0, 0], tail: [-.42, -.34, 0, .08], grille: [9, 9, 0], doors: [], bonnet: .5, deck: -2.0, mir: 0, front: 2.45,
+    exhaust: [[0, -.3]], seat: { x: 0, y: -.55, z: -.15, sc: .6, solo: true }, roof: 0 },
+  { name: 'Rally', r: [.44, .44], w: [.44, .48], track: .92, xin: .62,
+    body: [[-2.06, -.54, .12, .98, .84, .3], [-1.96, -.6, .22, 1.12, .84, .28], [-1.35, -.62, .22, 1.2, .82, .28], [-.4, -.62, .16, 1.1, .84, .28], [.8, -.62, .12, 1.12, .84, .28],
+      [1.35, -.6, .1, 1.2, .82, .28], [1.9, -.56, -.01, 1.1, .82, .3], [2.17, -.5, -.12, 1.0, .8, .35]],
+    cabin: [[-1.98, null, .72], [-1.86, .62, .7], [-.6, .66, .68], [.05, .65, .68], [.5, .42, .7], [.8, null, .72]], cw: .84, bpillar: -.35,
+    head: [-.08, .04, .5, .9], tail: [.12, .3, .7, 1.0], grille: [-.12, .03, .48], doors: [.55, -.6], bonnet: .9, deck: -2.0, mir: .6, front: 2.17,
+    exhaust: [[-.6, -.52]], seat: { x: .42, y: -.32, z: -.2, sc: .6 }, roof: .64 },
+  { name: 'Touring', r: [.45, .46], w: [.44, .52], track: .9, xin: .6,
+    body: [[-2.33, -.52, .16, .98, .86, .28], [-2.22, -.6, .14, 1.1, .85, .27], [-1.4, -.63, .1, 1.14, .85, .27], [0, -.65, .06, 1.1, .86, .27], [1.4, -.64, .03, 1.14, .85, .27],
+      [2.15, -.6, -.04, 1.08, .84, .3], [2.33, -.55, -.12, 1.0, .82, .34]],
+    cabin: [[-1.42, null, .72], [-1.08, .4, .7], [-.4, .5, .68], [.1, .5, .68], [.46, .4, .7], [.82, null, .72]], cw: .86, bpillar: -.35,
+    head: [-.12, -.02, .5, .95], tail: [.0, .12, .4, 1.02], grille: [-.16, -.04, .5], doors: [.55, -.95], bonnet: 1.0, deck: -1.85, mir: .5, front: 2.33,
+    exhaust: [[.55, -.5]], seat: { x: .4, y: -.4, z: -.3, sc: .58 }, roof: .5 },
+];
+const WHEEL_Z = [1.35, -1.35];
+
+// ---- profile maths
+function cmr(a, b, c, d, t) { return .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t); }
+function keyAt(K, z) { // smooth interpolation of keyframes (rows of numbers, first column z)
+  if (z <= K[0][0]) return K[0].slice(); if (z >= K[K.length - 1][0]) return K[K.length - 1].slice();
+  let i = 0; while (z > K[i + 1][0]) i++;
+  const a = K[Math.max(0, i - 1)], b = K[i], c = K[i + 1], d = K[Math.min(K.length - 1, i + 2)], t = (z - b[0]) / (c[0] - b[0]);
+  return b.map((_, j) => j === 0 ? z : cmr(a[j], b[j], c[j], d[j], t));
+}
+const RING = 60;   // points round each cross-section
+function archY(M, z) { // the top of the wheel arch over this z (or -Infinity away from the wheels)
+  let y = -Infinity;
+  WHEEL_Z.forEach((zw, ax) => { const R = M.r[ax] + .09, dz = z - zw; if (Math.abs(dz) < R) y = Math.max(y, GROUND_Y + M.r[ax] + Math.sqrt(R * R - dz * dz)); });
+  return y;
+}
+// one cross-section of the body at z: points [x, y] going round from the right side, up over the top, down the left and under
+function bodyRing(M, z) {
+  const [, y0, y1, hw, tp, rnd] = keyAt(M.body, z), cy = (y0 + y1) / 2, hh = (y1 - y0) / 2, aY = M.open ? -Infinity : archY(M, z), pts = [];
+  for (let k = 0; k < RING; k++) {
+    const a = k / RING * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    let x = hw * Math.sign(c) * Math.pow(Math.abs(c), rnd) * (s > 0 ? 1 - (1 - tp) * Math.pow(s, 1.5) : 1 - .1 * s * s);
+    let y = cy + hh * Math.sign(s) * Math.pow(Math.abs(s), rnd);
+    if (aY > -Infinity) {
+      const ax = Math.abs(x), wf = Math.min(1, Math.max(0, (ax - M.xin * .55) / (M.xin * .5 + .15)));
+      if (s > 0 && wf > 0) { const tgt = aY + .08, d = tgt - y, sm = (y + tgt + Math.sqrt(d * d + .012)) / 2; y += (sm - y) * wf * wf * (3 - 2 * wf); }   // a fender swells over the wheel
+      if (ax > M.xin && y < aY) y = aY;                                                                                                          // the arch opening
+    }
+    pts.push([x, y]);
+  }
+  return pts;
+}
+function cabinRing(M, z) { // the greenhouse: sits on the body's top, narrower at the roof
+  if (!M.cabin || z < M.cabin[0][0] || z > M.cabin[M.cabin.length - 1][0]) return null;
+  const K = M.cabin.map(r => [r[0], r[1] === null ? bodyTopC(M, r[0]) - .02 : r[1], r[2]]), [, ry, tp] = keyAt(K, z), by = bodyTopC(M, z) - .05;
+  if (ry <= by + .03) return null;
+  const [, , , hw, btp] = keyAt(M.body, z), wB = hw * btp * M.cw, cy = (ry + by) / 2, hh = (ry - by) / 2, pts = [];
+  for (let k = 0; k < RING; k++) {
+    const a = k / RING * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    // a trapezoid with softened corners: steep glass sides leaning in to a flat roof
+    const yy = cy + hh * Math.sign(s) * Math.pow(Math.abs(s), .16), f = s > 0 ? (yy - by) / (ry - by) : 0;
+    pts.push([wB * Math.sign(c) * Math.pow(Math.abs(c), .16) * (1 - (1 - tp) * f), yy]);
+  }
+  return { pts, by, ry, wB };
+}
+function bodyTopC(M, z) { const [, , y1] = keyAt(M.body, z); return y1; }
+// surface queries used to mount parts
+function topY(M, x, z) { // the highest point of the car's skin above (x, z)
+  let best = null;
+  for (const R of [bodyRing(M, z), (cabinRing(M, z) || {}).pts]) if (R) for (let k = 0; k < RING; k++) {
+    const a = R[k], b = R[(k + 1) % RING];
+    if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) { const y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); if (best === null || y > best) best = y; }
+  }
+  return best === null ? bodyTopC(M, z) : best;
+}
+function sideX(M, y, z) { // how far out the body's side is at height y
+  const R = bodyRing(M, z); let best = 0;
+  for (let k = 0; k < RING; k++) { const a = R[k], b = R[(k + 1) % RING]; if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) best = Math.max(best, a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])); }
+  return best;
+}
+function zEnds(M) { return [M.body[0][0], M.body[M.body.length - 1][0]]; }
+function frontZ(M, x, y) { const [z0, z1] = zEnds(M); for (let z = z1; z > z0; z -= .01) if (sideX(M, y, z) >= Math.abs(x)) return z; return z1; }
+function rearZ(M, x, y) { const [z0, z1] = zEnds(M); for (let z = z0; z < z1; z += .01) if (sideX(M, y, z) >= Math.abs(x)) return z; return z0; }
+
+// compatibility for the cockpit, crew and debris code: the body's rough shape at z
+function shapeAt(style, z) { const M = MODELS[style] || MODELS[0], [, y0, y1, hw, tp] = keyAt(M.body, z); return { cy: (y0 + y1) / 2, hh: (y1 - y0) / 2, hw, tp }; }
+function carLook(st) { const M = MODELS[st] || MODELS[0], d = M.doors.length ? (M.doors[0] + M.doors[M.doors.length - 1]) / 2 : 0; return { bon: [M.bonnet, M.front - .15], door: d, mir: M.mir, front: M.front }; }
+
+// ---- building a car's meshes
+const MESH_CACHE = new Map();
+function newGroups() { const G2 = {}; return { G2, get: n => G2[n] || (G2[n] = { p: [], n: [], c: [] }) }; }
+const COL = { dark: '#0d0e11', under: '#121317', trim: '#1b1d22', line: '#08090b', carbon: '#24262c', wheelwell: '#0a0b0d', white: '#f2f2f2', orange: '#ff8a1f', yellow: '#ffd23a', chrome: '#dfe5ee', black: '#14161a' };
+function carModel(car) {
+  const style = car.style || 0, M = MODELS[style] || MODELS[0];
+  const key = [style, car.livery, car.spoiler, car.exhaust, car.aero, car.hood, car.roof, car.livery === 'number' ? car.id % 9 : 0, (car.dmg || 0) & 96].join('|');
+  let mesh = MESH_CACHE.get(key);
+  if (mesh) return mesh;
+  const { G2, get } = newGroups();
+  const tri = (g, a, b, c, na, nb, nc, col) => { const d = get(g), cc = hexRGB(col || '#ffffff'); for (const [p, n] of [[a, na], [b, nb], [c, nc]]) { d.p.push(p[0], p[1], p[2]); d.n.push(n[0], n[1], n[2]); d.c.push(cc[0], cc[1], cc[2]); } };
+  const loftMesh = (rings, zs, classify, cx = 0) => { // rings[i][k] = [x, y]; smooth normals, each quad coloured by classify
+    const P = rings.map((R, i) => R.map(([x, y]) => [x + cx, y, zs[i]])), n = P.length;
+    const NRM = P.map((R, i) => R.map((p, k) => {
+      const a = R[(k + 1) % RING], b = R[(k + RING - 1) % RING], f = P[Math.min(n - 1, i + 1)][k], g = P[Math.max(0, i - 1)][k];
+      const u = v3.sub(a, b), v = v3.sub(f, g); let nn = v3.cross(u, v); const L = v3.len(nn);
+      if (L < 1e-6) return null; nn = v3.mul(nn, 1 / L);
+      const out = [p[0] - cx, 0, 0]; out[1] = p[1] - (R.reduce((s, q) => s + q[1], 0) / RING);
+      return v3.dot(nn, out) < 0 ? v3.mul(nn, -1) : nn;
+    }));
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < RING; k++) {
+      const k2 = (k + 1) % RING, A = P[i][k], B = P[i][k2], C = P[i + 1][k2], D = P[i + 1][k];
+      let fn = v3.cross(v3.sub(C, A), v3.sub(D, B)); const L = v3.len(fn); if (L < 1e-7) continue; fn = v3.mul(fn, 1 / L);
+      const ctr = [(A[0] + B[0] + C[0] + D[0]) / 4, (A[1] + B[1] + C[1] + D[1]) / 4, (A[2] + B[2] + C[2] + D[2]) / 4];
+      const mid = [cx, P[i].reduce((s, q) => s + q[1], 0) / RING, ctr[2]];
+      if (v3.dot(fn, v3.sub(ctr, mid)) < 0) fn = v3.mul(fn, -1);
+      const [g, col] = classify(ctr, fn, i);
+      const nA = NRM[i][k] || fn, nB = NRM[i][k2] || fn, nC = NRM[i + 1][k2] || fn, nD = NRM[i + 1][k] || fn;
+      const flat = g !== 'paint' && g !== 'acc' && g !== 'glass';   // lights, trim and lines read better flat
+      const [a1, b1, c1, d1] = flat ? [fn, fn, fn, fn] : [nA, nB, nC, nD];
+      // wind so the front face points outwards
+      if (v3.dot(v3.cross(v3.sub(B, A), v3.sub(C, A)), fn) > 0) { tri(g, A, B, C, a1, b1, c1, col); tri(g, A, C, D, a1, c1, d1, col); }
+      else { tri(g, A, C, B, a1, c1, b1, col); tri(g, A, D, C, a1, d1, c1, col); }
+    }
+    for (const [i, dir] of [[0, -1], [n - 1, 1]]) { // caps at the nose and tail
+      const R = P[i], ctr = [R.reduce((s, q) => s + q[0], 0) / RING, R.reduce((s, q) => s + q[1], 0) / RING, R[0][2]], fn = [0, 0, dir];
+      for (let k = 0; k < RING; k++) { const a = R[k], b = R[(k + 1) % RING], [g, col] = classify([(a[0] + b[0] + ctr[0]) / 3, (a[1] + b[1] + ctr[1]) / 3, ctr[2]], fn, i);
+        if (v3.dot(v3.cross(v3.sub(a, ctr), v3.sub(b, ctr)), fn) > 0) tri(g, ctr, a, b, fn, fn, fn, col); else tri(g, ctr, b, a, fn, fn, fn, col); }
+    }
+  };
+  // stations along the car: even steps, plus exact ones at the arch edges and the shut lines
+  const [z0, z1] = zEnds(M), zs = [];
+  for (let z = z0; z <= z1 + 1e-6; z += (z < z0 + .7 || z > z1 - .7 ? .022 : .04)) zs.push(Math.min(z1, z));
+  WHEEL_Z.forEach((zw, ax) => { const R = M.r[ax] + .09; zs.push(zw - R + .002, zw + R - .002, zw - R - .01, zw + R + .01); });
+  for (const zl of [...M.doors, M.bonnet, M.deck]) zs.push(zl - .018, zl + .018);
+  zs.sort((a, b) => a - b); for (let i = zs.length - 1; i > 0; i--) if (zs[i] - zs[i - 1] < .006) zs.splice(i, 1);
+  const lv = car.livery || 'none', acc = 'acc', hood = car.hood || 'stock';
+  const inArch = (C, N) => !M.open && N[1] < .45 && WHEEL_Z.some((zw, ax) => Math.abs(C[2] - zw) < M.r[ax] + .12 && Math.abs(C[0]) > M.xin - .04 && C[1] < archY(M, C[2]) + .025);
+  const flame = (z, y) => { const u = (M.front - .35 - z); if (u < 0) return 0; const tongue = .55 + .9 * Math.abs(Math.sin(y * 11 + 1.3)) + .35 * Math.sin(y * 5); return u < tongue ? (u < tongue * .55 ? 2 : 1) : 0; };
+  const bodyClass = (C, N) => {
+    const [x, y, z] = C, ax = Math.abs(x), key = keyAt(M.body, z), yb = key[1], yt = key[2];
+    if (inArch(C, N)) return ['misc', COL.wheelwell];
+    if (N[1] < -.72) return ['misc', COL.under];
+    if (M.glassAt && M.glassAt(C, N)) return ['glass', '#1a2633'];
+    if (M.formula && N[1] > .25 && z > -.34 && z < .42 && ax < .27) return ['misc', COL.dark];   // the cockpit opening
+    if (N[2] > .12 && z > M.front - .55) {
+      if (y > M.grille[0] && y < M.grille[1] && ax < M.grille[2]) return ['misc', ax > M.grille[2] - .04 || y > M.grille[1] - .03 ? '#3a3f49' : (Math.floor((y + 5) * 26) % 2 ? '#1d2026' : '#07080a')];   // slatted grille with a surround
+    }
+    if (N[2] < -.12 && z < z0 + .55) {
+      if (y < yb + .16) return ['misc', COL.trim];
+    }
+    if (Math.abs(N[0]) > .5 && y < yb + .1) return ['misc', COL.trim];                                   // sills
+    if (Math.abs(N[0]) > .5 && y > yb + .1 && y < yt - .04 && M.doors.some(zd => Math.abs(z - zd) < .02)) return ['misc', COL.line];   // door shut lines
+    if (N[1] > .45 && ax < .85 && (Math.abs(z - M.bonnet) < .02 || Math.abs(z - M.deck) < .02)) return ['misc', COL.line];             // bonnet and boot lines
+    if (hood === 'carbon' && N[1] > .4 && z > M.bonnet && z < M.front - .12) return ['misc', COL.carbon];
+    if (lv === 'stripes' && N[1] > .3 && ax > .1 && ax < .32) return [acc];
+    if (lv === 'twotone' && Math.abs(N[0]) > .3 && y < (yb + yt) / 2 - .02) return [acc];
+    if (lv === 'checker' && Math.abs(N[0]) > .55 && y > (yb + yt) / 2 - .1 && y < (yb + yt) / 2 + .1) return ['misc', ((Math.floor(z * 6.5) + Math.floor((y + 5) * 10)) % 2) ? COL.black : COL.white];
+    if (lv === 'flames' && Math.abs(N[0]) > .4) { const f = flame(z, y); if (f) return ['misc', f === 2 ? COL.orange : COL.yellow]; }
+    return ['paint'];
+  };
+  loftMesh(zs.map(z => bodyRing(M, z)), zs, bodyClass);
+  if (M.cabin) { // the greenhouse: roof and pillars in paint, the windows glass
+    const czs = zs.filter(z => cabinRing(M, z)), rings = czs.map(z => cabinRing(M, z));
+    if (rings.length > 1) loftMesh(rings.map(r => r.pts), czs, (C, N, i) => {
+      const r = rings[i], [x, y, z] = C, ax = Math.abs(x);
+      if (y < r.by + .07) return ['paint'];
+      if (N[1] > .8 || y > r.ry - .035) return lv === 'stripes' && ax > .1 && ax < .32 ? [acc] : ['paint'];
+      if (N[2] > .3) return ax > r.wB * .78 ? ['paint'] : ['glass', '#1a2633'];                         // windscreen and A-pillars
+      if (N[2] < -.3) return ax > r.wB * .74 ? ['paint'] : ['glass', '#1a2633'];                         // rear window and C-pillars
+      if (Math.abs(z - M.bpillar) < .06) return ['misc', COL.black];                                    // B-pillar
+      return ['glass', '#1a2633'];
+    });
+  }
+  // ---- parts, every one placed by measuring the body first
+  const box = (g, cx, cy, cz, sx, sy, sz, col, rx = 0, ry = 0, rz = 0) => GL.addPrim(get(g), 'box', M4.chain(M4.T(cx, cy, cz), M4.RY(ry), M4.RX(rx), M4.RZ(rz), M4.S(sx, sy, sz)), col || '#ffffff');
+  const cyl = (g, cx, cy, cz, d, h, col, rx = 0, rz = 0, ry = 0) => GL.addPrim(get(g), 'cyl', M4.chain(M4.T(cx, cy, cz), M4.RY(ry), M4.RX(rx), M4.RZ(rz), M4.S(d, h, d)), col || '#ffffff');
+  const rod = (g, A, B, t, col, prim = 'box') => { const d = v3.sub(B, A), L = v3.len(d), m = v3.mul(v3.add(A, B), .5);
+    GL.addPrim(get(g), prim, M4.chain(M4.T(m[0], m[1], m[2]), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), prim === 'cyl' ? M4.RX(Math.PI / 2) : M4.S(1, 1, 1), prim === 'cyl' ? M4.S(t, L, t) : M4.S(t, t, L)), col || '#ffffff'); };
+  const surf = (x, z) => topY(M, x, z);
+  const along = (zA, zB, x, n, h, w, g, col, lift = .012) => { for (let k = 0; k < n; k++) { const za = zA + (zB - zA) * k / n, zb = zA + (zB - zA) * (k + 1) / n; rod(g, [x, surf(x, za) + lift, za], [x, surf(x, zb) + lift, zb], w, col); } };
+  const across = (z, xA, xB, n, fn) => { for (let k = 0; k < n; k++) { const xa = xA + (xB - xA) * k / n, xb = xA + (xB - xA) * (k + 1) / n; fn(xa, xb); } };
+  const closed = !M.open;
+  if (closed && !M.glassAt) { // mirrors: an arm out of the door top, a housing in paint, glass on the back
+    const zm = M.mir, yb = bodyTopC(M, zm) - .02, xs = sideX(M, yb - .06, zm);
+    if (!((car.dmg || 0) & 32)) { rod('misc', [xs - .12, yb - .04, zm], [xs + .2, yb + .06, zm - .04], .06, COL.black); box('paint', xs + .27, yb + .1, zm - .06, .26, .15, .17); box('misc', xs + .27, yb + .1, zm - .15, .22, .11, .02, '#9fb4c8'); }
+    if (!((car.dmg || 0) & 64)) { rod('misc', [-xs + .12, yb - .04, zm], [-xs - .2, yb + .06, zm - .04], .06, COL.black); box('paint', -xs - .27, yb + .1, zm - .06, .26, .15, .17); box('misc', -xs - .27, yb + .1, zm - .15, .22, .11, .02, '#9fb4c8'); }
+  }
+  if (M.glassAt) { const zm = M.mir, y = .45, xs = sideX(M, y, zm); for (const sg of [-1, 1]) { rod('misc', [sg * (xs - .1), y, zm], [sg * (xs + .22), y + .05, zm - .05], .06, COL.black); box('misc', sg * (xs + .3), y + .08, zm - .07, .16, .36, .12, COL.black); } }
+  if (closed && M.doors.length) for (const sg of [-1, 1]) { // door handles, flush in the door skin
+    const z = M.doors[0] - .32, y = bodyTopC(M, z) - .14, xs = sideX(M, y, z); box('misc', sg * (xs - .004), y, z, .03, .045, .2, COL.black);
+  }
+  if (M.cabin) { // wipers lying on the windscreen's base
+    const zc = M.cabin[M.cabin.length - 1][0] - .2, y = bodyTopC(M, zc) + .02;
+    for (const x of [-.32, .22]) rod('misc', [x - .3, y, zc + .02], [x + .25, y + .02, zc - .03], .025, COL.black);
+  }
+  if (M.head[0] < 5) for (const sg of [-1, 1]) { // headlights: a smoked lens set into the nose at the surface's own angle, a lamp glowing inside
+    const hc = (M.head[0] + M.head[1]) / 2, hr = (M.head[1] - M.head[0]) / 2, xc = sg * (M.head[2] + M.head[3]) / 2, xr = (M.head[3] - M.head[2]) / 2;
+    const zc = frontZ(M, xc, hc), lean = Math.atan2(frontZ(M, xc, hc - .05) - frontZ(M, xc, hc + .05), .1), side = Math.atan2(frontZ(M, xc - sg * .05, hc) - frontZ(M, xc + sg * .05, hc), .1) * sg;
+    const L = M4.chain(M4.T(xc, hc, zc - .03), M4.RY(-side * .8), M4.RX(-lean));
+    GL.addPrim(get('chrome'), 'sphere', M4.mul(L, M4.TRS(0, 0, .01, 0, xr * 2.3, hr * 2.5, .16)), '#aab3c0');          // chrome bezel
+    GL.addPrim(get('chrome'), 'sphere', M4.mul(L, M4.TRS(0, 0, .02, 0, xr * 2.1, hr * 2.25, .16)), '#232831');          // smoked lens
+    GL.addPrim(get('head'), 'sphere', M4.mul(L, M4.TRS(-sg * xr * .38, 0, .06, 0, xr * .75, hr * 1.2, .08)), '#ffffff');
+    GL.addPrim(get('head'), 'sphere', M4.mul(L, M4.TRS(sg * xr * .45, 0, .06, 0, xr * .62, hr * 1.0, .08)), '#ffffff');
+  }
+  if (!M.formula) for (const sg of [-1, 1]) { // tail lights: red lenses set into the tail on a dark surround
+    const yc = (M.tail[0] + M.tail[1]) / 2, yr = (M.tail[1] - M.tail[0]) / 2, xc = sg * (M.tail[2] + M.tail[3]) / 2, xr = (M.tail[3] - M.tail[2]) / 2;
+    const zc = rearZ(M, xc * .96, yc), lean = Math.atan2(rearZ(M, xc, yc + .04) - rearZ(M, xc, yc - .04), .08), side = Math.atan2(rearZ(M, xc + sg * .05, yc) - rearZ(M, xc - sg * .05, yc), .1) * sg;
+    const L = M4.chain(M4.T(xc * .96, yc, zc + .03), M4.RY(side * .8), M4.RX(lean));
+    GL.addPrim(get('misc'), 'sphere', M4.mul(L, M4.TRS(0, 0, -.01, 0, xr * 2.15, yr * 2.5, .14)), '#14161a');
+    GL.addPrim(get('tail'), 'sphere', M4.mul(L, M4.TRS(0, 0, -.03, 0, xr * 1.95, yr * 2.1, .14)), '#ffffff');
+  }
+  if (closed && !M.formula) { // number plates, set into the bumpers
+    const yf = (M.grille[0] + keyAt(M.body, M.front - .1)[1]) / 2 - .03, zf = frontZ(M, 0, yf), yr = keyAt(M.body, z0 + .1)[1] + .2, zr = rearZ(M, 0, yr);
+    box('misc', 0, yf, zf - .01, .52, .12, .04, COL.white); box('misc', 0, yf, zf, .44, .02, .045, '#2a2d33');
+    box('misc', 0, yr, zr + .01, .52, .12, .04, '#ffd23a'); box('misc', 0, yr, zr, .44, .02, .045, '#2a2d33');
+  }
+  // exhaust tips: each pipe starts inside the bumper and pokes out past it
+  const exh = car.exhaust || 'std', tips = exh === 'quad' ? [[-.42, -.5], [-.26, -.5], [.26, -.5], [.42, -.5]] : exh === 'twin' || exh === 'flames' ? [[-.42, -.5], [.42, -.5]] : M.exhaust;
+  if (!M.formula) for (const [x, yo] of tips) {
+    const y = M.exhaust === tips ? yo : keyAt(M.body, z0 + .1)[1] + .14, zr = rearZ(M, x, y), d = exh === 'twin' || exh === 'flames' ? .2 : .14;
+    cyl('chrome', x, y, zr + .06, d, .36, COL.chrome, Math.PI / 2); cyl('misc', x, y, zr - .115, d * .7, .02, '#050506', Math.PI / 2);
+  }
+  // hood mods
+  if (closed && !M.formula && (hood === 'scoop' || M.name === 'Muscle')) { const z = (M.bonnet + M.front) / 2 - .1, y = surf(0, z); box('paint', 0, y + .05, z, .6, .2, .75, null, -.05); box('misc', 0, y + .07, z + .38, .5, .1, .02, COL.line); }
+  if (closed && !M.formula && hood === 'vents') for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) { const z = M.bonnet + .25 + k * .14, x = sg * .42, y = surf(x, z); box('misc', x, y + .004, z, .4, .02, .06, COL.line); }
+  // roof mods
+  const roof = car.roof || 'none';
+  if (M.cabin) {
+    const zr = M.cabin.reduce((a, r) => r[1] !== null && r[1] > a[1] ? r : a, [0, -9])[0];
+    if (roof === 'fin' || M.name === 'Hypercar') { const zf = M.name === 'Hypercar' ? -.55 : zr - .45, y = surf(0, zf); GL.addPrim(get('paint'), 'wedge', M4.chain(M4.T(0, y + .06, zf), M4.RY(Math.PI), M4.S(.07, .16, .34)), '#ffffff'); }
+    if (roof === 'scoop' || M.name === 'Rally') { const z = zr + .1, y = surf(0, z); box('paint', 0, y + .05, z, .42, .14, .5); box('misc', 0, y + .06, z + .25, .36, .09, .02, COL.line); }
+    if (roof === 'rack') { for (const x of [-.45, .45]) along(zr - .55, zr + .35, x, 6, 0, .05, 'misc', COL.black, .06); for (const z of [zr - .4, zr + .2]) { const y = surf(0, z) + .07; rod('misc', [-.47, y, z], [.47, y, z], .05, COL.black); }
+      for (const x of [-.45, .45]) for (const z of [zr - .5, zr + .3]) rod('misc', [x, surf(x, z) - .02, z], [x, surf(x, z) + .07, z], .05, COL.black); }
+  }
+  if (roof === 'lights' && !M.formula) { // a light pod on the bonnet: a bar on two mounts with four lamps
+    const z = M.front - .55, y = surf(0, z);
+    for (const x of [-.4, .4]) rod('misc', [x, surf(x, z) - .02, z], [x, y + .2, z], .06, COL.black);
+    box('misc', 0, y + .22, z, 1.1, .12, .12, COL.black);
+    for (const x of [-.4, -.14, .14, .4]) { cyl('misc', x, y + .22, z + .07, .2, .06, COL.black, Math.PI / 2); cyl('head', x, y + .22, z + .1, .16, .02, '#ffffff', Math.PI / 2); }
+  }
+  // aero mods
+  const aero = car.aero || 'none';
+  if (!M.formula && (aero === 'splitter' || aero === 'canards' || M.name === 'Hypercar')) { // a flat plate from under the nose, sticking out past it
+    const y = keyAt(M.body, M.front - .2)[1] + .03, zf = frontZ(M, 0, y + .05), w = sideX(M, y + .05, zf - .2) * 1.9;
+    box('misc', 0, y, zf - .1, w, .03, .5, COL.carbon);
+    if (aero === 'canards') for (const sg of [-1, 1]) for (const dy of [.08, .2]) { const yy = y + dy, zc = frontZ(M, sg * .85, yy) - .14, xs = sideX(M, yy, zc); box('misc', sg * (xs + .05), yy, zc, .22, .02, .22, COL.carbon, 0, 0, sg * .25); }
+  }
+  if (!M.formula && aero === 'diffuser') { const y = keyAt(M.body, z0 + .2)[1] + .03, zr = rearZ(M, 0, y + .05); box('misc', 0, y, zr + .2, 1.6, .04, .6, COL.carbon); for (const x of [-.6, -.2, .2, .6]) box('misc', x, y + .1, zr + .1, .03, .2, .4, COL.carbon); }
+  // the rear wing / spoiler
+  const sp = car.spoiler || 'none', deck = M.deck, wgt = M.name === 'Rally' ? 'rally' : M.name === 'Hypercar' ? 'hyper' : sp;
+  if (!M.formula && !M.open && (wgt === 'lip' || wgt === 'duck')) { // follows the boot lid's curve right across
+    const h = wgt === 'duck' ? .12 : .05, z = deck + .12, xs = sideX(M, bodyTopC(M, z) - .06, z) * .92;
+    across(z, -xs, xs, 10, (xa, xb) => { const ya = surf(xa, z), yb = surf(xb, z); rod('paint', [xa, ya + h * .5, z - h * .3], [xb, yb + h * .5, z - h * .3], h, null); });
+  }
+  if (!M.formula && !M.open && (wgt === 'wing' || wgt === 'swan' || wgt === 'rally' || wgt === 'hyper')) {
+    const zw = wgt === 'rally' ? M.cabin[0][0] + .08 : wgt === 'hyper' ? z0 + .25 : deck, ux = wgt === 'hyper' ? .95 : .52, H = wgt === 'hyper' ? .48 : wgt === 'rally' ? .2 : .42;
+    const yb = Math.max(surf(ux, zw), surf(-ux, zw)), yw = yb + H, half = wgt === 'hyper' ? 1.05 : Math.min(.95, sideX(M, bodyTopC(M, zw) - .05, zw) + .02);
+    box('acc', 0, yw, zw - .05, half * 2, .05, .46, null, .1);                          // the main plane
+    if (wgt === 'hyper') box('acc', 0, yw + .12, zw - .22, half * 2, .04, .22, null, .3);
+    for (const sg of [-1, 1]) box('misc', sg * (half + .015), yw - .02, zw - .06, .03, .24, .56, COL.carbon);   // end plates
+    if (wgt === 'swan') for (const sg of [-1, 1]) { // swan necks: up from the boot behind the wing, over the top and down onto it
+      const x = sg * ux, y0 = surf(x, zw - .2) - .02; rod('misc', [x, y0, zw - .2], [x, yw + .13, zw - .2], .05, COL.carbon); rod('misc', [x, yw + .13, zw - .22], [x, yw + .13, zw + .02], .05, COL.carbon); rod('misc', [x, yw + .15, zw], [x, yw + .02, zw], .05, COL.carbon);
+    } else if (wgt === 'hyper') for (const sg of [-1, 1]) { // the endplates come right down onto the rear fenders
+      const x = sg * (half + .015), z = zw - .06, ys = surf(Math.min(Math.abs(x), 1.0) * sg, z) - .03; box('misc', x, (ys + yw) / 2, z, .03, yw - ys, .56, COL.carbon);
+    } else for (const sg of [-1, 1]) { const x = sg * ux, y0 = surf(x, zw) - .03; rod('misc', [x, y0, zw - .02], [x, yw - .02, zw - .02], .06, COL.carbon); }
+  }
+  if (M.name === 'Rally') for (const ax of [0, 1]) for (const sg of [-1, 1]) { // mud flaps hanging from the arch's back edge
+    const zw = WHEEL_Z[ax] - M.r[ax] - .1, ya = archY(M, zw + .02), x = sg * M.track;
+    box('misc', x, ya - .3, zw, .44, .62, .03, ax ? '#c4302b' : COL.black); box('misc', x, ya - .03, zw, .46, .06, .06, COL.black);
+  }
+  if (M.formula) buildFormula(M, car, get, box, cyl, rod, surf);
+  if (M.name === 'Buggy') buildBuggy(M, car, get, box, cyl, rod, surf);
+  if (lv === 'number') { // a roundel on the bonnet (or the nose) with a number on it
+    const z = M.formula ? 1.0 : (M.bonnet + M.front) / 2 - (M.name === 'Muscle' ? .45 : 0), y = surf(0, z) + .006, n = (car.id % 9) + 1, r = M.formula ? .2 : .36;
+    cyl('misc', 0, y, z, r * 2, .01, COL.white);
+    const SEG = [[0, .12, .14, .03], [.065, .06, .03, .13], [.065, -.06, .03, .13], [0, -.12, .14, .03], [-.065, -.06, .03, .13], [-.065, .06, .03, .13], [0, 0, .14, .03]], ON = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f][n], s = r / .32;
+    SEG.forEach(([x, zz, w, d], i) => { if (ON & (1 << i)) box('misc', x * 1.6 * s, y + .008, z - zz * 1.6 * s, w * 1.6 * s, .006, d * 1.6 * s, COL.black); });
+  }
+  mesh = {};
+  for (const [k, d] of Object.entries(G2)) mesh[k] = GL.upload(d);
+  MESH_CACHE.set(key, mesh);
+  if (MESH_CACHE.size > 120) MESH_CACHE.delete(MESH_CACHE.keys().next().value);
+  return mesh;
+}
+// the single seater: sidepods, floor, wings on proper mounts, airbox, halo
+function buildFormula(M, car, get, box, cyl, rod, surf) {
+  const pods = [], pz = [];
+  for (let z = -1.45; z <= .42; z += .05) pz.push(z);
+  const podK = [[-1.45, -.62, -.44, .2], [-1.0, -.64, -.22, .28], [-.2, -.65, -.12, .3], [.25, -.65, -.12, .29], [.42, -.65, -.14, .26]];
+  for (const sg of [-1, 1]) { // each sidepod is lofted overlapping the tub's side, so it's joined all along
+    const rings = pz.map(z => { const [, y0, y1, hw] = keyAt(podK, z), cy = (y0 + y1) / 2, hh = (y1 - y0) / 2, R = [];
+      for (let k = 0; k < RING; k++) { const a = k / RING * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); R.push([sg * .5 + hw * Math.sign(c) * Math.pow(Math.abs(c), .4), cy + hh * Math.sign(s) * Math.pow(Math.abs(s), .4)]); }
+      return R; });
+    const d = get('paint'), dm = get('misc');
+    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < RING; k++) {
+      const k2 = (k + 1) % RING, P = (ii, kk) => [rings[ii][kk][0], rings[ii][kk][1], pz[ii]];
+      const A = P(i, k), B = P(i, k2), C = P(i + 1, k2), D = P(i + 1, k);
+      let fn = v3.cross(v3.sub(C, A), v3.sub(D, B)); const L = v3.len(fn); if (L < 1e-7) continue; fn = v3.mul(fn, 1 / L);
+      const ctr = v3.mul(v3.add(v3.add(A, B), v3.add(C, D)), .25), mid = [sg * .5, -.4, ctr[2]]; if (v3.dot(fn, v3.sub(ctr, mid)) < 0) fn = v3.mul(fn, -1);
+      const dst = fn[1] < -.7 ? dm : d, col = fn[1] < -.7 ? hexRGB(COL.under) : [1, 1, 1];
+      const push = (p) => { dst.p.push(...p); dst.n.push(...fn); dst.c.push(...col); };
+      if (v3.dot(v3.cross(v3.sub(B, A), v3.sub(C, A)), fn) > 0) { push(A); push(B); push(C); push(A); push(C); push(D); } else { push(A); push(C); push(B); push(A); push(D); push(C); }
+    }
+    box('misc', sg * .5, -.4, .43, .44, .26, .03, COL.line);                                   // the sidepod's inlet
+    rod('misc', [sg * .42, -.18, .3], [sg * .6, .02, .35], .04, COL.carbon); box('misc', sg * .64, .05, .33, .2, .08, .1, COL.carbon);   // mirrors on stalks
+  }
+  box('misc', 0, -.69, -.55, 1.5, .04, 2.2, COL.carbon);                                      // the floor, under the tub and the pods
+  // front wing: two planes under the nose, held up by pylons that come down from the nose's underside
+  const zf = 2.18, yw = -.7, half = 1.02;
+  box('acc', 0, yw, zf, half * 2, .04, .42, null, -.05); box('acc', 0, yw + .09, zf - .2, half * 2 - .3, .03, .22, null, -.25);
+  for (const x of [-.12, .12]) { const zp = zf - .05, yt = keyAt(M.body, zp)[1] + .02; rod('misc', [x, yw, zp], [x, yt, zp], .05, COL.carbon); }
+  for (const sg of [-1, 1]) box('misc', sg * (half + .02), yw + .1, zf - .02, .03, .28, .55, COL.carbon);
+  // rear wing: a beam under it from the gearbox, end plates down to the diffuser
+  const sp = car.spoiler || 'none', zr = -2.25, yr = sp === 'duck' || sp === 'lip' ? .18 : .3, hr = sp === 'wing' || sp === 'swan' ? 2 : 1, wr = .78;
+  box('acc', 0, yr, zr, wr * 2, .05, .45, null, .12); if (hr > 1) box('acc', 0, yr + .14, zr - .18, wr * 2, .04, .26, null, .35);
+  rod('misc', [0, surf(0, zr + .12) - .05, zr + .12], [0, yr, zr + .02], .07, COL.carbon);
+  for (const sg of [-1, 1]) box('misc', sg * (wr + .015), (yr + .12 - .6) / 2, zr - .02, .03, yr + .12 + .6, .55, COL.carbon);
+  box('misc', 0, -.6, zr - .02, wr * 2 + .03, .04, .55, COL.carbon); for (const x of [-.45, 0, .45]) box('misc', x, -.55, zr, .03, .14, .5, COL.carbon);   // diffuser
+  box('tail', 0, -.36, zr - .29, .12, .07, .02);                                                // rain light
+  box('misc', 0, .25, -.6, .26, .22, .03, COL.line);                                            // the airbox's mouth over the driver
+  // the halo: a hoop from either side of the cockpit, joined to a strut in front
+  const hy = .3, cz0 = -.32, cz1 = .3;
+  for (const sg of [-1, 1]) { rod('misc', [sg * .3, surf(sg * .3, cz0) - .03, cz0], [sg * .24, hy, cz0 + .15], .07, COL.black, 'cyl'); rod('misc', [sg * .24, hy, cz0 + .15], [sg * .08, hy, cz1 - .05], .07, COL.black, 'cyl'); }
+  rod('misc', [-.08, hy, cz1 - .05], [.08, hy, cz1 - .05], .07, COL.black, 'cyl'); rod('misc', [0, hy, cz1 - .05], [0, surf(0, cz1 + .1) - .02, cz1 + .1], .07, COL.black, 'cyl');
+}
+// the buggy: a tube cage welded to the tub, a spare wheel on a rack, a nudge bar
+function buildBuggy(M, car, get, box, cyl, rod, surf) {
+  const T = '#d9dde3', t = .08, base = (x, z) => [x, surf(x, z) - .04, z];
+  const fl = [-.66, .55], bl = [-.66, -1.05], fr = [.66, .55], br = [.66, -1.05], top = .55;
+  const A = { fl: base(fl[0], fl[1]), fr: base(fr[0], fr[1]), bl: base(bl[0], bl[1]), br: base(br[0], br[1]) };
+  const U = { fl: [-.6, top, .15], fr: [.6, top, .15], bl: [-.62, top, -.95], br: [.62, top, -.95] };
+  for (const k of ['fl', 'fr', 'bl', 'br']) rod('misc', A[k], U[k], t, T, 'cyl');
+  for (const [a, b] of [['fl', 'fr'], ['bl', 'br'], ['fl', 'bl'], ['fr', 'br']]) rod('misc', U[a], U[b], t, T, 'cyl');
+  rod('misc', U.fl, U.br, t * .8, T, 'cyl');
+  for (const sg of [-1, 1]) rod('misc', [sg * .6, top, .15], base(sg * .5, 1.2), t, T, 'cyl');                      // A-pillar bars down to the scuttle
+  for (const sg of [-1, 1]) rod('misc', [sg * .62, top, -.95], base(sg * .45, -1.7), t, T, 'cyl');                    // back stays
+  box('misc', 0, top + .06, .15, 1.0, .1, .12, COL.black);                                                           // light bar on the cage
+  for (const x of [-.36, -.12, .12, .36]) { cyl('misc', x, top + .06, .23, .18, .06, COL.black, Math.PI / 2); cyl('head', x, top + .06, .26, .14, .02, '#ffffff', Math.PI / 2); }
+  // nudge bar at the nose, bolted into it
+  const zf = M.front, yn = surf(0, zf - .25);
+  for (const sg of [-1, 1]) rod('misc', [sg * .32, yn - .05, zf - .3], [sg * .38, yn - .1, zf + .18], t, T, 'cyl');
+  rod('misc', [-.4, yn - .1, zf + .18], [.4, yn - .1, zf + .18], t, T, 'cyl'); rod('misc', [-.38, yn - .35, zf + .1], [.38, yn - .35, zf + .1], t, T, 'cyl');
+  for (const sg of [-1, 1]) rod('misc', [sg * .38, yn - .1, zf + .18], [sg * .38, yn - .35, zf + .1], t, T, 'cyl');
+  // a spare wheel lying on a rack over the back deck
+  const zs = -1.55, ys = surf(0, zs);
+  for (const x of [-.3, .3]) rod('misc', [x, ys - .03, zs], [x, ys + .1, zs], .05, COL.black);
+  cyl('misc', 0, ys + .2, zs, 1.0, .3, '#15171c'); cyl('misc', 0, ys + .2, zs, .6, .32, '#c9d0db');
+  // seats in the open tub
+  for (const sg of [-1, 1]) { const z = -.25, y = surf(sg * .38, z); box('misc', sg * .38, y + .02, z, .5, .12, .55, COL.black); box('misc', sg * .38, y + .35, z - .3, .5, .65, .1, COL.black); }
+}
+
+// ---- a wheel: tyre with tread, sidewall, rim (in the garage style) and a brake caliper. Returns its hub (car space)
+function drawWheel(base, car, i, M) {
+  const WH = car.wh || WHEELS, wh = WH[i], ax = wh[2] > 0 ? 0 : 1, sg = Math.sign(wh[0]);
+  let r = M.r[ax]; const wide = M.w[ax], x = sg * M.track;
+  if (car.wOff === i) { GL.draw('cyl', M4.chain(base, M4.T(x * .9, GROUND_Y + r * .7 + car.comp[i], wh[2]), M4.RZ(Math.PI / 2), M4.S(.3, .3, .3)), '#7a808a', 1, 0, 4); return null; }
+  const popped = car.pop && car.pop[i]; if (popped) r *= .76;
+  const y = wh[1] - ((car.rest || PH.REST) - (popped ? .2 : 0) - car.comp[i]) + r;
+  const steer = wh[3] ? -car.steer * (.5 - .3 * Math.min(1, speedOf(car) / 40)) : 0;
+  const m = M4.chain(base, M4.T(x, y, wh[2]), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
+  if (!popped) {
+    GL.draw('cyl', M4.mul(m, M4.S(r * 2, wide, r * 2)), '#16181d');
+    GL.draw('cyl', M4.mul(m, M4.S(r * 1.94, wide * 1.04, r * 1.94)), '#1c1f25');                                     // rounded shoulder
+    for (let k = 0; k < 14; k++) GL.draw('box', M4.chain(m, M4.RY(k * .4488), M4.T(r * .985, 0, 0), M4.S(.04, wide * .9, r * .2)), '#202329');   // tread blocks
+  } else for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.25), M4.T(r * 1.05, 0, 0), M4.S(.25, wide * .9, .35)), '#15171c');
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.5, wide + .02, r * 1.5)), popped ? '#7a808a' : '#262a31');                     // sidewall
+  const rim = car.rim || 'std', metal = rim === 'gold' ? '#ffcf4a' : rim === 'black' ? '#2a2d33' : '#c9d0db', cap = car.accent || car.paint || car.color;
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.24, wide + .04, r * 1.24)), rim === 'gold' ? '#ffd86a' : rim === 'black' ? '#3a3f49' : '#dfe5ee', 1, 0, GL.MAT.GLOSS);
+  GL.draw('cyl', M4.mul(m, M4.S(r * 1.08, wide + .05, r * 1.08)), '#2a2e35', 1, 0, 4);
+  if (r < .6 && !popped) GL.draw('box', M4.chain(base, M4.T(x - sg * wide * .18, y + r * .38, wh[2] + r * .22), M4.RY(steer), M4.S(.08, r * .45, r * .5)), '#e2262f', 1, .1, 4);   // brake caliper, behind the spokes
+  if (rim === 'mesh') for (let k = 0; k < 10; k++) GL.draw('box', M4.chain(m, M4.RY(k * .6283), M4.T(r * .28, 0, 0), M4.RY(.5), M4.S(r * .6, wide + .07, r * .06)), metal, 1, 0, GL.MAT.GLOSS);
+  else if (rim === 'tri') for (let k = 0; k < 3; k++) GL.draw('box', M4.chain(m, M4.RY(k * 2.094), M4.T(r * .3, 0, 0), M4.S(r * .6, wide + .07, r * .34)), metal, 1, 0, GL.MAT.GLOSS);
+  else if (rim === 'dish') { GL.draw('cyl', M4.mul(m, M4.S(r * 1.12, wide + .06, r * 1.12)), '#e8edf3', 1, 0, GL.MAT.GLOSS); for (let k = 0; k < 8; k++) GL.draw('box', M4.chain(m, M4.RY(k * .785), M4.T(r * .2, 0, 0), M4.S(r * .4, wide + .08, r * .1)), '#9aa3b2', 1, 0, GL.MAT.GLOSS); }
+  else for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.2566), M4.T(r * .3, 0, 0), M4.S(r * .58, wide + .07, r * .2)), metal, 1, 0, GL.MAT.GLOSS);
+  GL.draw('cyl', M4.mul(m, M4.S(r * .32, wide + .09, r * .32)), cap, 1, 0, GL.MAT.GLOSS);
+  return [x, y, wh[2]];
+}
+
+function drawCar(car, world) {
+  if (!car.alive) return;
+  const base = M4.fromQuat(car.q, car.pos[0], car.pos[1], car.pos[2]);
+  if (car === G.follow && G.fpMode === 'car') { drawCrew(car, base); return; }   // in the driver's seat: just the cockpit, not the shell around your head
+  const style = car.style || 0, M = MODELS[style] || MODELS[0], mesh = carModel(car);
+  const paint = car.paint || car.color, acc = car.accent || '#ffffff', gold = paint === '#ffd23b', brake = car.throttle < 0;
+  GL.draw(mesh.paint, base, paint, 1, gold ? .25 : 0, GL.MAT.CAR);
+  if (mesh.acc) GL.draw(mesh.acc, base, acc, 1, 0, GL.MAT.CAR);
+  if (mesh.misc) GL.draw(mesh.misc, base, '#ffffff', 1, 0, 4);
+  if (mesh.chrome) GL.draw(mesh.chrome, base, '#ffffff', 1, 0, GL.MAT.GLOSS);
+  if (mesh.head) GL.draw(mesh.head, base, '#fff6dc', 1, .95, 4);
+  if (mesh.tail) GL.draw(mesh.tail, base, '#ff2a2a', 1, brake ? 1 : .45, 4);
+  if (mesh.glass) GL.draw(mesh.glass, base, '#ffffff', .78, 0, GL.MAT.GLOSS, false);
+  drawCrew(car, base);
+  // damage: scorch marks, missing bumpers, the bonnet or doors gone
+  const parts = car.parts || 0, dmg = car.dmg || 0, B = (m, col, mat = 4) => GL.draw('box', m, col, 1, 0, mat), P = (x, y, z, sx, sy, sz) => M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz));
+  const [z0b] = zEnds(M);
+  if (parts >= 1 && !M.open) for (const [sg, z] of [[1, .9], [-1, -.9]]) { const y = bodyTopC(M, z) - .25; B(P(sg * (sideX(M, y, z) + .003), y, z, .02, .3, .9), '#15161a', 0); }
+  if (!M.open) {
+    if (dmg & 1) { const y = keyAt(M.body, M.front - .1)[1] + .16, z = frontZ(M, 0, y); B(P(0, y, z - .04, sideX(M, y, z - .3) * 1.7, .26, .12), '#2a2d33'); }
+    if (dmg & 2) { const y = keyAt(M.body, z0b + .1)[1] + .16, z = rearZ(M, 0, y); B(P(0, y, z + .04, sideX(M, y, z + .3) * 1.7, .26, .12), '#2a2d33'); }
+    if (dmg & 4) for (let k = 0; k < 6; k++) { const za = M.bonnet + (M.front - .2 - M.bonnet) * k / 6, zb = M.bonnet + (M.front - .2 - M.bonnet) * (k + 1) / 6, z = (za + zb) / 2, y = topY(M, 0, z), w = sideX(M, y - .08, z) * 1.6;
+      B(P(0, y + .006, z, w, .02, zb - za + .01), '#16181d', 0); if (k === 2) { B(P(0, y + .08, z, w * .4, .18, .5), '#5a606b'); B(P(0, y + .2, z + .1, .28, .05, .28), '#e2262f'); } }
+    for (const [bit, sg] of [[8, 1], [16, -1]]) if (dmg & bit) { const z = carLook(style).door, y = bodyTopC(M, z) - .3; B(P(sg * (sideX(M, y, z) + .004), y, z, .02, .5, 1.2), '#16181d', 0); }
+  }
+  const hubs = []; for (let i = 0; i < 4; i++) hubs.push(drawWheel(base, car, i, M));
+  if (M.open) for (let i = 0; i < 4; i++) if (hubs[i]) { // open wheels: wishbones and a pushrod out to each hub
+    const [hx, hy, hz] = hubs[i], sg = Math.sign(hx), inb = M.formula ? .32 : .55, yi = M.formula ? -.42 : -.38;
+    for (const [dy, dz] of [[.1, .22], [.1, -.22], [-.12, .22], [-.12, -.22]]) {
+      const A = M4.xform(base, sg * inb, yi + dy, hz + dz), Bp = M4.xform(base, hx - sg * M.w[hz > 0 ? 0 : 1] * .45, hy + dy * .6, hz);
+      const d = [Bp[0] - A[0], Bp[1] - A[1], Bp[2] - A[2]], L = Math.hypot(...d), mm = [(A[0] + Bp[0]) / 2, (A[1] + Bp[1]) / 2, (A[2] + Bp[2]) / 2];
+      GL.draw('box', M4.chain(M4.T(...mm), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.045, .045, L)), M.formula ? '#1b1d22' : '#c9d0db', 1, 0, 4);
+    }
+    GL.draw('cyl', M4.chain(base, M4.T(hx - sg * M.w[hz > 0 ? 0 : 1] * .45, hy, hz), M4.RZ(Math.PI / 2), M4.S(.16, .08, .16)), '#3a3f49', 1, 0, 4);   // the upright
+  }
+  // exhaust flames and boost
+  if (car.exhaust === 'flames' && car.popT > 0 && !M.formula) for (const x of [-.42, .42]) { const y = keyAt(M.body, z0b + .1)[1] + .14, zr = rearZ(M, x, y);
+    GL.draw('cone', M4.chain(base, M4.T(x, y, zr - .45 - Math.random() * .2), M4.RX(-Math.PI / 2), M4.S(.28, .8 + Math.random() * .5, .28)), Math.random() < .5 ? '#ff8a1f' : '#ffd23a', .9, 1, 0, false); }
+  if (car.boostT > 0) for (const s of [-1, 1]) {
+    const f = M4.chain(base, M4.T(s * .45, -.35, z0b - .3 - Math.random() * .4), M4.RX(-Math.PI / 2), M4.S(.5, 1.5 + Math.random() * .8, .5));
+    GL.draw('cone', f, '#ff8a1f', .9, 1, 0, false);
+  }
+}

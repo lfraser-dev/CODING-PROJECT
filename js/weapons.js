@@ -100,7 +100,7 @@ const Weap = (() => {
   }
   // ---- parts that break off: bit k of car.dmg ----
   // 0 front bumper, 1 rear bumper, 2 bonnet, 3 right door, 4 left door, 5 right mirror, 6 left mirror
-  const PART_OK = st => st === 2 || st === 5 ? [0, 1] : [0, 1, 2, 3, 4, 5, 6];
+  const PART_OK = st => MODELS[st] && MODELS[st].open ? [0, 1] : [0, 1, 2, 3, 4, 5, 6];
   function partDebris(car, k) {
     const st = car.style || 0, paint = car.paint || car.color, L = carLook(st);
     let off, size, col = paint, out;

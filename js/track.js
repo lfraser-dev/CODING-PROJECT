@@ -14,19 +14,20 @@ const SHOULDER = 6, KICK = 20, KICK_H = 4.2, GAP = 12;
 //   boulder (a giant boulder that keeps rolling down the hill at you)
 // Every track is scaled up by MAP_SCALE when it's built.
 const MAP_SCALE = 1.3;
-const DAY = { sky: ['#3478d1', '#cfe6ff'], sun: [1.05, .98, .88], grass: ['#5aa844', '#63b34b'], lip: '#4f9a3d', dirt: ['#6b4d33', '#4b3626'], tree: ['#2f8a46', '#38a052', '#45b35d'], trunk: '#7a5232', rail: '#ff4d5e', back: 'islands' };
+const DAY = { sky: ['#3478d1', '#cfe6ff'], sun: [1.05, .98, .88], grass: ['#5c9a44', '#6ca650'], lip: '#557f3a', dirt: ['#6b4d33', '#4b3626'], tree: ['#2c6b3a', '#377a43', '#468a4c'], trunk: '#7a5232', rail: '#ff4d5e', back: 'islands' };
 // each track's look: ground and tree colours, which trees grow, and what stands by the road (pieces.js draws them)
 const THEMES = {
   sky: { trees: ['pine', 'round'], prop: 'flags' },
   alpine: { grass: ['#5fa04a', '#68aa52'], lip: '#4f9040', tree: ['#24603e', '#2b6e46', '#337a4f'], trees: ['pine', 'pine', 'poplar'], prop: 'rocks', sky: ['#2f74cf', '#d6ebff'] },
-  falls: { grass: ['#4eae4a', '#57b852'], lip: '#3f9a3c', tree: ['#2e8f4a', '#3aa858', '#4fbf68'], trees: ['round', 'round', 'pine', 'poplar'], prop: 'ferns', sky: ['#2c7ad6', '#d2ecff'] },
+  falls: { grass: ['#5a9e48', '#68aa52'], lip: '#4c843c', tree: ['#2f7440', '#3b8549', '#4d9653'], trees: ['round', 'round', 'pine', 'poplar'], prop: 'ferns', sky: ['#2c7ad6', '#d2ecff'] },
   snow: { grass: ['#eef4fa', '#e2ebf4'], lip: '#cddbea', dirt: ['#8a96a6', '#6b7686'], tree: ['#2e5e4a', '#356b53', '#3d7a5e'], trunk: '#5a4032', trees: ['snowpine'], prop: 'snowmen', sky: ['#4a86d0', '#e6f2ff'] },
   desert: { grass: ['#e2b47a', '#d8a86a'], lip: '#c98f55', dirt: ['#b95a32', '#8c3f22'], tree: ['#4e8f3c', '#5a9e44', '#447f34'], trunk: '#8a6a4a', trees: ['cactus'], prop: 'desert', sky: ['#3f8ad8', '#ffe6c2'], rail: '#ff8a1f' },
   castle: { grass: ['#4f9a3f', '#58a347'], dirt: ['#6e5a46', '#4f4033'], trees: ['pine', 'round'], prop: 'banners' },
-  farm: { grass: ['#6dbb4c', '#78c455'], lip: '#5aa43e', tree: ['#3a9446', '#47a852', '#2f7f3c'], trees: ['round', 'round', 'poplar'], prop: 'farm' },
+  farm: { grass: ['#74a850', '#83b45b'], lip: '#5f8f42', tree: ['#356f3a', '#427f43', '#2c6334'], trees: ['round', 'round', 'poplar'], prop: 'farm' },
+  air: { grass: ['#5a9e48', '#68aa52'], lip: '#4c843c', tree: ['#2c6b3a', '#377a43', '#468a4c'], trees: ['pine', 'round', 'poplar'], prop: 'flags', sky: ['#2c7ad6', '#d2ecff'] },
   rail: { grass: ['#7aa65a', '#83af62'], lip: '#6a9450', dirt: ['#6b5a4a', '#4b3f33'], trees: ['pine', 'round'], prop: 'signals' },
   neon: { trees: ['round'], prop: 'neon' },
-  wind: { grass: ['#8fbf5a', '#9ac862'], lip: '#7aa94a', tree: ['#5d9a3f', '#6aa846', '#4f8a36'], trees: ['poplar', 'round'], prop: 'windmills' },
+  wind: { grass: ['#86ad58', '#93b862'], lip: '#6f9447', tree: ['#4f8238', '#5c8f3f', '#436f31'], trees: ['poplar', 'round'], prop: 'windmills' },
 };
 const TRACKS = [
   {
@@ -44,11 +45,12 @@ const TRACKS = [
     sections: [['roller', .2, 0], ['ice', .42, .57], ['spin', .62, 0], ['wallride', .76, .82]],
   },
   {
-    name: 'The Big Drop', theme: 'falls', desc: 'Thunder Falls: start on a snowy summit, race along a ledge cut into a sheer cliff while waterfalls pour across the road and shove you at the drop, tear through a crystal cave behind a mega waterfall, then plunge off the biggest drop in the game, under a rainbow and down to the lake.',
-    pts: [[0,0,150,18],[0,80,148,18],[30,150,142,19],[90,190,136,20],[160,190,130,20],[210,150,122,18],[220,80,114,16],[260,20,106,16],
-      [330,10,100,18],[390,50,96,18],[400,130,88,18],[370,200,80,18],[300,240,72,18],[230,270,64,18],[170,320,56,20],[200,390,48,20],[280,410,42,20]],
-    jumps: [[.25, 20], [.47, 34], [.83, 14]],
-    sections: [['ledge', .05, .21, 1], ['cave', .31, .4], ['ice', .53, .66], ['roller', .74, 0]],
+    name: 'The Big Drop', theme: 'air', desc: 'All airtime. Start way up high and throw yourself off mega kickers and huge drops all the way down. Brave enough? Peel off onto the sky planks across the big bend: a narrow floating shortcut with no rails and two gaps to jump. Nail it and you skip a whole bend.',
+    pts: [[0,0,170,18],[0,90,166,18],[30,170,160,19],[100,210,154,20],[190,210,148,20],[250,160,140,18],[260,80,132,17],[300,15,124,17],
+      [380,0,116,18],[450,40,108,18],[470,130,100,18],[440,210,92,18],[360,250,84,18],[280,280,76,18],[220,340,68,20],[250,420,60,20],[330,440,54,20]],
+    jumps: [[.08, 0, 1.4], [.2, 22, 1.2], [.32, 0, 1.6], [.44, 36, 1.5], [.56, 14, 1.3], [.68, 0, 1.7], [.8, 26, 1.4], [.92, 10, 1.2]],
+    sections: [['roller', .62, 0]],
+    shortcut: [.475, .63],
   },
   {
     name: 'Ice Caves', theme: 'snow', desc: 'Three icy bobsled runs, a spinning tube and a log roller.',
@@ -136,13 +138,13 @@ function buildTrack(def) {
   const idx = f => Math.max(0, Math.min(N - 1, Math.round(f * L / 2)));
 
   // 2. jumps on the straightest bit of road near where they were asked for
-  const jumps = def.jumps.map(([f, drop]) => {
+  const jumps = def.jumps.map(([f, drop, k = 1]) => {
     const c = idx(f); let best = c, bt = Infinity;
     for (let i = Math.max(30, c - 35); i <= Math.min(N - 40, c + 35); i++) { const t = turnOver(i - 25, i + 25 + drop) + Math.abs(i - c) * .002; if (t < bt) { bt = t; best = i; } }
-    return { s: S[best].s, drop };
+    return { s: S[best].s, drop, k, gap: GAP * k + drop * .35 };
   });
   const jumpS = jumps.map(j => j.s);
-  const nearJump = (s, before, after) => jumpS.some(s0 => s > s0 - before && s < s0 + after);
+  const nearJump = (s, before, after) => jumps.some(j => s > j.s - before * Math.sqrt(j.k) && s < j.s + after + j.gap - GAP);
 
   // 3. sections
   const boulders = [], trains = [];
@@ -204,12 +206,13 @@ function buildTrack(def) {
   for (const p of S) if (p.updraft) p.gap = true;
 
   // 5. jump kickers, gaps, and drops (the road after a drop is lower)
-  for (const { s: s0, drop } of jumps) for (const p of S) {
-    if (p.s > s0 - KICK && p.s <= s0) { p.y += KICK_H * Math.pow((p.s - (s0 - KICK)) / KICK, 1.8); p.kick = true; }
-    if (p.s > s0 && p.s < s0 + GAP + drop * .35) p.gap = true;
-    if (p.s >= s0 + GAP + drop * .35) p.y -= drop;
+  for (const { s: s0, drop, k, gap } of jumps) for (const p of S) {   // k > 1: a mega kicker, taller with a longer gap
+    const kl = KICK * Math.sqrt(k);
+    if (p.s > s0 - kl && p.s <= s0) { p.y += KICK_H * k * Math.pow((p.s - (s0 - kl)) / kl, 1.8); p.kick = true; }
+    if (p.s > s0 && p.s < s0 + gap) p.gap = true;
+    if (p.s >= s0 + gap) p.y -= drop;
     if (Math.abs(p.s - s0) < 30) { p.bank *= Math.min(1, Math.abs(p.s - s0) / 30); p.tunnel = 0; }
-    if (p.s > s0 - KICK - 4 && p.s < s0 + GAP + drop * .35 + 4) p.tunnel = 0;
+    if (p.s > s0 - kl - 4 && p.s < s0 + gap + 4) p.tunnel = 0;
   }
   for (const p of S) { p.E = p.w + SHOULDER; p.rail = p.s < L - 30 && p.spin < 0 && !p.ledge; if (p.spin >= 0 || p.roller >= 0) p.bank = 0; if (p.gap || p.kick) p.pipe = p.bouncy = 0; }
   // drawbridges: dead level, the road eases into them, and the leaves hinge at each end
@@ -328,8 +331,9 @@ function buildTrack(def) {
   // the nearest bit of road's own height (for aiming at empty air)
   T.baseY = (x, z) => { const i = T.info(x, z); return i ? i.p.y : T.midY; };
   T.sampleAt = s => S[Math.max(0, Math.min(N - 1, Math.round(s / 2)))];
-  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK - 8 && s < j.s + GAP + j.drop * .35 + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).street || T.sampleAt(s).yard || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
+  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK * Math.sqrt(j.k) - 8 && s < j.s + j.gap + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).street || T.sampleAt(s).yard || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
 
+  T.shortcut = def.shortcut ? [idx(def.shortcut[0]), idx(def.shortcut[1])] : null;
   // pinball launch gaps: the last stretch of each table before a gap is a mega launch bumper that fires you to the next table
   T.pinGaps = [];
   for (let i = 1; i < N; i++) if (S[i].pinGap >= 0 && S[i - 1].pinGap < 0) {

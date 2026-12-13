@@ -151,13 +151,13 @@ function botCos() {
   const hats = Object.keys(HATS);
   const pick = o => { const k = Object.keys(o); return Math.random() < .45 ? k[0] : k[Math.random() * k.length | 0]; };
   return { style: Math.random() * CAR_STYLES.length | 0, paint: null, hat: hats[Math.random() * hats.length | 0], skin: Math.random() * SKINS.length | 0,
-    rim: pick(MODS.rim), livery: pick(MODS.livery), spoiler: pick(MODS.spoiler), glow: Math.random() < .25 ? pick(MODS.glow) : 'none', exhaust: pick(MODS.exhaust), accent: ACCENTS[Math.random() * ACCENTS.length | 0] };
+    rim: pick(MODS.rim), livery: pick(MODS.livery), spoiler: pick(MODS.spoiler), aero: pick(MODS.aero), hood: pick(MODS.hood), roof: pick(MODS.roof), exhaust: pick(MODS.exhaust), accent: ACCENTS[Math.random() * ACCENTS.length | 0] };
 }
 function cleanCos(c) {
   c = c || {};
   const mod = (cat, d) => typeof c[cat] === 'string' && MODS[cat][c[cat]] ? c[cat] : d;
   return { style: CAR_STATS[c.style | 0] ? c.style | 0 : 0, paint: PAINTS.includes(c.paint) ? c.paint : null, hat: HATS[c.hat] ? c.hat : 'helmet', skin: Math.max(0, Math.min(SKINS.length - 1, c.skin | 0)),
-    rim: mod('rim', 'std'), livery: mod('livery', 'none'), spoiler: mod('spoiler', 'none'), glow: mod('glow', 'none'), exhaust: mod('exhaust', 'std'), accent: ACCENTS.includes(c.accent) ? c.accent : '#ffffff' };
+    rim: mod('rim', 'std'), livery: mod('livery', 'none'), spoiler: mod('spoiler', 'none'), aero: mod('aero', 'none'), hood: mod('hood', 'stock'), roof: mod('roof', 'none'), exhaust: mod('exhaust', 'std'), accent: ACCENTS.includes(c.accent) ? c.accent : '#ffffff' };
 }
 function startMatch(spec, map, target, skill) {
   G.mapIdx = map; G.target = target; G.skill = skill;
@@ -165,7 +165,7 @@ function startMatch(spec, map, target, skill) {
   G.cars = spec.map((s, i) => {
     const car = makeCar(i, s.name, s.color, s.owner === G.myId, skill), c = cleanCos(s);
     car.style = c.style; car.owner = s.owner; car.paint = c.paint; car.hat = c.hat; car.skin = SKINS[c.skin]; car.gun = null;
-    Object.assign(car, { rim: c.rim, livery: c.livery, spoiler: c.spoiler, glow: c.glow, exhaust: c.exhaust, accent: c.accent });
+    Object.assign(car, { rim: c.rim, livery: c.livery, spoiler: c.spoiler, aero: c.aero, hood: c.hood, roof: c.roof, exhaust: c.exhaust, accent: c.accent });
     car.hat2 = ['cap', 'none', 'party', 'cowboy', 'helmet'][(i * 7 + c.skin) % 5];
     if (s.owner !== 'ai') car.ai = null;
     setLocality(car);
@@ -243,7 +243,7 @@ function apply(c) {
 function dealDeck() {
   const types = Object.keys(PIECES), deck = [], count = {}, kinds = {};
   const wt = t => PIECES[t].weight * ({ deadly: 1.6, knock: 1.2, block: .45, help: .3, bomb: 1 }[PIECES[t].kind] || 1);
-  const total = types.reduce((s, t) => s + wt(t), 0), size = Math.max(DECK_SIZE, G.cars.length + 3);
+  const total = types.reduce((s, t) => s + wt(t), 0), size = DECK_SIZE;
   for (let guard = 0; deck.length < size && guard < 5000; guard++) {
     let r = Math.random() * total, t = types[0];
     for (const k of types) { r -= wt(k); if (r <= 0) { t = k; break; } }
@@ -257,13 +257,13 @@ function dealDeck() {
   }
   return deck;
 }
-// everyone builds every round. Whoever didn't finish picks first, the winner picks last.
-// Now and then there's one gun on offer as well, but taking it means you don't build anything
+// everyone picks every round: whoever didn't finish first, the winner last. Six traps and three guns;
+// take a gun and you don't build anything that round
 function nextDraft() {
   const fin = G.finishers, rest = shuffle(G.cars.filter(c => !fin.includes(c)));
   const pickers = [...rest, ...fin.slice().reverse()].map(c => c.id);
   const note = !fin.length ? 'Nobody finished!' : fin.length === G.cars.length ? 'Too easy! Make it nastier' : 'Everyone builds · slowest picks first';
-  const guns = Math.random() < .45 ? shuffle(Object.keys(GUNS)).slice(0, 1) : [];
+  const guns = shuffle(Object.keys(GUNS)).slice(0, 3);
   act({ c: 'draft', round: G.round + 1, deck: dealDeck(), guns, pickers, note });
 }
 function goDraft(c) {
@@ -333,7 +333,7 @@ function updateDraft(dt) {
   if (cur && cur.human && G.pickT > PICK_TIME && !G.pickSent) { G.pickSent = true; act(auto()); setTimeout(() => G.pickSent = false, 800); }
   if (!authority()) return;
   if (!cur) { if (G.pickT > .9) act({ c: 'placeStart' }); return; }
-  if (cur.ai && G.pickT > cur.pickDelay) { const w = aiChooseGun(); act(w >= 0 && Math.random() < (cur.gun ? .05 : .2) ? { c: 'wpick', car: cur.id, idx: w } : { c: 'pick', car: cur.id, idx: aiChooseCard() }); }
+  if (cur.ai && G.pickT > cur.pickDelay) { const w = aiChooseGun(); act(w >= 0 && Math.random() < (cur.gun ? .15 : .4) ? { c: 'wpick', car: cur.id, idx: w } : { c: 'pick', car: cur.id, idx: aiChooseCard() }); }
   else if (!cur.ai && !cur.human && G.pickT > PICK_TIME + 2) act(auto());
 }
 
@@ -379,7 +379,8 @@ function aiPlace(pl) {
       if (T.noBuildS(smp.s)) continue;
       const lat = (Math.random() * 2 - 1) * smp.w * (kind === 'help' ? .5 : .75);
       x = smp.x + smp.tz * lat; z = smp.z - smp.tx * lat; yaw = smp.ang;
-      if (pl.type === 'cannon' || pl.type === 'fan') yaw += (Math.random() < .5 ? 1 : -1) * Math.PI / 2;
+      if (SPAN.has(pl.type)) yaw += (Math.random() - .5) * 1.7;   // road-spanning traps: bots angle them too
+      else if (pl.type === 'cannon' || pl.type === 'fan') yaw += (Math.random() < .5 ? 1 : -1) * Math.PI / 2;
       else if (!def.dir && pl.type !== 'saw' && pl.type !== 'wrecking') yaw += (Math.random() * 7 | 0) * ROT_STEP;
     }
     if (w.checkPlace(pl.type, x, z, yaw)) continue;

@@ -87,8 +87,11 @@ function spanFit(p, T) {
   const inf = T.info(p.x, p.z); if (!inf || !inf.inside) return p;
   const q = inf.p;
   p.x -= q.tz * inf.lat; p.z += q.tx * inf.lat; p.cx = p.x; p.cz = p.z;    // slide it to the middle of the road
-  p.yaw = q.ang; p.cos = Math.cos(p.yaw); p.sin = Math.sin(p.yaw);        // square across it
-  p.lw = 2 * q.E - .6; p.spanned = true;                                   // edge to edge, verges too
+  // square across it, or turned up to about 55 degrees if you (or a bot) rotated it; it stretches to still reach both edges
+  let rel = ((p.yaw - q.ang) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2;
+  rel = Math.max(-.95, Math.min(.95, rel));
+  p.yaw = q.ang + rel; p.cos = Math.cos(p.yaw); p.sin = Math.sin(p.yaw);
+  p.lw = (2 * q.E - .6) / Math.cos(rel); p.spanned = true;
   p.reach = Math.hypot(p.lw, p.ld) / 2 + 2;
   return p;
 }
@@ -186,7 +189,7 @@ class World {
     const T = this.track;
     for (const [type, f, lat, deg] of T.fixtures) {
       let s = f * T.L;
-      for (let k = 0; k < 20 && T.jumpS.some(s0 => s > s0 - KICK - 14 && s < s0 + GAP + 16); k++) s += 10;
+      for (let k = 0; k < 20 && T.jumps.some(j => s > j.s - KICK * Math.sqrt(j.k) - 14 && s < j.s + j.gap + 16); k++) s += 10;
       const p = T.sampleAt(s), x = p.x + p.tz * lat * p.w, z = p.z - p.tx * lat * p.w;
       const pc = makePiece(type, x, z, p.ang + deg * Math.PI / 180, null);
       pc.by = T.height(x, z); pc.perm = true; pc.born = -9;
@@ -293,9 +296,21 @@ class World {
   }
 
   // ---- physics queries ----
-  groundAt(x, z) {
+  plankAt(pk, u) { // straight-line height along the run, plus any kicker (measured along the whole path, so it rises smoothly across joins)
+    let y = pk.ay + (pk.by - pk.ay) * (u / pk.L); const D = pk.d0 + u;
+    for (const k of this.plankKicks || []) if (D > k.at - 8 && D <= k.at + .01) y += k.h * Math.pow((D - (k.at - 8)) / 8, 1.8);
+    return y;
+  }
+  // y (optional): the height of whatever is asking, so the sky planks only count as ground from above
+  groundAt(x, z, y) {
     const inf = this.track.info(x, z);
     let h = inf && inf.inside ? inf.y : -Infinity;
+    for (const pk of this.planks || []) { // the sky planks: a narrow floating shortcut
+      const rx = x - pk.ax, rz = z - pk.az, u = rx * pk.dx + rz * pk.dz, v = rx * pk.dz - rz * pk.dx;
+      if (u < 0 || u > pk.L || Math.abs(v) > pk.w / 2) continue;
+      const g = this.plankAt(pk, u); if (y === undefined || y > g - 1.5) h = Math.max(h, g);
+    }
+    for (const dk of this.plankDiscs || []) if (Math.hypot(x - dk.x, z - dk.z) < dk.r && (y === undefined || y > dk.y - 1.5)) h = Math.max(h, dk.y);
     for (const p of this.near(x, z)) {
       if (p.type === 'pit') { if (isFinite(h) && inRect(p, x, z)) return -Infinity; continue; }
       if (p.type === 'crumble') { if (isFinite(h) && Haz.crumble(p, this.track.time)[0] === 'gone' && inRect(p, x, z, -.3)) return -Infinity; continue; }
@@ -310,16 +325,21 @@ class World {
   }
   // the slope under a point. Samples that fall off the edge (or up a sheer step) are ignored, so the road's edge
   // never looks like a wall: before, the ground far below the island made the edge a near-vertical slope that shoved cars about
-  normalAt(x, z) {
-    const e = .7, h0 = this.groundAt(x, z);
+  normalAt(x, z, y) {
+    const e = .7, h0 = this.groundAt(x, z, y);
     if (!isFinite(h0)) return [0, 1, 0];
     const ok = v => isFinite(v) && Math.abs(v - h0) < e * 3.2;
     const slope = (a, b) => ok(a) && ok(b) ? (a - b) / (2 * e) : ok(a) ? (a - h0) / e : ok(b) ? (h0 - b) / e : 0;
-    const dx = slope(this.groundAt(x + e, z), this.groundAt(x - e, z)), dz = slope(this.groundAt(x, z + e), this.groundAt(x, z - e));
+    const dx = slope(this.groundAt(x + e, z, y), this.groundAt(x - e, z, y)), dz = slope(this.groundAt(x, z + e, y), this.groundAt(x, z - e, y));
     const l = Math.hypot(dx, 1, dz);
     return [-dx / l, 1 / l, -dz / l];
   }
+  onPlank(x, z) {
+    for (const pk of this.planks || []) { const rx = x - pk.ax, rz = z - pk.az, u = rx * pk.dx + rz * pk.dz; if (u >= 0 && u <= pk.L && Math.abs(rx * pk.dz - rz * pk.dx) <= pk.w / 2) return true; }
+    return (this.plankDiscs || []).some(dk => Math.hypot(x - dk.x, z - dk.z) < dk.r);
+  }
   surfaceAt(x, z) {
+    if (this.planks && this.planks.length && this.onPlank(x, z)) return null;   // the sky planks drive like the road
     for (const p of this.near(x, z)) {
       if (PIECES[p.type].splash && inSplash(p, x, z)) return { type: p.type };
       if (p.type === 'boost' && inRect(p, x, z)) return { type: 'boost', dx: p.sin, dz: p.cos };
@@ -1003,7 +1023,10 @@ class World {
         if (pits.some(p => inRect(p, mx, mz))) continue;
         const lat = (f0 + f1) * (a.E + b.E) / 2, al = Math.abs(lat), w = (a.w + b.w) / 2, s = a.s + 1, hk = hash2(i, k);
         let col;
-        if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : (hk < .5 ? g1 : g2);
+        const nz = (() => { const X = mx / 9, Z = mz / 9, i0 = Math.floor(X), j0 = Math.floor(Z), fx = X - i0, fz = Z - j0, ex = fx * fx * (3 - 2 * fx), ez = fz * fz * (3 - 2 * fz);
+          return (hash2(i0, j0) * (1 - ex) + hash2(i0 + 1, j0) * ex) * (1 - ez) + (hash2(i0, j0 + 1) * (1 - ex) + hash2(i0 + 1, j0 + 1) * ex) * ez; })();
+        const mixc = (c1, c2, f, j) => [0, 1, 2].map(n => (c1[n] + (c2[n] - c1[n]) * f) * (1 + (hk - .5) * j));   // smooth patches with a little grain, not a checkerboard
+        if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : mixc(g1, g2, nz, .06);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
         else if (al > w - 1.4) col = sp >= 0 ? ((Math.floor(s / 4) % 2) ? tube1 : tube2) : a.bankMul > 1 ? ((Math.floor(s / 4) % 2) ? blue : white) : (Math.floor(s / 4) % 2) ? red : white;
         else if (a.surf === 'ice') col = hk < .6 ? ice1 : ice2;
@@ -1014,7 +1037,7 @@ class World {
         else if (a.kick) col = (Math.floor(s / 2) % 2) ? yel : blk;
         else if (a.bouncy) col = bc[(Math.floor(s / 4) + Math.floor((lat + 40) / 5)) % 4];
         else if (a.pin) col = (Math.floor(s / 6) + Math.floor((lat + 90) / 6)) % 2 ? H('#2a1f5a') : H('#3a2a78');
-        else col = asphalt;
+        else col = mixc(asphalt, asphalt, 0, .05 + .04 * nz);
         if (a.pipe && al < w && Math.floor(s / 10) % 2 && al > w * .3 && al < w * .34) col = H('#ff3b4f');
         quad(al > w || a.surf ? Gd : R, A0, B0, B1, A1, col, [0, 1, 0]);
       }
@@ -1072,21 +1095,28 @@ class World {
     const ROCKS = ['#6e6156', '#7b6a5a', '#5c544e', '#857563'], CLIFF = ['#8a6a4a', '#7b5a3c', '#9a7a5a', '#6e6156', '#857563', '#5c544e'];
     // trees of every sort the themes use
     const tree = (dst, x, y, z, s, kind, k) => {
-      const T3 = th.tree, tk = th.trunk;
+      const v = .86 + hash2(k, 71) * .28, T3 = th.tree.map(c => shade(c, v)), tk = shade(th.trunk, .9 + hash2(k, 72) * .2), lean = (hash2(k, 73) - .5) * .08, rot = hash2(k, 74) * 6.28;
+      const at = h => [x + Math.sin(rot) * lean * h, y + h, z + Math.cos(rot) * lean * h];   // a slight lean, each tree its own
       if (kind === 'pine' || kind === 'snowpine') {
-        addTo(dst, 'cyl', M4.TRS(x, y + 1.2 * s, z, 0, .6 * s, 2.4 * s, .6 * s), tk);
-        [[3.4, 4, 3.4], [5, 3, 2.8], [6.4, 1.9, 2.2]].forEach(([h, r, l], j) => {
-          addTo(dst, 'cone', M4.TRS(x, y + h * s, z, 0, r * s, l * s, r * s), T3[j]);
-          if (kind === 'snowpine') addTo(dst, 'cone', M4.TRS(x, y + (h + l * .28) * s, z, 0, r * .62 * s, l * .46 * s, r * .62 * s), '#f4f8fc');
-        });
-      } else if (kind === 'round') {
-        addTo(dst, 'cyl', M4.TRS(x, y + 1.6 * s, z, 0, .55 * s, 3.2 * s, .55 * s), tk);
-        addTo(dst, 'lowsphere', M4.TRS(x, y + 4.4 * s, z, k, 2.9 * s, 2.5 * s, 2.9 * s), T3[k % 3]);
-        addTo(dst, 'lowsphere', M4.TRS(x + .9 * s, y + 5.4 * s, z - .5 * s, k, 2 * s, 1.8 * s, 2 * s), T3[(k + 1) % 3]);
-        addTo(dst, 'lowsphere', M4.TRS(x - 1 * s, y + 4 * s, z + .7 * s, k, 1.8 * s, 1.6 * s, 1.8 * s), T3[(k + 2) % 3]);
+        const H2 = (7 + hash2(k, 75) * 2.5) * s;
+        addTo(dst, 'cyl', M4.chain(M4.T(...at(H2 * .2)), M4.RZ(lean), M4.S(.5 * s, H2 * .4, .5 * s)), tk);
+        for (let j = 0; j < 5; j++) { // five tiers, each a little narrower and turned, so the outline is ragged like a real fir
+          const f = j / 5, r = (2.5 - 1.9 * f) * s * (.92 + hash2(k, j) * .16), hh = (2.4 - .8 * f) * s, [tx, ty, tz] = at(H2 * (.26 + f * .62));
+          addTo(dst, 'cone', M4.TRS(tx, ty, tz, rot + j * 1.3, r, hh, r * (.9 + hash2(j, k) * .2)), j % 2 ? T3[0] : T3[1]);
+          if (kind === 'snowpine') addTo(dst, 'cone', M4.TRS(tx, ty + hh * .22, tz, rot + j * 1.3, r * .7, hh * .55, r * .66), '#f4f8fc');
+        }
+        const [px, py, pz] = at(H2 * 1.02); addTo(dst, 'cone', M4.TRS(px, py, pz, 0, .35 * s, 1.1 * s, .35 * s), T3[2]);
+      } else if (kind === 'round') { // a broadleaf: trunk, two branches and a lumpy canopy
+        const H2 = (3.4 + hash2(k, 75)) * s;
+        addTo(dst, 'cyl', M4.chain(M4.T(...at(H2 / 2)), M4.RZ(lean), M4.S(.5 * s, H2, .5 * s)), tk);
+        for (const sb of [-1, 1]) { const [bx, by, bz] = at(H2 * .75); addTo(dst, 'box', M4.chain(M4.T(bx + Math.cos(rot) * sb * .6 * s, by + .4 * s, bz - Math.sin(rot) * sb * .6 * s), M4.RY(rot), M4.RZ(sb * .7), M4.S(.22 * s, 1.6 * s, .22 * s)), tk); }
+        const [cx, cy, cz] = at(H2 + 1.4 * s);
+        for (let j = 0; j < 7; j++) { const a = j / 7 * 6.28 + rot, r = j ? 1.5 * s : 0, sz = (j ? 1.6 + hash2(k, j) * .6 : 2.3) * s;
+          addTo(dst, 'lowsphere', M4.TRS(cx + Math.cos(a) * r, cy + (j ? (hash2(j, k) - .4) * 1.2 * s : .5 * s), cz + Math.sin(a) * r, a, sz, sz * .82, sz), T3[(j + k) % 3]); }
       } else if (kind === 'poplar') {
-        addTo(dst, 'cyl', M4.TRS(x, y + 1 * s, z, 0, .45 * s, 2 * s, .45 * s), tk);
-        addTo(dst, 'lowsphere', M4.TRS(x, y + 5 * s, z, k, 1.7 * s, 4.4 * s, 1.7 * s), T3[k % 3]);
+        const H2 = (6 + hash2(k, 75) * 2) * s;
+        addTo(dst, 'cyl', M4.chain(M4.T(...at(H2 * .2)), M4.S(.4 * s, H2 * .4, .4 * s)), tk);
+        for (let j = 0; j < 3; j++) { const [tx, ty, tz] = at(H2 * (.42 + j * .22)); addTo(dst, 'lowsphere', M4.TRS(tx, ty, tz, rot + j, (1.6 - j * .35) * s, (2.2 - j * .3) * s, (1.5 - j * .35) * s), T3[j % 3]); }
       } else if (kind === 'cactus') {
         const g = T3[k % 3];
         addTo(dst, 'cyl', M4.TRS(x, y + 2.6 * s, z, 0, .9 * s, 5.2 * s, .9 * s), g); addTo(dst, 'sphere', M4.TRS(x, y + 5.2 * s, z, 0, .45 * s, .45 * s, .45 * s), g);
@@ -1426,6 +1456,66 @@ class World {
         this.statics && this.addStatic(x, z, .4, tr.y - 2, tr.y + 5);
       }
     });
+    // ---- the sky planks: a narrow floating shortcut across a big bend. No rails, a gap to jump, a tight corner,
+    //      then a kicker that throws you off the end and down onto the road far below
+    this.planks = []; this.plankDiscs = []; this.plankKicks = []; this.shortcutSign = null;
+    if (T.shortcut) {
+      const [i0, i1] = T.shortcut, P0 = S[i0], PB = S[i1], W = 3.4;
+      const sA = Math.sign((PB.x - P0.x) * P0.tz - (PB.z - P0.z) * P0.tx) || 1;
+      const A = edge(P0, sA * (P0.E - 2.5));
+      // where the last run ends: back from the landing along the road, high enough that the flight carries you onto it
+      let H = 14, E2, F;
+      for (let it = 0; it < 6; it++) {
+        const D = 33 * Math.sqrt(2 * H / (PH.G * .72)) + 6;
+        E2 = [PB.x - PB.tx * D, PB.y + H, PB.z - PB.tz * D]; F = [E2[0] - PB.tx * 40, 0, E2[2] - PB.tz * 40];
+        const len = Math.hypot(F[0] - A[0], F[2] - A[2]) + 40, yE = Math.max(PB.y + 8, A[1] - .07 * len);
+        const yF = yE + (A[1] - yE) * 40 / len, under = T.info(F[0], F[2]);
+        H = Math.max(yE - PB.y, under && under.al < under.p.E + 4 ? under.p.y + 6 - (yF - (yE - PB.y - H)) + H : 0);
+        E2[1] = PB.y + H;
+      }
+      // the path: a straight across the bend (with a gap), a smooth curve round onto the road's line, then the launch run
+      const d1v = (() => { const l = Math.hypot(F[0] - A[0], F[2] - A[2]); return [(F[0] - A[0]) / l, (F[2] - A[2]) / l]; })(), d2v = [PB.tx, PB.tz];
+      const Gp = [F[0] - d1v[0] * 30, F[2] - d1v[1] * 30], Kp = [F[0] + d2v[0] * 18, F[2] + d2v[1] * 18], pts = [[A[0], A[2]]];
+      const lA = Math.hypot(Gp[0] - A[0], Gp[1] - A[2]); for (let d = 6; d < lA; d += 6) pts.push([A[0] + d1v[0] * d, A[2] + d1v[1] * d]);
+      pts.push(Gp);
+      const m = Math.hypot(Kp[0] - Gp[0], Kp[1] - Gp[1]) * 1.2;
+      for (let k = 1; k <= 16; k++) { const u = k / 16, u2 = u * u, u3 = u2 * u, h1 = 2 * u3 - 3 * u2 + 1, h2 = -2 * u3 + 3 * u2, h3 = u3 - 2 * u2 + u, h4 = u3 - u2;
+        pts.push([h1 * Gp[0] + h2 * Kp[0] + (h3 * d1v[0] + h4 * d2v[0]) * m, h1 * Gp[1] + h2 * Kp[1] + (h3 * d1v[1] + h4 * d2v[1]) * m]); }
+      const Ep = [E2[0], E2[2]]; pts.push(Ep);
+      const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+      const tot = cum[cum.length - 1], yAt = d => A[1] + (E2[1] - A[1]) * d / tot, gap0 = lA * .45, gap1 = gap0 + 10;
+      this.plankKicks = [{ at: gap0, h: 1.2 }, { at: tot, h: 1.8 }];
+      for (let k = 0; k < pts.length - 1; k++) {
+        let d0 = cum[k], d1 = cum[k + 1]; if (d1 <= gap0 || d0 >= gap1) {} else if (d0 < gap0) d1 = gap0; else if (d1 > gap1) d0 = gap1; else continue;
+        const dx = (pts[k + 1][0] - pts[k][0]) / (cum[k + 1] - cum[k]), dz = (pts[k + 1][1] - pts[k][1]) / (cum[k + 1] - cum[k]), o = d0 - cum[k];
+        const last = k === pts.length - 2, end = d1 === gap0 || last;
+        this.planks.push({ ax: pts[k][0] + dx * o, az: pts[k][1] + dz * o, ay: yAt(d0), by: yAt(d1), dx, dz, L: d1 - d0 + (end ? 0 : .35), w: W, d0 });
+        if (k > 0 && !last && d0 > gap1 - .01 && Math.abs(dx * (pts[k][0] - pts[k - 1][0]) + dz * (pts[k][1] - pts[k - 1][1])) < .999 * (cum[k] - cum[k - 1])) this.plankDiscs.push({ x: pts[k][0], z: pts[k][1], y: yAt(cum[k]), r: W / 2 + .2 });
+      }
+      // kickers sit on the last 7m of a run: give them their run's full length so the lip is in the right place
+      this.plankRuns = this.planks.slice();
+      this.planks.forEach((pk, k) => {
+        const yaw = Math.atan2(pk.dx, pk.dz), slope = Math.atan2(pk.by - pk.ay, pk.L), ux2 = pk.dx, uz2 = pk.dz;
+        for (let d = .3; d < pk.L; d += .62) { const y = this.plankAt(pk, d);
+          add('box', M4.chain(M4.T(pk.ax + ux2 * d, y - .07, pk.az + uz2 * d), M4.RY(yaw), M4.RX(-slope), M4.S(W, .14, .5)), (Math.floor(d / .62) % 3) ? '#8a6136' : '#7a5230'); }
+        for (const sg of [-1, 1]) {
+          const ox = uz2 * sg * (W / 2 - .15), oz = -ux2 * sg * (W / 2 - .15);
+          span(d, [pk.ax + ox, pk.ay - .25, pk.az + oz], [pk.ax + ux2 * pk.L + ox, pk.by - .25, pk.az + uz2 * pk.L + oz], 0, .3, .3, '#3a3f4a');
+          span(glow, [pk.ax + ox * 1.05, pk.ay + .02, pk.az + oz * 1.05], [pk.ax + ux2 * pk.L + ox * 1.05, pk.by + .02, pk.az + uz2 * pk.L + oz * 1.05], 0, .06, .12, '#33e6ff');
+        }
+        if (pk.L > 12 || k % 3 === 0) for (const dd of [.5, pk.L - .5]) { const y = this.plankAt(pk, dd);
+          for (const sg of [-1, 1]) { const x = pk.ax + ux2 * dd + uz2 * sg * (W / 2 + .1), z = pk.az + uz2 * dd - ux2 * sg * (W / 2 + .1); add('cyl', M4.TRS(x, y + .8, z, 0, .12, 1.6, .12), '#3a3f4a'); addTo(glow, 'sphere', M4.TRS(x, y + 1.7, z, 0, .28, .28, .28), '#ffd23a'); } }
+        const mid = pk.L / 2, my = this.plankAt(pk, mid), mx = pk.ax + ux2 * mid, mz = pk.az + uz2 * mid, under = T.info(mx, mz);
+        if (pk.L < 12 && k % 4) {} else if (!(under && under.al < under.p.E + 6)) { add('cone', M4.chain(M4.T(mx, my - 7, mz), M4.RX(Math.PI), M4.S(7, 10, 6)), ROCKS[k % 4]); add('cyl', M4.TRS(mx, my - 2.3, mz, yaw, 7.2, .6, 6.2), th.grass[0]);
+          for (const sg of [-1, 1]) add('box', M4.TRS(mx + uz2 * sg * 1.2, my - 1.2, mz - ux2 * sg * 1.2, 0, .08, 2.2, .08), '#2a2d33'); }
+        else for (const sg of [-1, 1]) add('box', M4.TRS(mx + uz2 * sg * 1.9, my - .5, mz - ux2 * sg * 1.9, 0, .06, 1, .06), '#2a2d33');
+      });
+      for (const dk of this.plankDiscs) add('cyl', M4.TRS(dk.x, dk.y - .12, dk.z, 0, dk.r * 2, .24, dk.r * 2), '#7a5230');   // joints in the curve
+      // a big flashing arrow at the turn-off
+      const [sx, sy, sz] = edge(S[Math.max(0, i0 - 18)], sA * (S[i0].E + 3));
+      add('cyl', M4.TRS(sx, sy + 3, sz, 0, .25, 6, .25), '#3a3f4a'); add('box', M4.TRS(sx, sy + 6.2, sz, S[i0].ang, .3, 1.8, 3.4), '#1b1d22');
+      this.shortcutSign = { x: sx, y: sy + 6.2, z: sz, ang: S[i0].ang, sg: sA };
+    }
     // ---- Grand Central: a station hall over the street the express runs down
     this.boards = []; this.clocks = [];
     if (T.street) {
@@ -1791,7 +1881,7 @@ class World {
     }
     // ---- waterfalls pouring off the islands (lots on the lush tracks, none on the neon one)
     {
-      const nWF = { falls: 9, desert: 1, neon: 0, snow: 3 }[TK] ?? 4, used = [];
+      const nWF = { falls: 9, desert: 1, neon: 0, snow: 3, air: 0 }[TK] ?? 4, used = [];
       const okAt = i => { const q = S[i]; return q && !q.gap && !q.pipe && !q.pin && !q.street && q.train < 0 && q.db < 0 && q.spin < 0 && q.roller < 0 && !q.tunnel && !q.bouncy && !q.updraft && Math.abs(q.bank) < .12; };
       for (let tries = 0; this.falls.length < nWF && tries < 800; tries++) {
         const i = 30 + Math.floor(hash2(tries, 77) * (N - 60)), p = S[i], sg = hash2(tries, 78) < .5 ? -1 : 1;
@@ -1973,6 +2063,12 @@ class World {
       GL.draw('box', M4.TRS(x, cr.y + 1.6, z, cr.ang, 4, 2, 20), '#3a3f4a', 1, 0, 4);
       for (const o of [-1.2, 1.2]) GL.draw('box', M4.TRS(x + cr.tx * o + cr.tz * sway * .5, cr.y - 4, z + cr.tz * o - cr.tx * sway * .5, cr.ang, .08, 10, .08), '#1b1d22', 1, 0, 0, false);
       GL.draw('box', M4.TRS(x + cr.tz * sway, cr.y - 10, z - cr.tx * sway, cr.ang + Math.PI / 2, 8, 2.6, 2.5), '#2f6bd1', 1, 0, 4);
+    }
+    if (this.shortcutSign) { // the shortcut sign's chevrons chase towards the planks
+      const sgn = this.shortcutSign, n = 4;
+      for (let k = 0; k < n; k++) { const on = ((t * 4 | 0) % n) === k, o = (k - 1.5) * .7 * sgn.sg;
+        GL.draw('box', M4.chain(M4.T(sgn.x - Math.sin(sgn.ang) * .2 + Math.cos(sgn.ang) * o, sgn.y, sgn.z - Math.cos(sgn.ang) * .2 - Math.sin(sgn.ang) * o), M4.RY(sgn.ang), M4.RZ(sgn.sg * .6), M4.S(.12, .9, .12)), on ? '#33e6ff' : '#1d4a55', 1, on ? 1 : .2, 0, false);
+        GL.draw('box', M4.chain(M4.T(sgn.x - Math.sin(sgn.ang) * .2 + Math.cos(sgn.ang) * o, sgn.y, sgn.z - Math.cos(sgn.ang) * .2 - Math.sin(sgn.ang) * o), M4.RY(sgn.ang), M4.RZ(-sgn.sg * .6), M4.S(.12, .9, .12)), on ? '#33e6ff' : '#1d4a55', 1, on ? 1 : .2, 0, false); }
     }
     for (const f of this.falls || []) { // foam sliding down the waterfalls
       const n = f.big ? 10 : 4, sp = f.big ? 26 : 18;

@@ -16,15 +16,8 @@ const HATS = {
 };
 const SKINS = ['#ffd9b8', '#f1c19a', '#d99f74', '#a8704a', '#6b4128'];
 // where the two seats are in each car: x (driver on the right), y, z, scale
-const SEATS = [
-  { x: .42, y: .02, z: -.35, sc: .6 },  // Sport
-  { x: .44, y: .08, z: -.3, sc: .62 },  // Muscle
-  { x: .38, y: .05, z: -.2, sc: .72 },  // Buggy
-  { x: .45, y: .22, z: .55, sc: .72 },  // Van
-  { x: .45, y: .32, z: -.1, sc: .66 },  // Monster
-  { x: 0, y: -.05, z: -.15, sc: .6, solo: true }, // Formula (co-driver rides on the back)
-  { x: .45, y: .3, z: .55, sc: .72 },   // Ice Cream
-];
+// where the driver sits in each car (from the car models)
+const SEATS = new Proxy([], { get: (t, k) => k === 'length' ? MODELS.length : (typeof k === 'string' && /^\d+$/.test(k) && MODELS[+k] ? MODELS[+k].seat : undefined) });
 
 function drawHat(H, hat, col) {
   const D = (n, m, c, e = 0, mat = 4) => GL.draw(n, M4.mul(H, m), c, 1, e, mat);
@@ -174,7 +167,7 @@ function gunModel(M, type, fl) {
 }
 
 // first person: the inside of your car (dash, dials, wheel and your hands), kept low and thin so you can see out
-const ROOF_Y = [.84, .92, 0, 1.3, 1.3, 0, 1.3];
+const ROOF_Y = new Proxy([], { get: (t, k) => (typeof k === 'string' && MODELS[+k] ? MODELS[+k].roof : 0) });
 // where your eyes are in the driver's seat (car space): always well clear of the bonnet so the road shows
 function cockpitEye(car) {
   const st = SEATS[car.style] || SEATS[0], ez = st.z + .1, sh = shapeAt(car.style || 0, ez + 1.3);
