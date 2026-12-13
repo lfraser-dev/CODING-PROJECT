@@ -287,7 +287,7 @@ const SFX = (() => {
     trainHorn(k = 1) { if (!play('horn_long', .9 * k, .62)) { tone(220, 1.2, 'sawtooth', .06 * k); tone(277, 1.2, 'sawtooth', .05 * k); } else play('horn_long', .6 * k, .5, .02); },
     cheer() { if (!ac) return; noise(1.6, .25, 1400, 0, 'bandpass', .8, crowdBus, 900); whistle(1); },
     horn(style) {
-      if (!play(style === 3 ? 'horn_long' : 'horn', .8)) { tone(392, .35, 'square', .07); tone(494, .35, 'square', .06); }
+      if (!play('horn', .8)) { tone(392, .35, 'square', .07); tone(494, .35, 'square', .06); }
     },
   };
 })();

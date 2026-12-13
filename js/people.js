@@ -19,7 +19,14 @@ const SKINS = ['#ffd9b8', '#f1c19a', '#d99f74', '#a8704a', '#6b4128'];
 // where the driver sits in each car (from the car models)
 const SEATS = new Proxy([], { get: (t, k) => k === 'length' ? MODELS.length : (typeof k === 'string' && /^\d+$/.test(k) && MODELS[+k] ? MODELS[+k].seat : undefined) });
 
-function drawHat(H, hat, col) {
+// how far each hat reaches above the head's centre
+const HAT_TOP = { none: .31, helmet: .57, cap: .65, party: 1.21, cone: 1.3, tophat: 1.05, cowboy: .78, chef: 1.12, viking: .75, crown: .91 };
+function drawHat(H, hat, col, room = Infinity) {
+  const top = HAT_TOP[hat] || .6;
+  if (top > room) { // too tall for the car's roof: shrink it down onto the crown of the head
+    const f = (room - .22) / (top - .22); if (f < .3) return;
+    H = M4.chain(H, M4.T(0, .22, 0), M4.S(f, f, f), M4.T(0, -.22, 0));
+  }
   const D = (n, m, c, e = 0, mat = 4) => GL.draw(n, M4.mul(H, m), c, 1, e, mat);
   switch (hat) {
     case 'helmet': D('sphere', M4.TRS(0, .06, 0, 0, 1.08, 1.02, 1.08), col); D('box', M4.TRS(0, .02, .38, 0, .7, .26, .2), '#1b2230'); D('box', M4.TRS(0, .42, 0, 0, .14, .1, 1), '#ffffff'); break;
@@ -51,7 +58,7 @@ function drawPerson(M, o) {
     GL.draw('sphere', M4.mul(M4.mul(M, H), M4.TRS(s * .21, -.08, .24, 0, .1, .06, .03)), '#ff9a9a', .5, 0, 0);
   }
   GL.draw('box', M4.mul(M4.mul(M, H), M4.TRS(0, -.12, .3, 0, .14, .03, .02)), '#5a2a2a', 1, 0, 0);
-  drawHat(M4.mul(M, H), o.hat, o.col);
+  drawHat(M4.mul(M, H), o.hat, o.col, o.ceil === undefined ? Infinity : o.ceil - hy);
   // arms: shoulder to hand
   const arm = (sx, hand) => {
     const sh = [sx * .3 + wx * .1, .62, wz * .1], d = v3.sub(hand, sh), l = v3.len(d) || .01, m = v3.mul(v3.add(sh, hand), .5);
@@ -80,7 +87,7 @@ function shadeHex(hex, f) { const c = hexRGB(hex); return '#' + c.map(v => Math.
 // where the co-driver sits right now (car-local), given how far they're leaning out
 function coSeat(car) {
   const st = SEATS[car.style] || SEATS[0], L = car.lean || 0;
-  return st.solo ? [0, st.y + .55 + L * .35, st.z - 1.25] : [st.x + L * .85, st.y + L * .35, st.z];
+  return [st.x + L * .85, st.y + L * .35, st.z];
 }
 // the two heads, car-local (used for hit-testing shots)
 function crewHeads(car) {
@@ -94,16 +101,16 @@ function drawCrew(car, base) {
   const seat = (x, y, z) => M4.chain(base, M4.T(x, y, z), M4.S(sc, sc, sc));
   const fp = car === G.follow && G.fpMode;
   if (fp === 'car') drawCockpit(car, base);
-  else drawPerson(seat(-st.x, st.y, st.z), { col: car.color, skin: car.skin || SKINS[car.id % 5], hat: car.hat || 'helmet', wob: ko ? [.35 * Math.sin(G.clock * 3), .3] : [wob[0], wob[1]], arm: ko ? 'rest' : 'wheel', steer: car.steer });
+  else drawPerson(seat(-st.x, st.y, st.z), { col: car.color, skin: car.skin || SKINS[car.id % 5], hat: car.hat || 'helmet', wob: ko ? [.35 * Math.sin(G.clock * 3), .3] : [wob[0], wob[1]], arm: ko ? 'rest' : 'wheel', steer: car.steer, ceil: (st.ceil - st.y) / sc });
   if (ko && !fp) stars(M4.mul(base, M4.T(-st.x, st.y + 1.55 * sc, st.z)));
   // the co-driver: leans out of the window to shoot
-  const L = car.lean || 0, side = st.solo ? 0 : 1, [cx, cy, cz] = coSeat(car);
+  const L = car.lean || 0, side = 1, [cx, cy, cz] = coSeat(car);
   let aim = [.15 * side, .05, 1];
   if (car.aimPt) aim = v3.norm(qrot(qconj(car.q), v3.sub(car.aimPt, v3.add(car.pos, qrot(car.q, [cx, cy + .8, cz])))));
   const M = M4.chain(base, M4.T(cx, cy, cz), M4.RZ(-L * .45 * side), M4.S(sc, sc, sc));
   if (fp === 'gun') return;
   if (fp === 'car') { const e = cockpitEye(car); if (Math.hypot(cx - e[0], cy + 1.3 * sc - e[1], cz - e[2]) < 1.1) return; }   // too close to your eyes (single-seaters): leave them out
-  drawPerson(M, { col: shadeHex(car.color, .75), skin: look.skin2, hat: car.hat2 || 'cap', wob: coko ? [-.3, .35] : [wob[2], wob[3]], arm: L > .25 && car.gun && !coko ? 'gun' : 'rest',
+  drawPerson(M, { col: shadeHex(car.color, .75), skin: look.skin2, hat: car.hat2 || 'cap', ceil: L < .2 ? (st.ceil - cy) / sc : undefined, wob: coko ? [-.3, .35] : [wob[2], wob[3]], arm: L > .25 && car.gun && !coko ? 'gun' : 'rest',
     aim: v3.norm(qrot([0, Math.sin(L * .45 * side / 2), 0, Math.cos(L * .45 * side / 2)], aim)), gun: car.gun ? car.gun.type : 'pistol', flash: (car.flashT || 0) > 0, t: G.clock });
   if (coko) stars(M4.mul(base, M4.T(cx, cy + 1.55 * sc, cz)));
 }

@@ -86,7 +86,7 @@ The garage is looks only. Every car drives exactly the same.
 
 The cars have a proper car-paint finish: a clear coat that reflects the sky and the ground with a horizon line sliding over the curves, a sharp sun glint and a little metallic flake. The bodies are smoothed curves, with flared arches, skirts, door lines, chrome light surrounds and detailed wheels.
 
-- **Cars**: GT Coupe, Muscle, Buggy and Van, plus the Touring car (250), the Rally car (300), the Hypercar (450) and the Formula car (450, your co-driver rides on the back). Every car has a smooth body with proper wheel arches, a glass cabin, headlights and tail lights, and every add-on is fixed to the body all the way along.
+- **Cars**: GT Coupe, Muscle, Buggy and Saloon, plus the Touring car (250), the Rally car (300), the Hypercar (450) and the Supercar (450). Every closed car has a smooth body with proper wheel arches and lined wheel wells, a glass cabin, headlights and tail lights, and every add-on is fixed to the body all the way along. Hats are shrunk to fit under the roof.
 - **Mods**: an accent colour, rims, a livery (racing stripes, flames, checker band, two-tone, race number), a spoiler (lip, ducktail, GT wing, swan-neck wing), aero (front splitter, canards, rear diffuser), a bonnet (vents, carbon, scoop), a roof add-on (fin, scoop, light pod, rack) and exhausts (twin, quad, or flame pops that bang when you lift off at speed). Other players see your mods online, and the AI drivers pick their own.
 - **Look**: paint (or your team colour, or gold), skin tone and a hat for your driver: helmet, cap, party hat, traffic cone, top hat, cowboy hat, chef hat, viking helmet or a crown.
 

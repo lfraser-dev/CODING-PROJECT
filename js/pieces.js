@@ -1097,26 +1097,8 @@ class World {
     const tree = (dst, x, y, z, s, kind, k) => {
       const v = .86 + hash2(k, 71) * .28, T3 = th.tree.map(c => shade(c, v)), tk = shade(th.trunk, .9 + hash2(k, 72) * .2), lean = (hash2(k, 73) - .5) * .08, rot = hash2(k, 74) * 6.28;
       const at = h => [x + Math.sin(rot) * lean * h, y + h, z + Math.cos(rot) * lean * h];   // a slight lean, each tree its own
-      if (kind === 'pine' || kind === 'snowpine') {
-        const H2 = (7 + hash2(k, 75) * 2.5) * s;
-        addTo(dst, 'cyl', M4.chain(M4.T(...at(H2 * .2)), M4.RZ(lean), M4.S(.5 * s, H2 * .4, .5 * s)), tk);
-        for (let j = 0; j < 5; j++) { // five tiers, each a little narrower and turned, so the outline is ragged like a real fir
-          const f = j / 5, r = (2.5 - 1.9 * f) * s * (.92 + hash2(k, j) * .16), hh = (2.4 - .8 * f) * s, [tx, ty, tz] = at(H2 * (.26 + f * .62));
-          addTo(dst, 'cone', M4.TRS(tx, ty, tz, rot + j * 1.3, r, hh, r * (.9 + hash2(j, k) * .2)), j % 2 ? T3[0] : T3[1]);
-          if (kind === 'snowpine') addTo(dst, 'cone', M4.TRS(tx, ty + hh * .22, tz, rot + j * 1.3, r * .7, hh * .55, r * .66), '#f4f8fc');
-        }
-        const [px, py, pz] = at(H2 * 1.02); addTo(dst, 'cone', M4.TRS(px, py, pz, 0, .35 * s, 1.1 * s, .35 * s), T3[2]);
-      } else if (kind === 'round') { // a broadleaf: trunk, two branches and a lumpy canopy
-        const H2 = (3.4 + hash2(k, 75)) * s;
-        addTo(dst, 'cyl', M4.chain(M4.T(...at(H2 / 2)), M4.RZ(lean), M4.S(.5 * s, H2, .5 * s)), tk);
-        for (const sb of [-1, 1]) { const [bx, by, bz] = at(H2 * .75); addTo(dst, 'box', M4.chain(M4.T(bx + Math.cos(rot) * sb * .6 * s, by + .4 * s, bz - Math.sin(rot) * sb * .6 * s), M4.RY(rot), M4.RZ(sb * .7), M4.S(.22 * s, 1.6 * s, .22 * s)), tk); }
-        const [cx, cy, cz] = at(H2 + 1.4 * s);
-        for (let j = 0; j < 7; j++) { const a = j / 7 * 6.28 + rot, r = j ? 1.5 * s : 0, sz = (j ? 1.6 + hash2(k, j) * .6 : 2.3) * s;
-          addTo(dst, 'lowsphere', M4.TRS(cx + Math.cos(a) * r, cy + (j ? (hash2(j, k) - .4) * 1.2 * s : .5 * s), cz + Math.sin(a) * r, a, sz, sz * .82, sz), T3[(j + k) % 3]); }
-      } else if (kind === 'poplar') {
-        const H2 = (6 + hash2(k, 75) * 2) * s;
-        addTo(dst, 'cyl', M4.chain(M4.T(...at(H2 * .2)), M4.S(.4 * s, H2 * .4, .4 * s)), tk);
-        for (let j = 0; j < 3; j++) { const [tx, ty, tz] = at(H2 * (.42 + j * .22)); addTo(dst, 'lowsphere', M4.TRS(tx, ty, tz, rot + j, (1.6 - j * .35) * s, (2.2 - j * .3) * s, (1.5 - j * .35) * s), T3[j % 3]); }
+      if (kind !== 'cactus') { Nature.tree(dst, x, y, z, s, kind, k, th.tree, th.trunk); return; }
+      if (false) {
       } else if (kind === 'cactus') {
         const g = T3[k % 3];
         addTo(dst, 'cyl', M4.TRS(x, y + 2.6 * s, z, 0, .9 * s, 5.2 * s, .9 * s), g); addTo(dst, 'sphere', M4.TRS(x, y + 5.2 * s, z, 0, .45 * s, .45 * s, .45 * s), g);
@@ -1753,13 +1735,14 @@ class World {
     const cx = T.w * CELL / 2, cz = T.h * CELL / 2, R = Math.max(T.w, T.h) * CELL * .75;
     const nearRail = (x, z, r) => T.rail && T.rail.P.some(q => Math.hypot(q[0] - x, q[2] - z) < r);
     const ROCK = ['#6e6156', '#7b5a3c', '#5c544e', '#8a7a6a'];
+    const IOPT = { grass: th.grass, dirt: th.dirt, rock: TK === 'desert' ? ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'] : TK === 'neon' ? ['#3a3550', '#2c2840', '#4a4466', '#35304a'] : TK === 'snow' || TK === 'alpine' ? ['#7d8490', '#959ca8', '#6b717c', '#a7adb8'] : ['#8a7866', '#76695c', '#9a8672', '#655a50', '#83705c'], snow: TK === 'snow' };
     // rocks hanging under the islands
     for (let i = 6; i < N - 6; i += 5) {
       const p = S[i]; if (p.gap || p.spin >= 0 || p.db >= 0 || p.roller >= 0 || hash2(i, 41) < .35) continue;
       const f = (hash2(i, 42) - .5) * 1.3, k = Math.round((f + 1) / 2 * 10), yb = p.y - this.underDepth(i, f, k) + 1.5, lat = f * p.E;
       const len = 6 + hash2(i, 43) * 16, w = 3 + hash2(i, 44) * 5, x = p.x + p.tz * lat, z = p.z - p.tx * lat;
-      add('cone', M4.chain(M4.T(x, yb - len / 2, z), M4.RX(Math.PI), M4.RY(hash2(i, 45) * 6), M4.S(w, len, w * .8)), ROCK[i % 4]);
-      if (hash2(i, 46) < .4) add('cone', M4.chain(M4.T(x + w * .4, yb - len * .3, z + w * .3), M4.RX(Math.PI), M4.S(w * .5, len * .6, w * .5)), ROCK[(i + 1) % 4]);
+      Nature.spike(d, x, yb + 1, z, w * .55, len, i, IOPT.rock);
+      if (hash2(i, 46) < .4) Nature.spike(d, x + w * .4, yb + 1, z + w * .3, w * .3, len * .6, i + 500, IOPT.rock);
     }
     // little floating rocks drifting beside the track
     this.floaters = [];
@@ -1767,9 +1750,8 @@ class World {
       const i = 10 + Math.floor(hash2(k, 51) * (N - 20)), p = S[i], sg = hash2(k, 52) < .5 ? -1 : 1, off = p.E + 22 + hash2(k, 53) * 60;
       const x = p.x + p.tz * sg * off, z = p.z - p.tx * sg * off, y = p.y - 20 + hash2(k, 54) * 40, r = 2 + hash2(k, 55) * 5;
       const inf = T.info(x, z); if ((inf && inf.al < inf.p.E + 14) || nearRail(x, z, 18)) continue;
-      add('cone', M4.chain(M4.T(x, y - r * 1.1, z), M4.RX(Math.PI), M4.S(r * 2, r * 2.4, r * 1.8)), ROCK[k % 4]);
-      add('cyl', M4.TRS(x, y, z, hash2(k, 56) * 3, r * 2.05, .6, r * 1.85), th.grass[k % 2]);
-      if (r > 4) add('cone', M4.TRS(x + r * .2, y + r * .6, z, 0, r * .5, r * 1.2, r * .5), th.tree[k % 3]);
+      Nature.island(d, x, y, z, r * 1.1, 200 + k, IOPT);
+      if (r > 3.5) tree(d, x + r * .2, y + .2, z, r * .09, (th.trees || ['round'])[k % (th.trees || ['round']).length], k + 300);
     }
     // big islands in the distance: craggy rock bellies in layers, lumpy grassy tops, and something living on each one
     const cl = mk();
@@ -1780,36 +1762,18 @@ class World {
       const rk = k => ROCK[(i + k) % 4];
       let kind = Math.floor(H(i, 0) * 7);
       if (TK === 'desert') { // a red-rock mesa instead: banded walls, a flat sandy top and cacti
-        const bands = ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'], hgt = sz * 1.6;
-        for (let k = 0; k < 6; k++) add('cyl', M4.TRS(x, y - hgt * (k + .5) / 6, z, H(i, k), sz * (1.9 - k * .14) * (1 + H(i, k + 3) * .06), hgt / 6 + .2, sz * (1.8 - k * .14)), bands[k % 4]);
-        add('cone', M4.chain(M4.T(x, y - hgt - sz * .6, z), M4.RX(Math.PI), M4.S(sz * 1.1, sz * 1.2, sz)), bands[2]);
-        add('cyl', M4.TRS(x, y + .5, z, 0, sz * 1.92, 1, sz * 1.82), th.grass[0]);
-        for (let k = 0; k < 5; k++) { const a = H(i, k + 50) * 6.28, r = sz * Math.sqrt(H(i, k + 51)) * .7; tree(d, x + Math.cos(a) * r, y + 1, z + Math.sin(a) * r, sz * .05, 'cactus', i + k); }
+        Nature.island(d, x, y, z, sz, i + 1, { grass: ['#e0bf78', '#d4a95e'], dirt: ['#c4703c', '#b0602f'], rock: IOPT.rock, depth: 2.4 });
+        for (let k = 0; k < 5; k++) { const a = H(i, k + 50) * 6.28, r = sz * Math.sqrt(H(i, k + 51)) * .7; tree(d, x + Math.cos(a) * r, y + .3, z + Math.sin(a) * r, sz * .05, 'cactus', i + k); }
         return;
       }
       if (TK === 'farm') kind = [1, 2, 7, 7, 1][i % 5];
       if (TK === 'castle' && i === 0) kind = 8;
       if (TK === 'wind') kind = 9;
       if (TK === 'alpine') kind = 10;
-      // the rocky underside: a big craggy cone, lumpy boulders round it and a few long spikes hanging off
-      add('cone', M4.chain(M4.T(x, y - sz * 1.25, z), M4.RX(Math.PI), M4.RY(H(i, 1) * 6), M4.S(sz * 2.05, sz * 2.5, sz * 1.9)), rk(0));
-      for (let k = 0; k < 6; k++) {
-        const a = k / 6 * 6.28 + H(i, k + 2), r = sz * (.55 + H(i, k + 3) * .35);
-        add('lowsphere', M4.TRS(x + Math.cos(a) * r, y - sz * (.35 + H(i, k + 4) * .35), z + Math.sin(a) * r, a, sz * (.5 + H(i, k + 5) * .25), sz * (.32 + H(i, k + 6) * .2), sz * (.45 + H(i, k + 7) * .25)), rk(k));
-      }
-      for (let k = 0; k < 4; k++) { const a = H(i, k + 20) * 6.28, r = sz * H(i, k + 21) * .6, l = sz * (1.4 + H(i, k + 22) * 1.6);
-        add('cone', M4.chain(M4.T(x + Math.cos(a) * r, y - sz * .9 - l / 2, z + Math.sin(a) * r), M4.RX(Math.PI), M4.S(sz * .45, l, sz * .4)), rk(k + 1)); }
-      add('cyl', M4.TRS(x, y - sz * .14, z, 0, sz * 2.02, sz * .28, sz * 1.92), th.dirt[0]);                // earth band under the turf
-      add('cyl', M4.TRS(x, y - sz * .34, z, 0, sz * 1.9, sz * .14, sz * 1.8), th.dirt[1]);
-      // a lumpy grass top: a few overlapping discs and soft mounds instead of one flat circle
-      for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28 + H(i, 30), r = k ? sz * .45 : 0;
-        add('cyl', M4.TRS(x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0, sz * (k ? 1.25 : 1.85), 1.4, sz * (k ? 1.15 : 1.75)), th.grass[k % 2]); }
-      for (let k = 0; k < 3; k++) { const a = H(i, k + 31) * 6.28, r = sz * H(i, k + 32) * .6;
-        add('lowsphere', M4.TRS(x + Math.cos(a) * r, y + .4, z + Math.sin(a) * r, 0, sz * (.35 + H(i, k + 33) * .3), sz * (.12 + H(i, k + 34) * .14), sz * (.35 + H(i, k + 35) * .3)), th.grass[(k + 1) % 2]); }
-      for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28 + H(i, k + 40), r = sz * .93;                // roots dangling over the edge
-        add('cyl', M4.TRS(x + Math.cos(a) * r, y - sz * .45 - H(i, k) * sz * .4, z + Math.sin(a) * r * .95, 0, .35, sz * (.6 + H(i, k + 41) * .8), .35), k % 2 ? '#3f6b2e' : '#5a4632'); }
+      // the island itself: lumpy turf, an earth band, and a layered rock underside hanging in jagged points
+      Nature.island(d, x, y, z, sz, i + 1, IOPT);
       // trees: round ones and pointy ones
-      const nt = kind === 0 ? 14 : kind === 7 || kind === 8 ? 3 : 6, kinds = th.trees || ['pine'];
+      const nt = kind === 0 ? 18 : kind === 7 || kind === 8 ? 4 : 10, kinds = th.trees || ['pine'];
       for (let k = 0; k < nt; k++) {
         const a = H(i, k + 50) * 6.28, r = sz * Math.sqrt(H(i, k + 51)) * .78, ts = sz * (.06 + H(i, k + 52) * .05) / 2;
         tree(d, x + Math.cos(a) * r, y, z + Math.sin(a) * r, ts, kinds[k % kinds.length], i * 7 + k);
@@ -1868,8 +1832,8 @@ class World {
         for (let k = 0; k < 3; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(wx + Math.cos(wa) * 2, y - 3 + k * 1.2, wz + Math.sin(wa) * 2, 0, ww * (.5 + k * .15), ww * .3, ww * .45), '#ffffff');
       }
       // little rocks floating round it
-      for (let k = 0; k < 4; k++) { const a = H(i, k + 90) * 6.28, r = sz * (2.3 + H(i, k + 91)), ry = y + (H(i, k + 92) - .6) * sz * 1.5, rs = sz * (.12 + H(i, k + 93) * .12);
-        add('cone', M4.chain(M4.T(x + Math.cos(a) * r, ry - rs * .7, z + Math.sin(a) * r), M4.RX(Math.PI), M4.S(rs * 2, rs * 2.2, rs * 1.8)), rk(k)); add('cyl', M4.TRS(x + Math.cos(a) * r, ry + rs * .3, z + Math.sin(a) * r, 0, rs * 2.05, rs * .3, rs * 1.85), th.grass[k % 2]); }
+      for (let k = 0; k < 3; k++) { const a = H(i, k + 90) * 6.28, r = sz * (2.3 + H(i, k + 91)), ry = y + (H(i, k + 92) - .6) * sz * 1.5, rs = sz * (.12 + H(i, k + 93) * .12);
+        Nature.island(d, x + Math.cos(a) * r, ry, z + Math.sin(a) * r, rs, i * 11 + k + 3, IOPT); }
     };
     for (let i = 0; i < 26; i++) {
       const a = i / 26 * Math.PI * 2 + hash2(i, 1) * .5, far = i % 3 === 0, rr = R + (far ? 320 : 70) + hash2(i, 2) * 200;
