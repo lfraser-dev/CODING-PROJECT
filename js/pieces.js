@@ -452,6 +452,11 @@ class World {
       const b = this.boulderAt(k, t + ahead);
       if (b && Math.hypot(b.x - x, b.z - z) < b.r + 2.5) return 'SQUASHED';
     }
+    for (let k = 0; k < (this.flows || []).length; k++) { // a lava surge across the road
+      const fl = this.flows[k], al = (x - fl.x) * fl.tx + (z - fl.z) * fl.tz; if (Math.abs(al) > 4.6) continue;
+      const lt = ((x - fl.x) * fl.tz - (z - fl.z) * fl.tx) * fl.side, c = this.track.flowAt(k, t + ahead), front = -fl.E - 1 + c * (fl.E * 2 + 2);
+      if (c > .05 && -lt < front + (ahead ? 1.5 : 0) && Math.abs(y - fl.y) < 4) return 'MELTED';   // lt measured from the side it pours in from
+    }
     if (ahead) {
       for (let k = 0; k < (this.gates || []).length; k++) { const g = this.gates[k], al = (x - g.x) * g.tx + (z - g.z) * g.tz, lt = (x - g.x) * g.tz - (z - g.z) * g.tx;
         if (Math.abs(al) < 3 && Math.abs(lt) < g.E + 1 && Math.abs(y - g.y) < 6 && this.track.portAt(k, t + ahead) < .45) return 'PORTCULLISED'; }
@@ -625,7 +630,7 @@ class World {
   }
   // catapult k's shot at time t: u = time since it threw, F = flight time, tg = where it lands
   catShot(k, t) {
-    const c = this.cats[k], F = 1.9, tt = Math.max(0, t) + c.ph, n = Math.floor(tt / c.per), u = t < 0 ? 99 : tt - n * c.per;
+    const c = this.cats[k], F = c.F || 1.9, tt = Math.max(0, t) + c.ph, n = Math.floor(tt / c.per), u = t < 0 ? 99 : tt - n * c.per;
     return { u, F, n, tg: c.tg[n % c.tg.length], per: c.per };
   }
   interact(car, t, dt, fx) {
@@ -666,7 +671,7 @@ class World {
     if (this.track.fords && Math.hypot(car.vel[0], car.vel[2]) > 7 && Math.random() < dt * 14) { const inf = this.track.info(car.x, car.z); if (inf && inf.p.ford) fx && fx('splash', null, car); }
     if (this.gusts && this.gusts.length) { // crosswind on the exposed stretches
       const inf = this.track.info(car.x, car.z);
-      if (inf && inf.p.gust && inf.al < inf.p.E + 2) { const g = this.track.gustAt(inf.s, t) * 11 * (car.contacts ? 1 : .6); car.vel[0] += inf.p.tz * g * dt; car.vel[2] -= inf.p.tx * g * dt; }
+      if (inf && inf.p.gust && inf.al < inf.p.E + 2) { const g = this.track.gustAt(inf.s, t) * 19 * (car.contacts ? 1 : .85); car.vel[0] += inf.p.tz * g * dt; car.vel[2] -= inf.p.tx * g * dt; }
     }
     const kb = (car.kb || 1) * 1.45;   // balance pass: knock-back traps hit a lot harder
     for (let k = 0; k < this.track.boulders.length; k++) {
@@ -1856,6 +1861,44 @@ class World {
       for (const dz of [-3.05, 3.05]) add('box', M4.TRS(p.x + p.tx * dz * 1.01, p.y + 13, p.z + p.tz * dz * 1.01, p.ang, 1.2, 2.2, .1), '#ffd23a');
       return { x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, E: p.E, ang: p.ang };
     });
+    // ---- Mount Kaboom: the volcano itself, a jagged cone of basalt with lava running down it and a glowing crater
+    if (T.volcano) {
+      const V = T.volcano, Rb = 200, Rc = 34, y0 = V.base, yT = V.y, K = 56, NR = 14, tri = (dst, a, b, c, col) => {
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; n = n.map(q => q / l);
+        if (n[1] < 0 && dst !== 'x') { const t2 = b; b = c; c = t2; n = n.map(q => -q); }
+        for (const p of [a, b, c]) { dst.p.push(...p); dst.n.push(...n); dst.c.push(...col); } };
+      const ring = j => { const t = j / NR, r = Rc + (Rb - Rc) * Math.pow(1 - t, 1.7), out = [];
+        for (let k = 0; k < K; k++) { const a = k / K * Math.PI * 2, rr = r * (1 + (hash2(k * 3 + 1, j * 7 + 2) - .5) * .14 * (1 - t * .5)); out.push([V.x + Math.cos(a) * rr, y0 + (yT - y0) * t + (hash2(k, j + 40) - .5) * 4 * (1 - t), V.z + Math.sin(a) * rr]); }
+        return out; };
+      const R = []; for (let j = 0; j <= NR; j++) R.push(ring(j));
+      const rockC = (j, k) => { const t = j / NR, h = hash2(k, j * 13), b = [.17 + t * .1, .14 + t * .085, .13 + t * .08]; return b.map(v => v * (.8 + h * .4)); };
+      for (let j = 0; j < NR; j++) for (let k = 0; k < K; k++) { const a = R[j][k], b = R[j][(k + 1) % K], c = R[j + 1][(k + 1) % K], e = R[j + 1][k];
+        tri(d, a, c, b, rockC(j, k)); tri(d, a, e, c, rockC(j, k + 1)); }
+      const cr = []; for (let k = 0; k < K; k++) { const a = k / K * Math.PI * 2; cr.push([V.x + Math.cos(a) * Rc * .55, yT - 14, V.z + Math.sin(a) * Rc * .55]); }   // the crater: a bowl inside the rim
+      for (let k = 0; k < K; k++) { const a = R[NR][k], b = R[NR][(k + 1) % K], c = cr[(k + 1) % K], e = cr[k]; const col = [.12, .09, .08];
+        for (const [P, Q, W2] of [[a, b, c], [a, c, e]]) { const u = [Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]], v = [W2[0] - P[0], W2[1] - P[1], W2[2] - P[2]]; let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; n = n.map(q => q / l);
+          for (const [p1, p2, p3, nn] of [[P, Q, W2, n], [P, W2, Q, n.map(q => -q)]]) for (const p of [p1, p2, p3]) { d.p.push(...p); d.n.push(...nn); d.c.push(...col); } } }
+      addTo(glow, 'cyl', M4.TRS(V.x, yT - 13.5, V.z, 0, Rc * 1.15, .6, Rc * 1.15), '#ff5a12');   // the lava lake in the crater
+      for (let r = 0; r < 7; r++) { const a0 = r * .9 + .4; let prev = null;   // lava rivulets running down the cone
+        for (let j = NR; j >= 3; j--) { const k = Math.round(a0 / (Math.PI * 2) * K + Math.sin(j * .7 + r) * 1.5 + K) % K, p = R[j][k], q = [V.x + (p[0] - V.x) * 1.012, p[1] + .3, V.z + (p[2] - V.z) * 1.012];
+          if (prev) span(glow, prev, q, 0, .5, 2.4 * (1 - j / NR * .4), j > NR - 4 ? '#ffb52a' : '#ff5a12'); prev = q; } }
+      Nature.island(d, V.x, y0 + 2, V.z, Rb * 1.03, 404, { grass: th.grass, dirt: th.dirt, rock: ['#3a302c', '#2c2522', '#453a35', '#332a27'], depth: .9, bare: true });
+      this.volc = V;
+    }
+    // ---- lava rivers crossing the road: a glowing channel either side (pouring off the island edge), the surge itself is drawn live
+    this.flows = (T.flows || []).map(fl => {
+      const p = S[fl.i], sg = fl.side;
+      for (const s2 of [-1, 1]) { const far = s2 === sg ? 42 : 16, [x0, y0, z0] = edge(p, s2 * (p.E + .5)), [x1, y1, z1] = edge(p, s2 * (p.E + far));
+        span(glow, [x0, y0 + .05, z0], [x1, y1 + .05 + (s2 === sg ? 6 : 0), z1], 0, .25, 8, '#ff5a12');
+        span(glow, [x0, y0 + .12, z0], [x1, y1 + .12 + (s2 === sg ? 6 : 0), z1], 0, .1, 3, '#ffc23a');
+        for (let k = 0; k < 8; k++) { const u = (k + .5) / 8, o = (k % 2 ? 1 : -1) * (5 + hash2(k, s2) * 1.5), xx = x0 + (x1 - x0) * u + p.tx * o, zz = z0 + (z1 - z0) * u + p.tz * o;   // black crust banks
+          Nature.blob(d, xx, y0 + (y1 - y0) * u + .2, zz, 1.4, .7, 1.2, k * 5 + s2, [.2, .17, .16], [.12, .1, .1], .4); }
+        if (s2 !== sg) add('box', M4.TRS(x1 + p.tz * s2 * 1, y1 - 60, z1 - p.tx * s2 * 1, p.ang, 8, 120, 1.5), '#ff7a1a');   // a lavafall off the island edge
+        const [hx, hy, hz] = edge(p, s2 * (p.w + 2.5)); add('cyl', M4.TRS(hx - p.tx * 12, hy + 1.2, hz - p.tz * 12, 0, .12, 2.4, .12), '#9aa3b2'); add('box', M4.TRS(hx - p.tx * 12, hy + 2.7, hz - p.tz * 12, p.ang, 1.6, 1.2, .08), '#ff3b1f');   // warning signs
+      }
+      return { x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, E: p.E, ang: p.ang, side: sg };
+    });
     // ---- catapults on the verges, each with a handful of spots on the road it lobs boulders at
     this.cats = (T.catapults || []).map((ct, k) => {
       const p = S[ct.i], sg = ct.side, [cx, cy, cz] = edge(p, sg * (p.court ? p.E - 2.9 : p.E + 4.2)), dx = -sg * p.tz, dz = sg * p.tx, yaw = Math.atan2(-dz, dx);
@@ -1871,6 +1914,11 @@ class World {
       for (const [di, lf] of [[5, .45], [11, -.3], [8, 0], [14, -.5], [3, .2], [10, .35]]) { const q = S[Math.min(N - 1, ct.i + di)], [x, y, z] = edge(q, lf * q.w); tg.push([x, y, z]); }
       return { x: cx, y: cy, z: cz, yaw, C, rel: L(2.3, 9.4, 0), tg, per: ct.per, ph: ct.ph };
     });
+    if (T.volcano) for (const bm of T.bombs) { // the volcano's lava bombs: thrown from the crater, long high arcs
+      const V = T.volcano, tg = [];
+      for (const [di, lf] of [[4, .4], [9, -.35], [6, 0], [12, -.5], [2, .15], [8, .45]]) { const q = S[Math.min(N - 1, bm.i + di)], [x, y, z] = edge(q, lf * q.w); tg.push([x, y, z]); }
+      this.cats.push({ vent: 1, rel: [V.x, V.y + 4, V.z], tg, per: bm.per, ph: bm.ph, F: 3.2, H: 55 });
+    }
     // ---- wind turbines straddling the road: the tower on the verge, the blades sweeping down across the near half of the road
     this.turbines = [];
     for (const tb of T.turbines || []) {
@@ -1948,7 +1996,7 @@ class World {
     const cx = T.w * CELL / 2, cz = T.h * CELL / 2, R = Math.max(T.w, T.h) * CELL * .75;
     const nearRail = (x, z, r) => T.rail && T.rail.P.some(q => Math.hypot(q[0] - x, q[2] - z) < r);
     const ROCK = ['#6e6156', '#7b5a3c', '#5c544e', '#8a7a6a'];
-    const IOPT = { grass: th.grass, dirt: th.dirt, rock: TK === 'desert' ? ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'] : TK === 'neon' ? ['#3a3550', '#2c2840', '#4a4466', '#35304a'] : TK === 'snow' || TK === 'alpine' ? ['#7d8490', '#959ca8', '#6b717c', '#a7adb8'] : ['#8a7866', '#76695c', '#9a8672', '#655a50', '#83705c'], snow: TK === 'snow' };
+    const IOPT = { grass: th.grass, dirt: th.dirt, rock: TK === 'desert' ? ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'] : TK === 'volcano' ? ['#3a302c', '#2c2522', '#453a35', '#332a27'] : TK === 'neon' ? ['#3a3550', '#2c2840', '#4a4466', '#35304a'] : TK === 'snow' || TK === 'alpine' ? ['#7d8490', '#959ca8', '#6b717c', '#a7adb8'] : ['#8a7866', '#76695c', '#9a8672', '#655a50', '#83705c'], snow: TK === 'snow' };
     if (T.spire) { // the colossal rock spire the road corkscrews down, with a crown of trees on top
       const [sx, sz] = T.spire, top = S[0].y + 34, R0 = 58;
       Nature.island(d, sx, top, sz, R0, 77, Object.assign({}, IOPT, { depth: 5.2, K: 56 }));
@@ -2363,6 +2411,17 @@ class World {
       const q = this.track.S[Math.round(tb.a + (tb.end - tb.a) * (.12 + k * .14))], on = ((t * 5 | 0) - k) % 6 === 0 || ((t * 5 | 0) - k - 1) % 6 === 0;
       for (const sg of [-1, 1]) GL.draw('box', M4.chain(M4.T(q.x + q.tz * sg * .9, q.y + .06, q.z - q.tx * sg * .9), M4.RY(q.ang - sg * .7), M4.S(.7, .06, 3)), on ? '#ffd23a' : '#4a2a6a', 1, on ? 1 : .2, 0, false);
     }
+    for (let k = 0; k < (this.flows || []).length; k++) { // a lava surge pouring across the road from one side
+      const fl = this.flows[k], c = this.track.flowAt(k, t); if (c <= 0) continue;
+      const wdt = (fl.E * 2 + 2) * c, lc = fl.side * (fl.E + 1 - wdt / 2), x = fl.x + fl.tz * lc, z = fl.z - fl.tx * lc;
+      GL.draw('box', M4.TRS(x, fl.y + .3, z, fl.ang, wdt, .7, 8), '#ff5a12', 1, .95, 0, false);
+      GL.draw('box', M4.TRS(x, fl.y + .68, z, fl.ang, wdt * .9, .06, 4), '#ffc23a', 1, 1, 0, false);
+      const fx2 = fl.x + fl.tz * fl.side * (fl.E + 1 - wdt), fz2 = fl.z - fl.tx * fl.side * (fl.E + 1 - wdt);   // the bubbling front edge
+      for (let j = -2; j <= 2; j++) GL.draw('lowsphere', M4.TRS(fx2 + fl.tx * j * 1.6, fl.y + .3 + Math.abs(Math.sin(t * 6 + j)) * .4, fz2 + fl.tz * j * 1.6, j, 1.4, .9, 1.4), '#ff7a1a', 1, .9, 0, false);
+    }
+    if (this.volc) { const V = this.volc; for (let j = 0; j < 9; j++) { const u = ((t * .08 + j / 9) % 1), r = 14 + u * 70;   // the ash plume
+      GL.draw('lowsphere', M4.TRS(V.x + Math.sin(j * 2.3) * u * 30 + u * u * 60, V.y + u * 160, V.z + Math.cos(j * 1.7) * u * 30, j, r, r * .8, r), j % 3 ? '#4a403c' : '#5a4e48', .55 * (1 - u), 0, 0, false); }
+      GL.draw('sphere', M4.TRS(V.x, V.y - 8, V.z, 0, 30, 10, 30), '#ff6a1a', .35 + .1 * Math.sin(t * 3), 1, 0, false); }   // glow over the crater
     for (let k = 0; k < (this.gates || []).length; k++) { // portcullis: an iron grid that winds up into the arch and slams down
       const g = this.gates[k], o = this.track.portAt(k, t), yb = g.y + .1 + o * 8.6, n = Math.round(g.E * 2 / 1.7), G = M4.chain(M4.T(g.x, 0, g.z), M4.RY(g.ang));
       for (let j = 0; j <= n; j++) { const lx = -g.E + j * g.E * 2 / n;
@@ -2373,6 +2432,23 @@ class World {
     }
     for (let k = 0; k < (this.cats || []).length; k++) { // catapults: the arm, the boulder in flight, and where it'll land
       const c = this.cats[k], sh = this.catShot(k, t), u = sh.u, per = sh.per;
+      if (c.vent) { // a lava bomb from the crater, and the scorch where it'll hit
+        const tg = sh.tg;
+        if (u < sh.F) { const f = u / sh.F, x = c.rel[0] + (tg[0] - c.rel[0]) * f, z = c.rel[2] + (tg[2] - c.rel[2]) * f, y = c.rel[1] + (tg[1] + 1.2 - c.rel[1]) * f + 4 * c.H * f * (1 - f);
+          GL.draw('lowsphere', M4.chain(M4.T(x, y, z), M4.RX(u * 5), M4.S(2.8, 2.6, 2.8)), '#ff6a1a', 1, .9, 0, false);
+          GL.draw('lowsphere', M4.TRS(x, y, z, u, 3.3, 3, 3.3), '#3a2a24', .55, 0, 0, false);
+          for (let j = 1; j < 4; j++) { const f2 = Math.max(0, f - j * .025), x2 = c.rel[0] + (tg[0] - c.rel[0]) * f2, z2 = c.rel[2] + (tg[2] - c.rel[2]) * f2, y2 = c.rel[1] + (tg[1] + 1.2 - c.rel[1]) * f2 + 4 * c.H * f2 * (1 - f2);
+            GL.draw('lowsphere', M4.TRS(x2, y2, z2, j, 2 + j, 2 + j, 2 + j), '#55463f', .35 - j * .08, 0, 0, false); }   // smoke trail
+          const pulse = .5 + .5 * Math.sin(t * (8 + f * 16)), rr = 4.3 * (1.25 - f * .25);
+          for (let j = 0; j < 12; j++) { const an = j / 12 * Math.PI * 2; GL.draw('box', M4.chain(M4.T(tg[0] + Math.cos(an) * rr, tg[1] + .12, tg[2] + Math.sin(an) * rr), M4.RY(-an), M4.S(.35, .08, 2.3)), '#ff2a2a', .9, .6 + pulse * .4, 0, false); }
+          GL.draw('cyl', M4.TRS(tg[0], tg[1] + .08, tg[2], 0, rr * 2, .04, rr * 2), '#ff2a2a', .22 + pulse * .15, .5, 0, false);
+        } else if (u < sh.F + 1.4) { const v = (u - sh.F) / 1.4;
+          for (let j = 0; j < 8; j++) { const an = j * .8 + k, sp = 5 + (j % 3) * 3; GL.draw('lowsphere', M4.TRS(tg[0] + Math.cos(an) * sp * v, tg[1] + .5 + 8 * v * (1 - v) * (1 + j % 2), tg[2] + Math.sin(an) * sp * v, j, .9, .8, .9), j % 2 ? '#ffb52a' : '#ff5a12', 1, 1 - v * .7, 0, false); }
+          GL.draw('lowsphere', M4.TRS(tg[0], tg[1] + 1 + v * 3, tg[2], 0, 4 + v * 8, 2 + v * 4, 4 + v * 8), '#4a3c36', .5 * (1 - v), .05, 0, false);
+          GL.draw('cyl', M4.TRS(tg[0], tg[1] + .06, tg[2], 0, 6, .04, 6), '#ff6a1a', .7 * (1 - v), 1, 0, false);   // a burning splat
+        }
+        continue;
+      }
       const a = u > per - .22 ? 3.6 - (u - (per - .22)) / .22 * 2.35 : u < 1.2 ? 1.25 : u < per - 1.1 ? 1.25 + (u - 1.2) / (per - 2.3) * 2.35 : 3.6;
       const A = M4.mul(c.C, M4.chain(M4.T(.3, 3.9, 0), M4.RZ(a)));
       GL.draw('box', M4.mul(A, M4.TRS(2.1, 0, 0, 0, 7.2, .45, .45)), '#8a5c34', 1, 0, 0);

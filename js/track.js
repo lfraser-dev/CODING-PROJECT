@@ -27,6 +27,7 @@ const THEMES = {
   air: { grass: ['#5a9e48', '#68aa52'], lip: '#4c843c', tree: ['#2c6b3a', '#377a43', '#468a4c'], trees: ['pine', 'round', 'poplar'], prop: 'flags', sky: ['#2c7ad6', '#d2ecff'] },
   rail: { grass: ['#7aa65a', '#83af62'], lip: '#6a9450', dirt: ['#6b5a4a', '#4b3f33'], trees: ['pine', 'round'], prop: 'signals' },
   neon: { night: 1, sky: ['#070424', '#34186a'], sun: [.62, .58, .95], grass: ['#1a1636', '#211c42'], lip: '#2c2558', dirt: ['#2c2840', '#1d1a30'], tree: ['#2a1f5a', '#33246a', '#1f6a7a'], trunk: '#2a2440', trees: ['round'], prop: 'neon', rail: '#33e6ff' },
+  volcano: { grass: ['#3d3532', '#463c38'], lip: '#2f2826', dirt: ['#2c2422', '#1e1817'], tree: ['#3a3328', '#433a2e', '#2f2a22'], trunk: '#1c1512', trees: ['pine'], prop: 'rocks', sky: ['#3b2228', '#e3925e'], sun: [1.12, .82, .62], rail: '#ff6a1f' },
   wind: { grass: ['#86ad58', '#93b862'], lip: '#6f9447', tree: ['#4f8238', '#5c8f3f', '#436f31'], trees: ['poplar', 'round'], prop: 'windmills' },
 };
 const TRACKS = [
@@ -45,11 +46,12 @@ const TRACKS = [
     sections: [['roller', .2, 0], ['ice', .42, .57], ['spin', .62, 0], ['wallride', .76, .82]],
   },
   {
-    name: 'The Big Drop', theme: 'air', desc: 'Two laps of a corkscrew down the outside of a colossal rock spire, from the clouds to the bottom. No ramps: the road just ends at the edge and you drop to the level below. Rockfalls come rolling down behind you, and halfway down the road burrows through the rock.',
-    pts: [[260.0,182.0,175.0,20],[285.8,182.1,173.8,20],[310.3,190.2,172.6,20],[331.2,205.4,171.4,20],[346.9,226.0,170.2,20],[356.2,250.1,169.1,20],[358.9,275.8,167.9,20],[354.7,301.3,166.7,20],[344.4,325.0,165.5,20],[328.6,345.5,164.3,20],[308.4,361.6,163.1,20],[285.0,372.7,161.9,20],[259.7,378.3,160.8,20],[233.8,378.1,159.6,20],[208.6,372.5,158.4,20],[185.0,361.7,157.2,20],[164.2,346.4,156.0,20],[146.9,327.1,154.8,20],[133.7,304.8,153.6,20],[125.1,280.4,152.4,20],[121.2,254.8,151.2,20],[122.2,228.9,150.1,20],[128.0,203.7,148.9,20],[138.1,179.9,147.7,20],[152.4,158.3,146.5,20],[170.3,139.5,145.3,20],[191.0,124.0,144.1,20],[214.1,112.3,142.9,20],[238.9,104.6,141.8,20],[264.6,101.3,140.6,20],[290.4,102.0,139.4,20],[315.9,106.9,138.2,20],[340.2,115.8,137.0,20],[362.8,128.4,135.8,20],[383.2,144.4,134.6,20],[400.9,163.3,133.4,20],[415.5,184.7,132.2,20],[426.8,208.0,131.1,20],[434.5,232.8,129.9,20],[438.5,258.4,128.7,20],[438.7,284.3,127.5,20],[435.1,309.9,126.3,20],[428.1,334.9,125.1,20],[417.5,358.5,123.9,20],[403.7,380.5,122.8,20],[387.1,400.3,121.6,20],[367.8,417.7,120.4,20],[346.4,432.3,119.2,20],[323.3,443.9,118.0,20],[298.8,452.3,116.8,20],[273.4,457.4,115.6,20],[247.5,459.1,114.4,20],[221.6,457.5,113.2,20],[196.2,452.5,112.1,20],[171.6,444.4,110.9,20],[148.3,433.1,109.7,20],[126.5,419.1,108.5,20],[106.6,402.4,107.3,20],[89.0,383.4,106.1,20],[73.9,362.4,104.9,20],[61.4,339.7,103.8,20],[51.8,315.6,102.6,20],[45.1,290.5,101.4,20],[41.5,264.9,100.2,20],[40.9,239.0,99.0,20],[43.4,213.2,97.8,20],[48.9,187.9,96.6,20],[57.3,163.3,95.4,20],[68.5,140.0,94.2,20],[82.3,118.0,93.1,20],[98.5,97.8,91.9,20],[116.9,79.5,90.7,20],[137.2,63.4,89.5,20],[159.2,49.7,88.3,20],[182.5,38.5,87.1,20],[207.0,30.0,85.9,20],[232.3,24.2,84.8,20],[258.0,21.1,83.6,20],[283.9,20.9,82.4,20],[309.7,23.8,81.2,20],[335.1,28.9,80.0,20]],
-    spire: [260, 260],
-    jumps: [[.12, 9, .25], [.27, 10, .25], [.4, 9, .25], [.58, 11, .25], [.72, 10, .25], [.87, 12, .25]],
-    sections: [['boulder', .17, .25], ['tunnel', .47, .53], ['boulder', .76, .85]],
+    name: 'Mount Kaboom', theme: 'volcano', desc: 'Hairpin switchbacks down the side of an erupting volcano. The crater lobs lava bombs at the road (red circles show where they land), and down on the plain, rivers of lava surge across the road: wait for them or get melted.',
+    pts: [[90.0,210.0,150.0,16],[102.2,210.0,149.0,16],[114.3,210.0,148.0,16],[126.5,210.0,147.0,16],[138.7,210.0,146.1,16],[150.9,210.0,145.1,16],[163.0,210.0,144.1,16],[175.2,210.0,143.1,16],[187.4,210.0,142.1,16],[199.6,210.0,141.1,16],[211.7,210.0,140.2,16],[223.9,210.0,139.2,16],[236.1,210.0,138.2,16],[248.3,210.0,137.2,16],[260.4,210.0,136.2,16],[272.6,210.0,135.2,16],[284.8,210.0,134.3,16],[297.0,210.0,133.3,16],[309.1,210.0,132.3,16],[321.3,210.0,131.3,16],[333.5,210.0,130.3,16],[345.7,210.0,129.3,16],[357.8,210.0,128.4,16],[370.0,210.0,127.4,16],[380.5,208.3,126.5,16],[390.0,203.5,125.6,16],[397.5,196.0,124.8,16],[402.3,186.5,123.9,16],[404.0,176.0,123.1,16],[402.3,165.5,122.2,16],[397.5,156.0,121.4,16],[390.0,148.5,120.5,16],[380.5,143.7,119.6,16],[370.0,142.0,118.8,16],[357.5,142.0,117.8,16],[345.0,142.0,116.8,16],[332.5,142.0,115.7,16],[320.0,142.0,114.7,16],[307.5,142.0,113.7,16],[295.0,142.0,112.7,16],[282.5,142.0,111.7,16],[270.0,142.0,110.7,16],[257.5,142.0,109.7,16],[245.0,142.0,108.7,16],[232.5,142.0,107.7,16],[220.0,142.0,106.6,16],[207.5,142.0,105.6,16],[195.0,142.0,104.6,16],[182.5,142.0,103.6,16],[170.0,142.0,102.6,16],[157.5,142.0,101.6,16],[145.0,142.0,100.6,16],[132.5,142.0,99.6,16],[120.0,142.0,98.6,16],[109.5,140.3,97.7,16],[100.0,135.5,96.8,16],[92.5,128.0,96.0,16],[87.7,118.5,95.1,16],[86.0,108.0,94.3,16],[87.7,97.5,93.4,16],[92.5,88.0,92.5,16],[100.0,80.5,91.7,16],[109.5,75.7,90.8,16],[120.0,74.0,90.0,16],[132.5,74.0,89.0,16],[145.0,74.0,87.9,16],[157.5,74.0,86.9,16],[170.0,74.0,85.9,16],[182.5,74.0,84.9,16],[195.0,74.0,83.9,16],[207.5,74.0,82.9,16],[220.0,74.0,81.9,16],[232.5,74.0,80.9,16],[245.0,74.0,79.9,16],[257.5,74.0,78.9,16],[270.0,74.0,77.8,16],[282.5,74.0,76.8,16],[295.0,74.0,75.8,16],[307.5,74.0,74.8,16],[320.0,74.0,73.8,16],[332.5,74.0,72.8,16],[345.0,74.0,71.8,16],[357.5,74.0,70.8,16],[370.0,74.0,69.8,16],[380.5,72.3,68.9,16],[390.0,67.5,68.0,16],[397.5,60.0,67.2,16],[402.3,50.5,66.3,16],[404.0,40.0,65.5,16],[402.3,29.5,64.6,16],[397.5,20.0,63.7,16],[390.0,12.5,62.9,16],[380.5,7.7,62.0,16],[370.0,6.0,61.2,16],[357.5,6.0,60.2,16],[345.0,6.0,59.1,16],[332.5,6.0,58.1,16],[320.0,6.0,57.1,16],[307.5,6.0,56.1,16],[295.0,6.0,55.1,16],[282.5,6.0,54.1,16],[270.0,6.0,53.1,16],[257.5,6.0,52.1,16],[245.0,6.0,51.1,16],[232.5,6.0,50.1,16],[220.0,6.0,49.0,16],[207.5,6.0,48.0,16],[195.0,6.0,47.0,16],[182.5,6.0,46.0,16],[170.0,6.0,45.0,16],[161.4,3.0,45.3,16],[148.9,-0.9,45.6,16],[134.7,-5.9,45.9,16],[121.0,-12.2,46.2,16],[110.0,-20.0,46.3,16],[100.8,-29.8,46.3,16],[92.0,-41.6,46.1,16],[84.8,-54.4,45.8,16],[80.4,-67.5,45.4,16],[80.0,-80.0,44.9,16],[82.9,-90.5,44.5,16],[88.1,-101.5,43.8,16],[95.6,-112.5,43.1,16],[105.2,-123.0,42.3,16],[116.7,-132.3,41.5,16],[130.0,-140.0,40.7,16],[139.2,-143.8,40.2,16],[149.5,-147.4,39.7,16],[160.9,-150.5,39.2,16],[173.0,-153.3,38.9,16],[185.6,-155.6,38.6,16],[198.6,-157.5,38.4,16],[211.8,-158.9,38.4,16],[224.9,-159.8,38.4,16],[237.7,-160.2,38.6,16],[250.0,-160.0,38.8,16],[262.3,-159.2,39.1,16],[275.0,-157.8,39.5,16],[287.9,-155.9,39.8,16],[300.9,-153.5,40.2,16],[313.8,-150.6,40.5,16],[326.3,-147.3,40.8,16],[338.4,-143.5,40.9,16],[349.8,-139.4,41.0,16],[360.4,-134.8,40.9,16],[370.0,-130.0,40.8,16],[382.2,-121.5,40.5,16],[393.3,-110.9,40.1,16],[403.1,-99.1,39.5,16],[411.6,-87.2,38.8,16],[419.0,-76.1,38.1,16],[425.1,-66.7,37.5,16],[430,-60,37.0,16]],
+    volcano: [230, 405],
+    jumps: [],
+    bombs: [.04, .1, .24, .3, .43, .49, .61, .76, .86],
+    sections: [['boulder', .41, .52], ['lavaflow', .8, 0, 1], ['lavaflow', .93, 0, -1]],
   },
   {
     name: 'Ice Caves', theme: 'snow', desc: 'Three icy bobsled runs, a spinning tube and a log roller.',
@@ -144,12 +146,13 @@ function buildTrack(def) {
   const nearJump = (s, before, after) => jumps.some(j => s > j.s - before * Math.sqrt(j.k) && s < j.s + after + j.gap - GAP);
 
   // 3. sections
-  const boulders = [], trains = [], portc = [];
+  const boulders = [], trains = [], portc = [], flows = [];
   // stretches of road (ice, wall rides, bouncy castles) go down first, then the rides find a clear spot that doesn't overlap them
   const PLACED = ['spin', 'roller', 'drawbridge'];
   const order = (def.sections || []).slice().sort((a, b) => PLACED.includes(a[0]) - PLACED.includes(b[0]));
   T0: for (const [type, f0, f1, side] of order) {
     if (type === 'boulder') { boulders.push({ s0: f0 * L, s1: f1 * L }); continue; }
+    if (type === 'lavaflow') { const c = idx(f0); flows.push({ i: c, side: side || 1, ph: flows.length * 3.1 }); for (let k = c - 7; k <= c + 7; k++) if (S[k]) S[k].lf = 1; continue; }
     if (type === 'portcullis') { const c = idx(f0); portc.push({ i: c, ph: portc.length * 2.7 }); for (let k = c - 5; k <= c + 5; k++) if (S[k]) S[k].pc = 1; continue; }
     if (type === 'hay') { for (let j = 0; j < 3; j++) boulders.push({ s0: f0 * L, s1: f1 * L, hay: 1, r: 2.3, lat: [-.55, 0, .55][j], ph: j * 2.4 + f0 * 7, per: 7.5 }); continue; }   // three giant hay bales, rolling back down the hill at you
     if (type === 'train') { // a level crossing on the straightest bit of road nearby, away from jumps
@@ -340,7 +343,7 @@ function buildTrack(def) {
   // the nearest bit of road's own height (for aiming at empty air)
   T.baseY = (x, z) => { const i = T.info(x, z); return i ? i.p.y : T.midY; };
   T.sampleAt = s => S[Math.max(0, Math.min(N - 1, Math.round(s / 2)))];
-  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK * Math.sqrt(j.k) - 8 && s < j.s + j.gap + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).street || T.sampleAt(s).yard || T.sampleAt(s).pc || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
+  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK * Math.sqrt(j.k) - 8 && s < j.s + j.gap + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).street || T.sampleAt(s).yard || T.sampleAt(s).pc || T.sampleAt(s).lf || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
 
   T.shortcut = def.shortcut ? [idx(def.shortcut[0]), idx(def.shortcut[1])] : null;
   // pinball launch gaps: the last stretch of each table before a gap is a mega launch bumper that fires you to the next table
@@ -348,11 +351,17 @@ function buildTrack(def) {
   T.turbines = (def.turbines || []).map((f, k) => { const i = Math.max(2, Math.min(N - 3, Math.round(f * (N - 1)))); return { i, side: k % 2 ? 1 : -1, w: .75 + (k % 3) * .12, ph: k * 1.3 }; });
   T.gustAt = (s, t) => { // -1..1: which way and how hard the wind is shoving across the road right now
     const g = Math.sin(t * .9 + s * .011) * .65 + Math.sin(t * 2.3 + s * .03) * .35, burst = Math.max(0, Math.sin(t * .55 + s * .004));
-    return Math.max(-1, Math.min(1, g * (.45 + .75 * burst)));
+    return Math.max(-1, Math.min(1, g * (.6 + 1 * burst)));
   };
   T.fords = S.some(p => p.ford);
   // the castle: portcullis gates (1 open, 0 shut: open a while, slam, stay shut, wind back up) and catapults on the verges
   T.portc = portc;
+  // lava rivers that surge across the road: 0 dry, 1 all the way across (it pours in from one side)
+  T.flows = flows;
+  T.flowAt = (k, t) => { if (t < 0) return 0; const u = (t + flows[k].ph) % 7.5; return u < 4.3 ? 0 : u < 5 ? (u - 4.3) / .7 : u < 6.7 ? 1 : 1 - (u - 6.7) / .8; };
+  // the volcano (where its crater is) and the lava bombs it throws at the road
+  T.volcano = def.volcano ? { x: def.volcano[0] * MAP_SCALE + M - minX, z: def.volcano[1] * MAP_SCALE + M - minZ, y: S[0].y + 135, base: S[0].y - 75 } : null;
+  T.bombs = (def.bombs || []).map((f, k) => ({ i: Math.max(4, Math.min(N - 16, Math.round(f * (N - 1)))), per: 5.6, ph: k * 1.7 }));
   T.portAt = (k, t) => { if (t < 0) return 1; const u = (t + portc[k].ph) % 6.5; return u < 4.2 ? 1 : u < 4.42 ? 1 - (u - 4.2) / .22 : u < 5.7 ? 0 : (u - 5.7) / .8; };
   T.catapults = (def.catapults || []).map(([f, side], k) => ({ i: Math.max(4, Math.min(N - 5, Math.round(f * (N - 1)))), side, per: 5.2, ph: k * 1.9 }));
   T.pinGaps = [];

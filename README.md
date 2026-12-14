@@ -177,14 +177,14 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
-- **The Big Drop**: two laps of a corkscrew down a colossal rock spire with no ramps: the road ends at sheer drop-offs onto the level below, rockfalls roll down behind you, and the road burrows through the rock halfway down
+- **Mount Kaboom**: hairpin switchbacks down an erupting volcano; the crater lobs lava bombs at red target circles, and on the plain below rivers of lava surge across the road
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: storm the castle over the drawbridge and under a slamming portcullis, through a courtyard where catapults lob boulders at red target circles, up along the narrow battlements, then back out through the second gate and moat
 - **Rolling Hills**: a rollercoaster of crests that throw you into the air, giant hay bales rolling down the hills at you, and a splashy river ford
 - **Express Junction**: the station street with the express coming head-on, then the freight yard's shunting trains, a drop and a level crossing
 - **Pinball Palace**: midnight inside a giant pinball machine. Four glossy, glowing tables tilt downhill under a starry sky. At the bottom of each, a pair of giant flippers fires you up through the air, along a glowing dotted arc, onto the next table. Each table has pop bumpers in neon rings, glowing arrow inserts, rollover lanes, slingshots that kick you back into play, a bank of drop targets that clack down as you drive over them, a chrome wire ramp overhead, and a backbox showing the Totally Legal Racing League. Piling into someone as you land off a launch doesn't count as a crash.
-- **Turbine Ridge**: a windy ridge road through a wind farm, with six giant turbines sweeping across the road, two gusty exposed stretches and two jumps
+- **Turbine Ridge**: a windy ridge road through a wind farm, with six giant turbines sweeping across the road, two exposed stretches with strong gusts that shove you sideways and two jumps
 
 Every track has its own look: alpine peaks, lush waterfalls, snow with snowmen and ice crystals, a red-rock desert with cacti and mesas, castle banners, a farm with hay bales, sheep and barns, railway signals, neon, and wind turbines. Waterfalls pour off the islands. The verges have trees, bushes, flowers, grass tufts, rocks and lamp posts, and grass, vines or icicles hang over the islands' edges. The islands have rocky undersides hanging down into a sea of cloud, with floating rocks; distant islands with craggy undersides, dangling roots, cottages, windmills, lighthouses, castle towers, ruins and waterfalls; and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
 

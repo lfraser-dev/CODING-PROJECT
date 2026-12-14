@@ -436,6 +436,16 @@ function aiDrive(car, world, t, dt) {
     }
   }
 
+  // lava surges: only go if it'll stay dry while we cross, otherwise wait well back from it
+  if (here && world.track.flows && world.track.flows.length) for (let k = 0; k < world.track.flows.length; k++) {
+    const T = world.track, fs = T.S[T.flows[k].i].s, ahead = fs - here.s;
+    if (ahead > -3 && ahead < 55) {
+      const v = Math.max(sp, 18), tIn = Math.max(0, ahead - 7) / v, tOut = (ahead + 9) / v;
+      let wet = false; for (let q = tIn; q <= tOut + .35; q += .1) if (T.flowAt(k, T.time + q) > 0) wet = true;
+      if (ahead < 4) { if (wet) throttle = 1; }                        // already on it: floor it
+      else if (wet) throttle = ahead < 24 ? (sp > 3 ? -1 : 0) : Math.min(throttle, sp > 14 ? -.5 : 0);
+    }
+  }
   ai.think -= dt; ai.brakeT -= dt; ai.goT -= dt;
   if (ai.think <= 0) {
     ai.think = .07;
