@@ -18,6 +18,9 @@ const HANDLING = [
   { acc: 1.06, top: 1.01, grip: 1.03, rear: .95, turn: 1.04, rough: 0 },     // Supercar: punchy and pointy, a nervous tail
   { acc: 1.01, top: .97, grip: .99, rear: .9, turn: 1.06, rough: .5 },       // Rally: drifts on demand, fine off the road
   { acc: .99, top: .99, grip: 1.06, rear: 1.03, turn: 1.03, rough: .1 },     // Touring: corners on rails
+  { acc: .99, top: .94, grip: .96, rear: .98, turn: .93, rough: .9 },       // Monster Truck: heavy, bouncy, goes over anything
+  { acc: .96, top: 1.02, grip: 1.02, rear: 1.02, turn: .86, rough: 0 },     // Stretch Limo: fast and smooth, turns like a boat
+  { acc: .97, top: .95, grip: 1.0, rear: 1.0, turn: .94, rough: .6 },       // Battle Wagon: heavy and tough
 ];
 
 const SKILL = {
@@ -60,7 +63,11 @@ function makeCar(id, name, color, human, skill) {
 }
 
 function resetCar(car, x, z, h, world) {
-  car.wh = WHEELS; car.rest = PH.REST; car.rightT = 0; car.downT = 0;
+  // big cars: wheels further apart (and the limo's much longer wheelbase), a bigger body to bump into
+  const M0 = (typeof MODELS !== 'undefined' && MODELS[car.style || 0]) || {}, ks = M0.scale || 1, wz = (M0.wz || 1.35) * ks;
+  car.size = ks; car.wh = ks === 1 && !M0.wz ? WHEELS : WHEELS.map(w => [w[0] * ks, w[1], Math.sign(w[2]) * wz, w[3]]);
+  car.cpz = M0.wz ? [-2.9, -1.45, 0, 1.45, 2.9].map(z => z * ks) : [-1.3, 0, 1.3].map(z => z * ks);
+  car.rest = PH.REST; car.rightT = 0; car.downT = 0;
   const g = world.groundAt(x, z);
   Object.assign(car, {
     pos: [x, (isFinite(g) ? g : 0) + .9, z], vel: [0, 0, 0], q: qyaw(h), w: [0, 0, 0],
@@ -131,6 +138,7 @@ function stepCar(car, inp, world, dt, now) {
   if (surf && HD.rough && surf.type !== 'ice') { latGrip += (1 - latGrip) * HD.rough * .5; lonGrip += (1 - lonGrip) * HD.rough * .5; drag *= 1 - HD.rough * .6; if (drive < 1) drive += (1 - drive) * HD.rough * .5; }
   drive *= HD.acc; vmax *= HD.top;
   if (coated === 'mud' || coated === 'ice') latGrip *= .55;
+  if (coated === 'oil') { latGrip *= .32; drive *= .8; }
   if (coated === 'glue') { drive *= .65; drag = .8; }
   if (coated === 'sand') drive *= .8;
   if (car.frzT > 0) { latGrip *= .22; lonGrip *= .35; drive *= .3; }   // frozen solid: a fridge on ice
@@ -189,7 +197,7 @@ function stepCar(car, inp, world, dt, now) {
     if (typeof G !== 'undefined' && car === G.follow && typeof SFX !== 'undefined') SFX.boing();
   }
   car.airT = contacts ? 0 : (car.airT || 0) + dt;
-  F[1] -= PH.G * (contacts ? 1 : .72);   // floatier jumps
+  F[1] -= PH.G * (world.track.grav || 1) * (contacts ? 1 : .72);   // floatier jumps (and the Moon is floatier still)
   // stability: damp spinning when you're not asking to turn (unless drifting)
   if (contacts >= 3 && !car.handbrake) {
     const yawRate = v3.dot(car.w, up), fdir = Math.sign(v3.dot(car.vel, fw)) || 1, want = -car.steer * fdir * Math.min(1, sp / 8) * 1.6;
@@ -308,16 +316,16 @@ function bodyVsSolids(car, world) {
 // cars as three spheres each. collideCars.hits lists every bump this step: [a, b, speed, normal a->b]
 function collideCars(cars) {
   collideCars.hits = [];
-  const pts = c => [-1.3, 0, 1.3].map(z => v3.add(c.pos, qrot(c.q, [0, 0, z])));
+  const pts = c => (c.cpz || [-1.3, 0, 1.3]).map(z => v3.add(c.pos, qrot(c.q, [0, 0, z])));
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j];
     if (!a.alive || !b.alive || a.finished || b.finished || (a.remote && b.remote) || a.fly || b.fly) continue;   // cars bouncing across a bumper bridge pass through each other
-    if (Math.hypot(a.x - b.x, a.z - b.z) > 6) continue;
-    const pa = pts(a), pb = pts(b), R = 1.1;
+    if (Math.hypot(a.x - b.x, a.z - b.z) > 6 * Math.max(a.size || 1, b.size || 1) + (a.cpz && a.cpz.length > 3 || b.cpz && b.cpz.length > 3 ? 3 : 0)) continue;
+    const pa = pts(a), pb = pts(b), RR = 1.1 * ((a.size || 1) + (b.size || 1));
     for (const p of pa) for (const q of pb) {
       const d = v3.sub(q, p), l = v3.len(d);
-      if (l >= R * 2 || l < 1e-5) continue;
-      const n = v3.mul(d, 1 / l), pen = R * 2 - l;
+      if (l >= RR || l < 1e-5) continue;
+      const n = v3.mul(d, 1 / l), pen = RR - l;
       const ima = a.im || 1, imb = b.im || 1;
       const fa = a.remote ? 0 : b.remote ? 1 : ima / (ima + imb), fb = 1 - fa;
       a.pos = v3.sub(a.pos, v3.mul(n, pen * fa)); b.pos = v3.add(b.pos, v3.mul(n, pen * fb));
@@ -381,6 +389,13 @@ function aiDrive(car, world, t, dt) {
   { // the station street: keep well to one side of the rails in the middle, the express comes straight down them
     const tin = world.track.info(tx, tz);
     if (!onLog && tin && tin.p.ledge && !tin.p.gap) { const p = tin.p, lat = p.ledge * p.w * .5; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }   // ledges: hug the cliff, away from the drop
+    if (!onLog && tin && tin.p.traffic && world.trafficNow) { // the motorway: steer for the lane with the most room before the next oncoming vehicle
+      const T = world.track, hi = T.info(car.x, car.z), cs = hi ? hi.s : 0, best = [0, 0, 0];
+      for (let j = 0; j < 3; j++) best[j] = 99;
+      for (const v of world.trafficNow(t)) { const ds = (v.s - v.len / 2 - 2 - cs) / (Math.max(sp, 8) + v.v); if (ds > -.3 && ds < best[v.lane + 1]) best[v.lane + 1] = ds; }   // seconds until we meet it
+      let j = ai.lane ?? 1; if (best[j] < 2.6) { let bj = j; for (let q = 0; q < 3; q++) if (best[q] > best[bj] + .3 && (Math.abs(q - j) < 2 || best[1] > 1.2)) bj = q; j = bj; }
+      ai.lane = j; const p = tin.p, lat = (j - 1) * p.w * .62; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat;
+    }
     if (!onLog && tin && tin.p.street) { const side = (ai.seed | 0) % 2 ? 1 : -1, p = tin.p, lat = side * p.w * .55; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }
   }
   const here1 = world.track.info(car.x, car.z), plainRoad = !onLog && here1 && !here1.p.pipe && !here1.p.ledge && !here1.p.street && !here1.p.gap && here1.p.spin < 0 && here1.p.db < 0;
@@ -438,6 +453,7 @@ function aiDrive(car, world, t, dt) {
 
   // lava surges: only go if it'll stay dry while we cross, otherwise wait well back from it
   if (here && world.track.flows && world.track.flows.length) for (let k = 0; k < world.track.flows.length; k++) {
+    if (world.track.flows[k].wave) continue;
     const T = world.track, fs = T.S[T.flows[k].i].s, ahead = fs - here.s;
     if (ahead > -3 && ahead < 55) {
       const v = Math.max(sp, 18), tIn = Math.max(0, ahead - 8) / v, tOut = (ahead + 10) / v;

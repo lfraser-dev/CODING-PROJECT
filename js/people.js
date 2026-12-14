@@ -168,6 +168,24 @@ function gunModel(M, type, fl) {
         g('cyl', M4.chain(M4.T(0, .15, .3), M4.RX(Math.PI / 2 - .5), M4.S(.36, 1.1, .36)), '#3a4a2e'); g('cyl', M4.chain(M4.T(0, -.12, .02), M4.S(.5, .12, .5)), '#2a2d33');
         g('box', M4.TRS(0, -.16, .2, 0, .12, .28, .14), '#2a2d33');
         if (fl) g('sphere', M4.TRS(0, .45, .75, 0, .55, .55, .55), '#c9c9c9', .3); break;
+      case 'oil':
+        g('cyl', M4.TRS(0, .02, .2, 0, .4, .6, .4), '#2a2d33'); g('cyl', M4.TRS(0, .34, .2, 0, .42, .06, .42), '#ffd23a'); g('box', M4.TRS(0, -.16, .0, 0, .14, .28, .16), '#2a2d33'); break;
+      case 'chain':
+        g('box', M4.TRS(0, .03, .25, 0, .22, .24, .6), '#3a3f49'); for (let k = 0; k < 3; k++) g('cyl', M4.chain(M4.T(0, .03, .6 + k * .12), M4.RX(Math.PI / 2), M4.S(.3 - k * .06, .05, .3 - k * .06)), '#c88a3a');
+        g('sphere', M4.TRS(0, .03, .95, 0, .16, .16, .16), '#9fe7ff', 1); g('box', M4.TRS(0, -.16, .05, 0, .14, .3, .16), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, .03, 1.1, 0, .5, .5, .5), '#bff4ff', 1); break;
+      case 'smoke':
+        g('cyl', M4.chain(M4.T(0, .03, .4), M4.RX(Math.PI / 2), M4.S(.32, .85, .32)), '#5a6270'); g('box', M4.TRS(0, -.15, .08, 0, .15, .3, .17), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, .03, .95, 0, .6, .6, .6), '#d8d8d8', .3); break;
+      case 'gravity':
+        g('cyl', M4.chain(M4.T(0, .03, .35), M4.RX(Math.PI / 2), M4.S(.3, .7, .3)), '#2a2440'); g('sphere', M4.TRS(0, .03, .78, 0, .34, .34, .34), '#c58aff', .8);
+        g('box', M4.TRS(0, -.15, .08, 0, .15, .3, .17), '#2a2d33'); if (fl) g('sphere', M4.TRS(0, .03, 1, 0, .5, .5, .5), '#c58aff', 1); break;
+      case 'bowl':
+        g('cyl', M4.chain(M4.T(0, .08, .4), M4.RX(Math.PI / 2), M4.S(.55, .95, .55)), '#c83a2a'); g('cyl', M4.chain(M4.T(0, .08, .88), M4.RX(Math.PI / 2), M4.S(.6, .05, .6)), '#ffd23a');
+        g('box', M4.TRS(0, -.2, .1, 0, .14, .3, .16), '#2a2d33'); if (fl) g('sphere', M4.TRS(0, .08, 1.05, 0, .7, .7, .5), '#d8d8d8', .3); break;
+      case 'emp':
+        g('box', M4.TRS(0, .04, .2, 0, .34, .3, .5), '#4a505b'); g('cyl', M4.TRS(0, .26, .2, 0, .26, .08, .26), '#7fd6ff', .8); g('box', M4.TRS(0, -.15, .05, 0, .14, .3, .16), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, .1, .3, 0, 1.2, .3, 1.2), '#9fe7ff', .6); break;
       case 'harpoon':
         g('cyl', M4.chain(M4.T(0, 0, .45), M4.RX(Math.PI / 2), M4.S(.14, 1.2, .14)), '#7a5232'); g('cone', M4.chain(M4.T(0, 0, 1.15), M4.RX(Math.PI / 2), M4.S(.22, .35, .22)), '#c9d1dc'); break;
     }
@@ -176,17 +194,18 @@ function gunModel(M, type, fl) {
 // first person: the inside of your car (dash, dials, wheel and your hands), kept low and thin so you can see out
 const ROOF_Y = new Proxy([], { get: (t, k) => (typeof k === 'string' && MODELS[+k] ? MODELS[+k].roof : 0) });
 // where your eyes are in the driver's seat (car space): always well clear of the bonnet so the road shows
-function cockpitEye(car) {
+function cockpitEye(car, modelSpace) {
   const st = SEATS[car.style] || SEATS[0], M = MODELS[car.style || 0] || MODELS[0];
   const z = st.z + .14;
   // your eyes sit a proper head-height above the door tops (whatever the seat does to fit hats in), just under the roof lining
   let y = Math.max(st.y + 1.1 * st.sc, bodyTopC(M, z) + .25); if (M.cabin) y = Math.min(y, M.roof - .1);
-  return [-st.x, y, z];
+  const k = M.scale || 1; if (modelSpace || k === 1) return [-st.x, y, z];
+  return [-st.x * k, y * k - GROUND_Y * (k - 1), z * k];   // a big car: the body is drawn scaled up about the road
 }
 // the driver's seat, built from the car's own cabin: real A-pillars and roof edge, a dashboard at the real scuttle,
 // dials, a glowing centre screen, and the wheel in your hands. The rest of the car is the real model, drawn round you.
 function drawCockpit(car, base) {
-  const st = SEATS[car.style] || SEATS[0], [dx, ey, ez] = cockpitEye(car), style = car.style || 0, M = MODELS[style] || MODELS[0];
+  const st = SEATS[car.style] || SEATS[0], [dx, ey, ez] = cockpitEye(car, true), style = car.style || 0, M = MODELS[style] || MODELS[0];
   const D = (n, m, c, e = 0, mat = 4) => GL.draw(n, M4.mul(base, m), c, 1, e, mat);
   const paint = car.paint || car.color, dash = '#1d2026', dash2 = '#2a2e36', trim = shadeHex(paint, .55);
   const between = (A, Bp, r, col, mat = 4) => { // a rounded bar between two points in car space

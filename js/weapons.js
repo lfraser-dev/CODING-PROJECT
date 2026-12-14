@@ -21,6 +21,12 @@ const GUNS = {
   shock:   { name: 'Shockwave Cannon', ammo: 2, cd: 1.4, range: 34,  round: 'shock',  desc: 'A blast of air in a cone. Everything in front gets thrown away from you.' },
   mines:   { name: 'Mine Layer',       ammo: 4, cd: .7,  range: 10,  round: 'mine',   desc: 'Drops a mine behind your car. Anyone who drives over it goes up.' },
   mortar:  { name: 'Cluster Mortar',   ammo: 2, cd: 1.2, range: 130, round: 'mortar', desc: 'Lobs a shell sky high. It bursts into five bomblets over the target.' },
+  oil:     { name: 'Oil Slick',        ammo: 3, cd: .8,  range: 10,  round: 'oil',    desc: 'Dumps a slick of oil out the back. Anyone who drives through it slides about.' },
+  chain:   { name: 'Chain Lightning',  ammo: 3, cd: 1,   range: 70,  round: 'chain',  desc: 'Zaps a car, then the bolt jumps to the two nearest cars. Fries all their engines.' },
+  smoke:   { name: 'Smoke Launcher',   ammo: 3, cd: .8,  range: 80,  round: 'smoke',  desc: 'Lobs a canister that pours out a thick cloud. Anyone inside can barely see.' },
+  gravity: { name: 'Gravity Bomb',     ammo: 2, cd: 1.2, range: 80,  round: 'grav',   desc: 'Switches gravity off: every car near where it lands floats up, spins, and comes crashing down.' },
+  bowl:    { name: 'Bowling Ball Cannon', ammo: 3, cd: 1, range: 90, round: 'bowl',   desc: 'Fires a giant bowling ball that rolls down the road and skittles every car in its way.' },
+  emp:     { name: 'EMP Pulse',        ammo: 2, cd: 1.5, range: 30,  round: 'emp',    desc: 'A pulse all around you: every car close by loses its engine and its gun jams.' },
 };
 // gun silhouettes (viewBox 0 0 120 48): white, with a dark outline and shaded details
 const GUN_SVG = {
@@ -38,6 +44,12 @@ const GUN_SVG = {
   shock:   '<path class="b" d="M8 14h40v16H8z"/><path class="b" d="M48 10l12 4v16l-12 4z"/><path class="w" d="M66 12c6 6 6 14 0 20M74 8c9 9 9 19 0 28M82 4c12 12 12 24 0 36" fill="none"/><path class="b" d="M18 30h10l-4 12h-8z"/>',
   mines:   '<path class="b" d="M10 26c0-9 10-14 24-14s24 5 24 14z"/><path class="b" d="M6 26h56v5H6z"/><circle class="d" cx="34" cy="20" r="3"/><path class="l" d="M64 28h24M80 22l8 6-8 6" fill="none"/>',
   mortar:  '<path class="b" d="M20 30l58-22 6 10-56 22z"/><path class="b" d="M14 30h30l6 6v6H8v-6z"/><circle class="d" cx="30" cy="36" r="3"/><path class="l" d="M30 26l44-17"/>',
+  oil:     '<path class="b" d="M14 12h44l6 4v16l-6 4H14l-4-4V16z"/><path class="d" d="M20 18h32v12H20z"/><path class="b" d="M64 20h20l6 4-6 4H64z"/><path class="d" d="M94 26c3 4 3 8 0 10-3-2-3-6 0-10z"/>',
+  chain:   '<path class="b" d="M10 16h46l6-4h14l6 6v8l-6 6H62l-6-4H38l-6 14H20l5-14H10z"/><path class="w" d="M90 8l-8 10h8l-8 10h8l-10 14" fill="none"/>',
+  smoke:   '<path class="b" d="M8 18h60l4-4h18l6 6v6l-6 6H72l-4-4H44l-6 12H26l5-12H8z"/><circle class="d" cx="100" cy="14" r="6"/><circle class="d" cx="110" cy="22" r="5"/><circle class="d" cx="104" cy="30" r="4"/>',
+  gravity: '<path class="b" d="M10 18h48l4-4h20l8 8v4l-8 8H62l-4-4H40l-6 12H22l5-12H10z"/><circle class="d" cx="100" cy="24" r="10"/><circle class="w" cx="100" cy="24" r="5" fill="none"/>',
+  bowl:    '<path class="b" d="M6 14h60v20H6z"/><path class="b" d="M66 10h8v28h-8z"/><circle class="d" cx="96" cy="24" r="14"/><circle class="w" cx="92" cy="18" r="2"/><circle class="w" cx="99" cy="17" r="2"/><circle class="w" cx="95" cy="23" r="2"/>',
+  emp:     '<path class="b" d="M16 12h40v24H16z"/><path class="b" d="M56 16h12v16H56z"/><circle class="d" cx="36" cy="24" r="7"/><path class="w" d="M76 10c8 8 8 20 0 28M86 4c12 12 12 28 0 40" fill="none"/><path class="b" d="M26 36h10l-3 8h-9z"/>',
   harpoon: '<path class="b" d="M4 20h70v6H4z"/><path class="b" d="M74 14l30 9-30 9 6-9z"/><path class="b" d="M18 26h9l-3 14h-9zM40 26h8l-1 8h-8z"/><path class="l" d="M8 23h62"/>',
 };
 // one round of ammo (viewBox 0 0 12 30), pointing up
@@ -55,6 +67,12 @@ const ROUND_SVG = {
   shock:   '<path d="M1 4c6 4 6 18 0 22" class="ln" fill="none"/><path d="M5 2c7 6 7 20 0 26" class="tip" fill="none" stroke-width="2.5"/><path d="M9 6c4 4 4 14 0 18" class="ln" fill="none"/>',
   mine:    '<path d="M0 20c0-6 3-9 6-9s6 3 6 9z" class="tip"/><path d="M-1 20h14v4H-1z" class="case"/><circle cx="6" cy="15" r="1.4" class="rim"/>',
   mortar:  '<path d="M6 0c3 2 5 5 5 9v12H1V9c0-4 2-7 5-9z" class="tip"/><path d="M1 21l-1 8h4zM11 21l1 8H8z" class="rim"/><path d="M1 12h10M1 16h10" class="ln"/>',
+  oil:     '<path d="M2 6h8v20H2z" class="case"/><path d="M6 8c2 3 2 6 0 8-2-2-2-5 0-8z" class="tip"/><path d="M1 26h10v3H1z" class="rim"/>',
+  chain:   '<path d="M8 0L3 13h5L3 30l9-18H7l4-12z" class="tip"/>',
+  smoke:   '<path d="M2 10h8v17H2z" class="case"/><circle cx="6" cy="6" r="4" class="ln"/><path d="M1 27h10v2H1z" class="rim"/>',
+  grav:    '<circle cx="6" cy="15" r="5.5" class="case"/><circle cx="6" cy="15" r="2.5" class="tip"/><path d="M6 2v6M6 22v6" class="ln"/>',
+  bowl:    '<circle cx="6" cy="15" r="6" class="case"/><circle cx="4.5" cy="12" r="1" class="rim"/><circle cx="7.5" cy="12" r="1" class="rim"/>',
+  emp:     '<path d="M6 2l5 6H8v6h3l-5 8-5-8h3V8H1z" class="tip"/><path d="M1 24h10v5H1z" class="case"/>',
   bolt:    '<path d="M6 0l4 7H2z" class="tip"/><path d="M5 7h2v17H5z" class="case"/><path d="M2 24h8l-4 5z" class="rim"/>',
 };
 function gunIcon(type, cls = '') { return `<svg class="gsvg ${cls}" viewBox="0 0 120 48">${GUN_SVG[type] || ''}</svg>`; }
@@ -66,7 +84,7 @@ const Weap = (() => {
   const gunPos = car => { const c = coSeat(car); return v3.add(car.pos, qrot(car.q, [c[0] + .25 * (car.lean || 0), c[1] + .75, c[2] + .3])); };
 
   // is point P touching car c? (its body box, a little padded)
-  function touches(c, P, pad = .4) { const l = qrot(qconj(c.q), v3.sub(P, c.pos)); return Math.abs(l[0]) < 1.05 + pad && Math.abs(l[2]) < 2.3 + pad && l[1] > -.8 - pad && l[1] < 1.2 + pad; }
+  function touches(c, P, pad = .4) { const l = qrot(qconj(c.q), v3.sub(P, c.pos)), k = c.size || 1, L = c.cpz && c.cpz.length > 3 ? 3.5 * k : 2.3 * k; return Math.abs(l[0]) < 1.05 * k + pad && Math.abs(l[2]) < L + pad && l[1] > -.8 - pad && l[1] < 1.2 * k + (k - 1) * 1.2 + pad; }
   function reset() { W.tracers = []; W.shells = []; W.ropes = []; W.debris = []; W.bullets = []; W.out = []; }
 
   // health and timers for a new race (the gun stays: it lasts until the mag is empty)
@@ -74,7 +92,8 @@ const Weap = (() => {
     car.maxHp = 100; car.hp = 100; car.pop = [0, 0, 0, 0]; car.parts = 0; car.dmg = 0; car.wOff = -1;
     car.fireT = 0; car.dazeT = 0; car.coatT = 0; car.coat = null; car.koT = 0; car.cokoT = 0;
     car.stunT = 0; car.netT = 0; car.frzT = 0; car.splatT = 0; car.grab = null; car.twist = null; car.gunCd = 0; car.lean = 0; car.aiming = false; car.aimPt = null; car.tether = null; car.flashT = 0; car.aimHold = 0;
-    car.lastBy = -1; car.lastWhy = ''; car.kb = 1; car.im = 1; car.pairCd = {};
+    const kz = carScale(car.style || 0); car.maxHp = Math.round(100 * Math.pow(kz, 1.6)) + (car.style === 10 ? 25 : 0); car.hp = car.maxHp;   // big cars are tougher and heavier
+    car.lastBy = -1; car.lastWhy = ''; car.kb = 1 / Math.pow(kz, 1.5); car.im = 1 / Math.pow(kz, 2.5); car.pairCd = {};
   }
   function give(car, type) { car.gun = GUNS[type] ? { type, ammo: GUNS[type].ammo } : null; }
 
@@ -151,6 +170,7 @@ const Weap = (() => {
     if (h.stun) car.stunT = Math.max(car.stunT || 0, Math.min(4, +h.stun));
     if (h.net) car.netT = Math.max(car.netT || 0, Math.min(5, +h.net));
     if (h.frz) { car.frzT = Math.max(car.frzT || 0, Math.min(4, +h.frz)); if (car === G.follow) SFX.cryo(); }
+    if (h.jam) car.gunCd = Math.max(car.gunCd || 0, Math.min(6, +h.jam));
     if (h.coko) { car.cokoT = Math.max(car.cokoT, Math.min(6, +h.coko)); car.aiming = false; }
     damage(car, Math.min(200, +h.d || 0), h.why, h.by, Array.isArray(h.v) && v3.len(h.v) > 1 ? v3.norm(h.v.map(Number)) : null);
   }
@@ -163,7 +183,7 @@ const Weap = (() => {
   }
   function hitMarker(h) {
     const el = $('hitmark'); if (!el) return;
-    el.textContent = h.frz ? 'FROZEN SOLID' : h.ko ? 'HEADSHOT · KNOCKED OUT' : h.coko ? 'GUNNER DOWN' : h.pop && h.pop.length ? 'TYRE POPPED' : h.stun ? 'ENGINE FRIED' : h.net ? 'NETTED' : h.fire ? 'ON FIRE' : '';
+    el.textContent = h.jam ? 'EMP: GUN JAMMED' : h.frz ? 'FROZEN SOLID' : h.ko ? 'HEADSHOT · KNOCKED OUT' : h.coko ? 'GUNNER DOWN' : h.pop && h.pop.length ? 'TYRE POPPED' : h.stun ? 'ENGINE FRIED' : h.net ? 'NETTED' : h.fire ? 'ON FIRE' : '';
     el.className = ''; void el.offsetWidth; el.className = 'go';
     const x = $('xhair'); if (x) { x.classList.remove('hit'); void x.offsetWidth; x.classList.add('hit'); }
   }
@@ -196,7 +216,7 @@ const Weap = (() => {
       const iq = qconj(c.q), lo = qrot(iq, v3.sub(o, c.pos)), ld = qrot(iq, d);
       const WH = c.wh || WHEELS, rest = c.rest || PH.REST;
       // the body first; a wheel or a head just behind its surface still counts (they poke out of it)
-      const tb = rayBox(v3.sub(lo, [0, -.05, 0]), ld, [1.0, .45, 2.25]);   // the lower body: heads stick up out of it
+      const kz = c.size || 1, tb = rayBox(v3.sub(lo, [0, -.05 + (kz - 1) * .6, 0]), ld, [1.0 * kz, .45 + (kz - 1) * 1.1, (c.cpz && c.cpz.length > 3 ? 3.45 : 2.25) * kz]);   // the lower body: heads stick up out of it
       let mine = tb < best.t ? { t: tb, car: c, zone: 'body' } : null;
       const near = t => t < best.t && t < (mine ? mine.t + 1.1 : Infinity) + (mine ? 0 : 1e9);
       for (let i = 0; i < 4; i++) {
@@ -296,6 +316,40 @@ const Weap = (() => {
     } else if (g.type === 'rpg') {
       shell({ kind: 'rocket', p: from, v: v3.mul(dir, 70), by: car.id, real: true });
       smoke(from, v3.mul(dir, -1), 8);
+    } else if (g.type === 'oil') { // a canister out the back that bursts into a slick
+      const P = v3.add(car.pos, qrot(car.q, [0, -.1, -2.9]));
+      shell({ kind: 'oil', p: P, v: v3.add(v3.mul(car.vel, .2), [0, 2, 0]), by: car.id, real: true });
+    } else if (g.type === 'smoke' || g.type === 'gravity') {
+      const hz = [at[0] - from[0], 0, at[2] - from[2]], hd = Math.hypot(hz[0], hz[2]) || 1, T = Math.max(.35, hd / 34);
+      shell({ kind: g.type === 'smoke' ? 'smoke' : 'grav', p: from, v: [hz[0] / T, (at[1] - from[1] + .5 * 20 * T * T) / T, hz[2] / T], by: car.id, real: true });
+    } else if (g.type === 'bowl') { // a huge ball that drops on the road and rolls on
+      const f = v3.norm([dir[0], 0, dir[2]]), sp = Math.max(38, speedOf(car) + 22);
+      shell({ kind: 'bowl', p: v3.add(from, [f[0] * 2, .3, f[2] * 2]), v: [f[0] * sp + car.vel[0] * .3, 3, f[2] * sp + car.vel[2] * .3], by: car.id, real: true });
+      smoke(from, f, 5);
+    } else if (g.type === 'chain') { // the bolt hits one car and leaps to the two nearest
+      const r = ray(o, d, G0.range, car), hitList = [];
+      zap(from, r.point);
+      if (r.car) {
+        hitList.push(r.car); hit(r.car, { d: 12, stun: 2.2, daze: .4, why: 'ELECTROCUTED', by: car.id });
+        let cur = r.car;
+        for (let j = 0; j < 2; j++) {
+          let nx = null, nd = 26;
+          for (const c of G.cars) if (c !== car && c.alive && !c.finished && !hitList.includes(c)) { const l = v3.len(v3.sub(c.pos, cur.pos)); if (l < nd) { nd = l; nx = c; } }
+          if (!nx) break;
+          zap(v3.add(cur.pos, [0, .8, 0]), v3.add(nx.pos, [0, .8, 0])); hitList.push(nx);
+          hit(nx, { d: 7, stun: 1.6, why: 'ELECTROCUTED', by: car.id }); cur = nx;
+        }
+      }
+    } else if (g.type === 'emp') { // a ring all the way round: engines die, guns jam
+      for (const c of G.cars) {
+        if (c === car || !c.alive || c.finished) continue;
+        const l = v3.len(v3.sub(c.pos, car.pos)); if (l > G0.range) continue;
+        hit(c, { d: 4, stun: 2.2, jam: 4, why: 'EMPED', by: car.id });
+      }
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, b = (k + 1) / 16 * Math.PI * 2;
+        tracer(v3.add(car.pos, [Math.cos(a) * 14, .6, Math.sin(a) * 14]), v3.add(car.pos, [Math.cos(b) * 14, .6, Math.sin(b) * 14]), '#7fd6ff', .25, .35);
+        tracer(v3.add(car.pos, [Math.cos(a) * 28, .6, Math.sin(a) * 28]), v3.add(car.pos, [Math.cos(b) * 28, .6, Math.sin(b) * 28]), '#bfefff', .18, .5); }
+      for (let k = 0; k < 30; k++) { const a = Math.random() * Math.PI * 2, sp = rnd(20, 40); G.particles.push({ x: car.x, y: car.y + .6, z: car.z, vx: Math.cos(a) * sp, vy: rnd(0, 2), vz: Math.sin(a) * sp, life: .5, max: .5, col: '#9fe7ff', s: .3, emis: 1 }); }
     } else if (g.type === 'harpoon') {
       const r = ray(o, d, G0.range, car);
       if (r.car) {
@@ -315,9 +369,15 @@ const Weap = (() => {
     W.bullets.push({ a, b, t: 0, T, type, onHit });
     send({ k: 'bullet', a: a.map(r1), b: b.map(r1), type });
   }
+  // a jagged lightning bolt from a to b, made of short tracers
+  function zap(a, b) {
+    let p = a; const n = 7;
+    for (let k = 1; k <= n; k++) { const f = k / n, q = k === n ? b : v3.add(v3.add(a, v3.mul(v3.sub(b, a), f)), [rnd(-1.2, 1.2), rnd(-1, 1), rnd(-1.2, 1.2)]);
+      tracer(p, q, k % 2 ? '#bff4ff' : '#7fd6ff', .14, .3); p = q; }
+  }
   function tracer(a, b, col, w, life) { W.tracers.push({ a, b, col, w, life }); send({ k: 'shot', a: a.map(r1), b: b.map(r1), col, w, life }); }
-  const LIFE = { grenade: 1.7, rocket: 2.6, flare: 3, net: 3, sticky: 6, mortar: 6, bomblet: 3, mine: 30 };
-  const GRAV = { grenade: 20, rocket: 0, flare: 6, net: 10, sticky: 14, mortar: 26, bomblet: 22, mine: 20 };
+  const LIFE = { grenade: 1.7, rocket: 2.6, flare: 3, net: 3, sticky: 6, mortar: 6, bomblet: 3, mine: 30, oil: 25, smoke: 12, grav: 2.2, bowl: 6 };
+  const GRAV = { grenade: 20, rocket: 0, flare: 6, net: 10, sticky: 14, mortar: 26, bomblet: 22, mine: 20, oil: 20, smoke: 20, grav: 20, bowl: 24 };
   function shell(s) { W.shells.push({ ...s, life: LIFE[s.kind] }); send({ k: 'shell', kind: s.kind, p: s.p.map(r1), v: s.v.map(r1), by: s.by, ay: s.aimY !== undefined ? r1(s.aimY) : undefined }); }
   function smoke(p, d, n) { for (let k = 0; k < n; k++) G.particles.push({ x: p[0], y: p[1], z: p[2], vx: d[0] * 6 + rnd(-2, 2), vy: d[1] * 6 + rnd(0, 2), vz: d[2] * 6 + rnd(-2, 2), life: .8, max: .8, col: '#d8d8d8', s: .6, g: -1, grow: 2 }); }
 
@@ -376,6 +436,31 @@ const Weap = (() => {
         if (s.life <= 0) { s.dead = true; blast(s.p, 7, 38, 20, s.by, 'STICKY BOMBED', s.real); }
         continue;
       }
+      if (s.kind === 'oil') { // lands, spreads into a slick; every machine slides its own cars about in it
+        const gy = G.world.groundAt(s.p[0], s.p[2]);
+        if (!s.rest) { s.v[1] -= 20 * dt; s.p = v3.add(s.p, v3.mul(s.v, dt)); if (isFinite(gy) && s.p[1] < gy + .08 && s.p[1] > gy - 2) { s.p[1] = gy + .06; s.rest = true; s.spread = 0; } }
+        else { s.spread = Math.min(1, s.spread + dt * 2);
+          for (const c of G.cars) if (c.local && c.alive && !c.finished && !(c.id === s.by && s.life > 22) && Math.hypot(c.x - s.p[0], c.z - s.p[2]) < 4.2 * s.spread && Math.abs(c.y - s.p[1]) < 2.5) { c.coat = 'oil'; c.coatT = 2.2; } }
+        if (s.life <= 0 || s.p[1] < G.world.track.minY - 40) s.dead = true;
+        continue;
+      }
+      if (s.kind === 'smoke' && s.cloud) { // a cloud sitting on the road: blinds whoever's inside it
+        s.cloud -= dt; if (s.cloud <= 0) { s.dead = true; continue; }
+        for (const c of G.cars) if (c.local && c.alive && !c.finished && Math.hypot(c.x - s.p[0], c.z - s.p[2]) < 10 && Math.abs(c.y - s.p[1]) < 6) { c.splatT = Math.max(c.splatT || 0, .5); if (!c.human) c.dazeT = Math.max(c.dazeT || 0, .4); }
+        continue;
+      }
+      if (s.kind === 'bowl') { // rolls along the ground, bouncing, and bowls over cars (once each)
+        s.v[1] -= 24 * dt; s.p = v3.add(s.p, v3.mul(s.v, dt)); s.spin = (s.spin || 0) + Math.hypot(s.v[0], s.v[2]) * dt / 1.4;
+        const gy = G.world.groundAt(s.p[0], s.p[2]);
+        if (isFinite(gy) && s.p[1] < gy + 1.4 && s.p[1] > gy - 2) { s.p[1] = gy + 1.4; if (s.v[1] < 0) s.v[1] = Math.abs(s.v[1]) > 4 ? -s.v[1] * .3 : 0; s.v[0] *= 1 - dt * .15; s.v[2] *= 1 - dt * .15; }
+        const n = v3.norm([s.v[0], 0, s.v[2]]); s.hitIds = s.hitIds || [];
+        for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && !s.hitIds.includes(c.id) && v3.len(v3.sub(c.pos, s.p)) < 3) {
+          s.hitIds.push(c.id); SFX.crash(.6);
+          if (s.real) hit(c, { d: 16, v: [n[0] * 20, 9, n[2] * 20], spin: 3, daze: .6, why: 'BOWLED OVER', by: s.by });
+        }
+        if (s.life <= 0 || s.p[1] < G.world.track.minY - 40) s.dead = true;
+        continue;
+      }
       if (s.kind === 'mine') { // settles on the road, arms, waits
         const gy = G.world.groundAt(s.p[0], s.p[2]);
         if (!s.rest) { s.v[1] -= 20 * dt; s.p = v3.add(s.p, v3.mul(s.v, dt)); if (isFinite(gy) && s.p[1] < gy + .15 && s.p[1] > gy - 2) { s.p[1] = gy + .15; s.rest = true; s.armT = 1; } }
@@ -424,11 +509,20 @@ const Weap = (() => {
       const gy = G.world.groundAt(s.p[0], s.p[2]);
       if (isFinite(gy) && s.p[1] < gy + .25 && s.p[1] > gy - 3) {
         if (s.kind === 'grenade') { s.p[1] = gy + .25; s.v = [s.v[0] * .55, Math.abs(s.v[1]) * .45, s.v[2] * .55]; if (Math.abs(s.v[1]) > 2) SFX.tick(); }
+        else if (s.kind === 'smoke') { s.p[1] = gy + .25; s.v = [s.v[0] * .4, Math.abs(s.v[1]) * .3, s.v[2] * .4]; if (Math.abs(s.v[1]) < 1.5) boomIt = true; }
         else if (s.kind === 'mortar') {}
         else boomIt = true;
       }
-      for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && touches(c, s.p, s.kind === 'grenade' || s.kind === 'bomblet' ? 1.6 : .4)) boomIt = true;
+      for (const c of G.cars) if (c.alive && !c.finished && c.id !== s.by && touches(c, s.p, s.kind === 'grenade' || s.kind === 'bomblet' || s.kind === 'grav' ? 1.6 : .4)) boomIt = true;
       if (s.p[1] < G.world.track.minY - 40) { s.dead = true; continue; }
+      if (boomIt && s.kind === 'smoke') { s.cloud = 7; s.p[1] = (isFinite(gy) ? gy : s.p[1]) + .3; SFX.grenade(); continue; }
+      if (boomIt && s.kind === 'grav') { // gravity off: everything nearby floats up and spins
+        s.dead = true; SFX.shock();
+        for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; G.particles.push({ x: s.p[0] + Math.cos(a) * 2, y: s.p[1], z: s.p[2] + Math.sin(a) * 2, vx: Math.cos(a) * 14, vy: rnd(4, 10), vz: Math.sin(a) * 14, life: .8, max: .8, col: '#c58aff', s: .4, emis: 1, g: -2 }); }
+        if (s.real) for (const c of G.cars) { if (!c.alive || c.finished) continue; const l = v3.len(v3.sub(c.pos, s.p)); if (l > 13) continue;
+          hit(c, { d: 8, v: [0, 15 + (13 - l) * .6, 0], spin: 2.5, why: 'ANTI-GRAVITIED', by: s.by }); }
+        continue;
+      }
       if (boomIt) {
         s.dead = true;
         if (s.kind === 'grenade') blast(s.p, 9, 36, 17, s.by, 'GRENADED', s.real);
@@ -461,7 +555,7 @@ const Weap = (() => {
         const p = c.cpt[i];
         G.particles.push({ x: p[0], y: p[1] + .1, z: p[2], vx: -c.vel[0] * .2 + rnd(-3, 3), vy: rnd(1, 4), vz: -c.vel[2] * .2 + rnd(-3, 3), life: .3, max: .3, col: '#ffcf5a', s: .14, emis: 1 });
       }
-      if (c.coatT > 0 && c.coat && Math.random() < dt * 14) G.particles.push({ x: c.x, y: c.y - .4, z: c.z, vx: rnd(-1, 1), vy: rnd(0, 1), vz: rnd(-1, 1), life: .6, max: .6, col: { mud: '#4a2f1b', ice: '#e4f6ff', glue: '#e8a91c', sand: '#d9b26a' }[c.coat] || '#888', s: .3 });
+      if (c.coatT > 0 && c.coat && Math.random() < dt * 14) G.particles.push({ x: c.x, y: c.y - .4, z: c.z, vx: rnd(-1, 1), vy: rnd(0, 1), vz: rnd(-1, 1), life: .6, max: .6, col: { mud: '#4a2f1b', ice: '#e4f6ff', glue: '#e8a91c', sand: '#d9b26a', oil: '#15161a' }[c.coat] || '#888', s: .3 });
       c.lean += ((c.aiming ? 1 : 0) - c.lean) * Math.min(1, dt * 9);   // the co-driver leans out to aim, and back in
       if (c.remote) { c.koT = Math.max(0, (c.koT || 0) - dt); c.flashT = Math.max(0, (c.flashT || 0) - dt); }
     }
@@ -493,7 +587,7 @@ const Weap = (() => {
     const out = { aim: false, fire: false };
     const a = car.ai, g = car.gun;
     if (!a || !g || !car.alive || car.finished || G.phase !== 'race' || G.raceT < 2 || car.cokoT > 0 || car.koT > 0) return out;   // no shots in the first couple of seconds
-    const range = g.type === 'mines' ? 30 : Math.min(GUNS[g.type].range, g.type === 'sniper' ? 160 : g.type === 'shotgun' || g.type === 'taser' || g.type === 'shock' ? 28 : 70), behind = g.type === 'mines';
+    const range = g.type === 'mines' || g.type === 'oil' ? 30 : g.type === 'emp' ? 24 : Math.min(GUNS[g.type].range, g.type === 'sniper' ? 160 : g.type === 'shotgun' || g.type === 'taser' || g.type === 'shock' ? 28 : 70), behind = g.type === 'mines' || g.type === 'oil';
     a.shootT = (a.shootT ?? rnd(2, 5)) - dt;
     const fw = qrot(car.q, [0, 0, 1]);
     let tg = null, bd = range;
@@ -512,7 +606,7 @@ const Weap = (() => {
       if (u < .4) { const wh = WHEELS[Math.random() * 4 | 0]; P = v3.add(tg.pos, qrot(tg.q, [wh[0], wh[1] - .1, wh[2]])); }
       else if (u < .6) P = v3.add(tg.pos, qrot(tg.q, crewHeads(tg)[0]));
       else P = v3.add(tg.pos, [0, .3, 0]);
-      const dist = v3.len(v3.sub(P, from)), lead = g.type === 'mortar' ? Math.max(1.3, dist / 38 + .9) : dist / ({ rpg: 70, grenade: 34, flare: 55, net: 42, sticky: 46 }[g.type] || BSPEED[g.type] || 300);
+      const dist = v3.len(v3.sub(P, from)), lead = g.type === 'mortar' ? Math.max(1.3, dist / 38 + .9) : dist / ({ rpg: 70, grenade: 34, smoke: 34, gravity: 34, bowl: 45, flare: 55, net: 42, sticky: 46 }[g.type] || BSPEED[g.type] || 300);
       P = v3.add(P, v3.mul(tg.vel, lead));
       const err = bd * (g.type === 'sniper' ? .006 : .02) * (1.6 - a.caution);
       P = v3.add(P, [rnd(-err, err), rnd(-err, err), rnd(-err, err)]);
@@ -553,6 +647,26 @@ const Weap = (() => {
         GL.draw('cyl', M4.TRS(s.p[0], s.p[1], s.p[2], 0, 1.1, .25, 1.1), '#2a2d33', 1, 0, 4);
         GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .1, s.p[2], 0, .8, .35, .8), '#4a4f59', 1, 0, 4);
         GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .3, s.p[2], 0, .22, .22, .22), on ? '#ff3b2f' : '#5a1a1a', 1, on ? 1 : 0, 0);
+        continue;
+      }
+      if (s.kind === 'oil') {
+        if (!s.rest) { GL.draw('cyl', M4.TRS(...s.p, G.clock * 5, .5, .7, .5), '#2a2d33', 1, 0, 4); continue; }
+        const f = s.spread * Math.min(1, s.life / 2);
+        GL.draw('cyl', M4.TRS(s.p[0], s.p[1], s.p[2], 0, 8.4 * f, .03, 7.6 * f), '#0d0e12', .92, 0, GL.MAT.GLOSS, false);
+        for (let k = 0; k < 5; k++) GL.draw('cyl', M4.TRS(s.p[0] + Math.sin(k * 2.3) * 3 * f, s.p[1] + .01, s.p[2] + Math.cos(k * 1.9) * 3 * f, 0, 2.2 * f, .03, 1.8 * f), '#1b1630', .9, .05, GL.MAT.GLOSS, false);
+        continue;
+      }
+      if (s.kind === 'smoke') {
+        if (!s.cloud) { GL.draw('cyl', M4.TRS(...s.p, G.clock * 7, .35, .7, .35), '#5a6270', 1, 0, 4); continue; }
+        const a = Math.min(1, (7 - s.cloud) * 2, s.cloud / 1.5);
+        for (let k = 0; k < 9; k++) { const r = 5 + (k % 3) * 1.6; GL.draw('lowsphere', M4.TRS(s.p[0] + Math.sin(k * 2.4 + G.clock * .3) * 5, s.p[1] + 1.5 + (k % 3) * 1.4, s.p[2] + Math.cos(k * 1.7 + G.clock * .2) * 5, k, r, r * .75, r), k % 2 ? '#c9ccd2' : '#aeb3bb', .55 * a, 0, 0, false); }
+        continue;
+      }
+      if (s.kind === 'grav') { GL.draw('sphere', M4.TRS(...s.p, 0, .7, .7, .7), '#2a2440', 1, 0, 4); GL.draw('sphere', M4.TRS(...s.p, 0, 1.1, 1.1, 1.1), '#c58aff', .4, 1, 0, false); continue; }
+      if (s.kind === 'bowl') {
+        const n = v3.norm([s.v[0], 0, s.v[2]]), R = M4.chain(M4.T(...s.p), M4.RY(Math.atan2(n[0], n[2])), M4.RX(s.spin || 0));
+        GL.draw('sphere', M4.mul(R, M4.S(2.8, 2.8, 2.8)), '#1f3a8a', 1, .05, GL.MAT.GLOSS);
+        for (const [hx, hy] of [[-.3, .3], [.3, .3], [0, .55]]) GL.draw('sphere', M4.mul(R, M4.TRS(hx, hy, 1.32, 0, .32, .32, .1)), '#0a0c14', 1, 0, 0);
         continue;
       }
       if (s.kind === 'bomblet') { GL.draw('sphere', M4.TRS(...s.p, 0, .45, .45, .45), '#2a2d33', 1, 0, 4); GL.draw('sphere', M4.TRS(s.p[0], s.p[1] + .2, s.p[2], 0, .2, .2, .2), '#ff3b2f', 1, (G.clock * 10 | 0) % 2 ? 1 : .1, 0); continue; }

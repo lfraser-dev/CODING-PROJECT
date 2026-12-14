@@ -574,7 +574,7 @@ function updateRace(dt) {
         if (h.boom) Weap.boomNet(h.boom);
         if (car === G.follow) { G.shake = Math.max(G.shake, .4); if (h.pop) SFX.pop(); else SFX.crash(.7); }
         if (h.slow) car.vel = [car.vel[0] * h.slow, car.vel[1], car.vel[2] * h.slow];   // spikes and shredders grab your tyres
-        Weap.applyHit(car, { d: h.dmg, v: h.dv, pop: h.pop, why: h.why, spin: h.dv ? 2 : 0, fire: h.fire });
+        Weap.applyHit(car, { d: h.dmg, v: h.dv, pop: h.pop, why: h.why, spin: h.dv ? 2 : 0, fire: h.fire, stun: h.stun });
         if (!car.alive) break;
       }
       if (!car.alive) continue;
@@ -845,7 +845,9 @@ function onFx(kind, p, car, at) {
   if (kind === 'cannon') { SFX.cannon(); puff(...at); }
   else if (kind === 'knock') { SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
   else if (kind === 'spring') SFX.spring();
+  else if (kind === 'warp') { SFX.emp(); if (car === G.follow) { big('WARPED!<small>back you go</small>'); G.msgT = 1; } }
   else if (kind === 'drop') SFX.bump();
+  else if (kind === 'crash') { if (car === G.follow || (G.eye && Math.hypot(car.x - G.eye[0], car.z - G.eye[2]) < 60)) SFX.crash(1); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
   else if (kind === 'splash') { for (let i = 0; i < 6; i++) G.particles.push({ x: car.x + (Math.random() - .5) * 2.4, y: car.y - .5, z: car.z + (Math.random() - .5) * 2.4, vx: (Math.random() - .5) * 6 + car.vel[0] * .2, vy: 3 + Math.random() * 4, vz: (Math.random() - .5) * 6 + car.vel[2] * .2, life: .7, max: .7, col: '#cfeaff', s: .35, emis: .3 }); }   // a drop target clacking down
   else if (kind === 'zap') { SFX.zap(); if (car.local) Weap.applyHit(car, { d: 10, stun: 1.6, why: 'ZAPPED' }); if (car === G.follow) G.shake = Math.max(G.shake, .3); }
   else if (kind === 'ram') { SFX.crash(1); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
@@ -1187,7 +1189,7 @@ function updateCamera(dt, aspect) {
     const fi = T.info(f.x, f.z), inT = fi && fi.p.tunnel;
     const back = G.lookBack && f.human ? -1 : 1, mode = G.camMode;
     const sx = Math.sin(G.cam.yaw) * back, sz = Math.cos(G.cam.yaw) * back;
-    const dist = (mode === 1 ? 15 : 9.5) + sp * .08, hgt = inT ? 3 : (mode === 1 ? 6 : 3.6) + sp * .025;
+    const ksz = (f.size || 1) * (f.cpz && f.cpz.length > 3 ? 1.25 : 1), dist = ((mode === 1 ? 15 : 9.5) + sp * .08) * ksz, hgt = (inT ? 3 : (mode === 1 ? 6 : 3.6) + sp * .025) * (f.size || 1);
     let eye = [f.pos[0] - sx * dist, f.pos[1] + hgt, f.pos[2] - sz * dist], look = [f.pos[0] + sx * 5, f.pos[1] + 1.2, f.pos[2] + sz * 5];
     let up = [0, 1, 0], fov = 60 + Math.min(18, sp * .38);
     G.fpMode = null;

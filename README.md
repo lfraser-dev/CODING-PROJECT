@@ -46,6 +46,12 @@ Weapons come from the draft, not the shop. You keep yours until the mag is empty
 | Cluster Mortar | 2 | Lobs a shell high into the air that bursts into seven bomblets over the target |
 | Shockwave Cannon | 2 | A blast of air in a cone: every car in front gets thrown away from you |
 | Mine Layer | 4 | Drops a mine out the back. It arms after a second and blows up whoever drives over it |
+| Oil Slick | 3 | Dumps a slick of oil out the back. Anyone who drives through it slides about for a couple of seconds |
+| Chain Lightning | 3 | Zaps a car, then the bolt jumps to the two nearest cars. Every one of them loses its engine |
+| Smoke Launcher | 3 | Lobs a canister that pours out a thick cloud for seven seconds. Anyone inside can barely see |
+| Gravity Bomb | 2 | Switches gravity off where it lands: every car nearby floats up, spins and crashes back down |
+| Bowling Ball Cannon | 3 | Fires a giant bowling ball that rolls down the road and skittles every car in its way |
+| EMP Pulse | 2 | A pulse all round you: every car close by loses its engine and its gun jams for four seconds |
 
 **Hold Space or right-click** and your co-driver leans out of the window holding the gun. A white icon of the gun appears next to him with its rounds curving round it, one per shot left; each shot pops a round out of the arc. Aim with the mouse and **click to fire**. **F** fires a quick shot straight at the nearest car in front.
 
@@ -86,7 +92,7 @@ Each car drives a little differently, but every strength comes with a weakness, 
 
 The cars have a proper car-paint finish: a clear coat that reflects the sky and the ground with a horizon line sliding over the curves, a sharp sun glint and a little metallic flake. The bodies are smoothed curves, with flared arches, skirts, door lines, chrome light surrounds and detailed wheels.
 
-- **Cars**: GT Coupe, Muscle, Buggy and Saloon, plus the Touring car (250), the Rally car (300), the Hypercar (450) and the Supercar (450). Every closed car has a smooth body with proper wheel arches and lined wheel wells, a glass cabin, headlights and tail lights, and every add-on is fixed to the body all the way along. Hats are shrunk to fit under the roof.
+- **Cars**: GT Coupe, Muscle, Buggy and Saloon, plus the Touring car (250), the Rally car (300), the Hypercar (450) and the Supercar (450), and three big ones: the Stretch Limo (400), the Battle Wagon (450, an armoured 4x4) and the Monster Truck (500). The big cars really are bigger: they're heavier, shove other cars about, get knocked back less and have more health, but they're a bit slower and turn wider. Every closed car has a smooth body with proper wheel arches and lined wheel wells, a glass cabin, headlights and tail lights, and every add-on is fixed to the body all the way along. Hats are shrunk to fit under the roof.
 - **The Totally Legal look**: a night-time street meet that swears it's all above board. A flickering neon TOTALLY LEGAL™ sign next to a gold "100% LEGAL, GUARANTEED*" rosette, a "*probably" scrawled after the tagline, a redacted word in the tagline and a rotating line of small print ("Every car has passed its MOT. Emotionally."). Every car's number plate reads LEGAL (white on the front, yellow on the back), and the windows have a nice dark tint.
 - **First person** (<kbd>V</kbd>): you sit in the real car. You see your own bonnet, fenders and mirrors through a proper windscreen frame built from that car's pillars and roof, over a dashboard with moving dials, a glowing sat-nav and the wheel in your hands. The view turns with the car, and only the suspension jiggle is smoothed out. Aiming keeps you in the driver's seat: the mouse turns your head, the crosshair sits in the middle, and your co-driver leans out and fires (the sniper still uses its scope).
 - **Graphics**: the game renders into a smooth-edged, high-range buffer, then adds bloom (headlights, brake lights, neon and the sun really glow), a filmic highlight roll-off, gentle colour grading and a vignette. Asphalt has aggregate, repaired patches and polished bits. Grass has lush and dry patches and fine blade grain, and steep banks are rocky. Every car has a soft contact shadow, and water reflects the sky. Fourteen trackside billboards advertise local, totally legal businesses ("Definitely Not Stolen Tyres: cash only"). The game watches its own frame rate and steps the quality down by itself if your computer struggles (and back up if there's room). Add `?lowfx` to the address to start at the lowest setting.
@@ -139,6 +145,8 @@ Traps are big and strong: one well-placed trap really changes a track.
 | 🪨 Crumbling Road (collapses under the first car, rebuilds a few seconds later) | 🚜 Bulldozer Blade (sweeps right across the road, shoving everything off the side) | | |
 | | 💿 Turntable (a spinning disc that turns you round and flings you off at an angle) | | |
 | | 🌪️ Tornado (wanders up and down the road, picks cars up, spins them and throws them) | | |
+| 🟥 Laser Fence (a beam sweeps up and down between two posts) | ♨️ Steam Geyser (blasts cars straight up) | 🗜️ Piston Pillars (three pillars punch up out of the road in turn) | |
+| 🔌 Electric Floor (nine panels go live in turns and fry your engine) | 🌀 Warp Pad (zaps you 70 metres back down the track) | 🔃 Conveyor Belt (point it backwards and drivers go nowhere fast) | |
 | 🌋 Lava Splash · 🕳️ Pit (rare) · 🧨 TNT (rare) | | | |
 
 ## Keeping it fair
@@ -177,13 +185,16 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
-- **Mount Kaboom**: hairpin switchbacks down an erupting volcano; the crater lobs lava bombs at red target circles, and on the plain below rivers of lava surge across the road
+- **The Big Drop**: across the top of a colossal dam beside the reservoir, then straight down the spillway, a 90 metre water chute. Every ten seconds the sluice gates lift and a wall of whitewater thunders down after you. Then a splash through the river in the valley under the dam
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: storm the castle over the drawbridge and under a slamming portcullis, through a courtyard where catapults lob boulders at red target circles, up along the narrow battlements, then back out through the second gate and moat
 - **Rolling Hills**: a rollercoaster of crests that throw you into the air, giant hay bales rolling down the hills at you, and a splashy river ford
 - **Express Junction**: the station street with the express coming head-on, then the freight yard's shunting trains, a drop and a level crossing
 - **Pinball Palace**: midnight inside a giant pinball machine. Four glossy, glowing tables tilt downhill under a starry sky. At the bottom of each, a pair of giant flippers fires you up through the air, along a glowing dotted arc, onto the next table. Each table has pop bumpers in neon rings, glowing arrow inserts, rollover lanes, slingshots that kick you back into play, a bank of drop targets that clack down as you drive over them, a chrome wire ramp overhead, and a backbox showing the Totally Legal Racing League. Piling into someone as you land off a launch doesn't count as a crash.
+- **Rush Hour**: an elevated city motorway at night, and you're on the wrong side of it. On both long straights lorries, buses, vans and cars come straight at you in three lanes. Pick a gap
+- **Pirate Cove**: round a tropical bay, along the beach where waves wash right across the road and shove you inland, out over a wooden pier, and up the cliff road, while a pirate ship in the bay fires cannonballs at you (red circles show where they land)
+- **Moon Base**: racing on the Moon. Gravity is less than half of normal, so every crest throws you into a long floaty jump, and meteors keep slamming into the track. Earth hangs in the sky
 - **Turbine Ridge**: a windy ridge road through a wind farm, with six giant turbines sweeping across the road, two exposed stretches with strong gusts that shove you sideways and two jumps
 
 Every track has its own look: alpine peaks, lush waterfalls, snow with snowmen and ice crystals, a red-rock desert with cacti and mesas, castle banners, a farm with hay bales, sheep and barns, railway signals, neon, and wind turbines. Waterfalls pour off the islands. The verges have trees, bushes, flowers, grass tufts, rocks and lamp posts, and grass, vines or icicles hang over the islands' edges. The islands have rocky undersides hanging down into a sea of cloud, with floating rocks; distant islands with craggy undersides, dangling roots, cottages, windmills, lighthouses, castle towers, ruins and waterfalls; and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.

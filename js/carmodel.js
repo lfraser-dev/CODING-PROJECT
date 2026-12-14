@@ -6,7 +6,7 @@
 // Car space: x right, y up, z forward. The road is at y = -0.87 under a car at rest.
 
 const GROUND_Y = -.87;
-const CAR_STYLES = ['GT Coupe', 'Muscle', 'Buggy', 'Saloon', 'Hypercar', 'Supercar', 'Rally', 'Touring'];
+const CAR_STYLES = ['GT Coupe', 'Muscle', 'Buggy', 'Saloon', 'Hypercar', 'Supercar', 'Rally', 'Touring', 'Monster Truck', 'Stretch Limo', 'Battle Wagon'];
 const CAR_STATS = [
   { price: 0, desc: 'Low, wide fastback GT with big hips over the rear wheels. Drives: the all-rounder.' },
   { price: 0, desc: 'Long bonnet, fastback roof and a scoop. Pure American muscle. Drives: huge shove, lazy nose, loves to slide.' },
@@ -16,6 +16,9 @@ const CAR_STATS = [
   { price: 450, desc: 'A mid-engined wedge: knife-edge nose, side intakes and a louvred engine cover. Drives: punchy and pointy, with a nervous tail.' },
   { price: 300, desc: 'A rally hatch: box arches, mud flaps, roof scoop and a big wing. Drives: drifts on demand, happy off the road.' },
   { price: 250, desc: 'A boxy touring coupe with a ducktail. Drives: corners like it is on rails.' },
+  { price: 500, desc: 'A lifted pickup on giant tyres, 20% bigger than everything else. Drives: heavy, bouncy, shrugs off grass and bumps, and shoves smaller cars out of the way.' },
+  { price: 400, desc: 'A stretch limo, nearly twice as long as a normal car. Plenty of room for the whole crew. Drives: smooth and fast in a straight line, turns like a boat.' },
+  { price: 450, desc: 'A huge boxy armoured 4x4 with a bull bar. Drives: heavy and tough: takes more damage and barely notices bumps from other cars.' },
 ];
 // garage mods: [name, price]. Mods are looks only: they don't change how a car drives (the car itself does, see HANDLING in cars.js)
 const MODS = {
@@ -79,8 +82,27 @@ const MODELS = [
     cabin: [[-1.42, null, .72], [-1.08, .4, .7], [-.4, .5, .68], [.1, .5, .68], [.46, .4, .7], [.82, null, .72]], cw: .86, bpillar: -.35,
     head: [-.12, -.02, .5, .95], tail: [.0, .12, .4, 1.02], grille: [-.16, -.04, .5], doors: [.55, -.95], bonnet: 1.0, deck: -1.85, mir: .5, front: 2.33,
     exhaust: [[.55, -.5]], seat: { x: .4, y: -.4, z: -.3, sc: .58 }, roof: .5 },
+  { name: 'Monster Truck', scale: 1.2, r: [.78, .78], w: [.62, .62], track: 1.12, xin: .7,
+    body: [[-2.45, .02, .62, 1.1, .95, .15], [-2.36, -.04, .7, 1.18, .95, .12], [-.35, -.04, .72, 1.18, .95, .12], [-.25, -.04, .8, 1.18, .92, .15], [1.45, -.02, .82, 1.18, .9, .15],
+      [2.2, .0, .74, 1.16, .88, .2], [2.45, .04, .6, 1.08, .85, .25]],
+    cabin: [[-.35, null, .9], [-.22, 1.46, .86], [.85, 1.46, .86], [1.4, null, .9]], cw: .9, bpillar: .3,
+    head: [.5, .64, .55, .95], tail: [.42, .6, .8, 1.04], grille: [.18, .66, .7], doors: [1.25, -.22], bonnet: 1.45, deck: -.3, mir: 1.2, front: 2.45,
+    exhaust: [[-.65, .1], [.65, .1]], seat: { x: .45, y: .42, z: .35, sc: .62 }, roof: 1.46 },
+  { name: 'Stretch Limo', scale: 1.05, wz: 2.3, r: [.46, .47], w: [.44, .5], track: .9, xin: .6,
+    body: [[-3.5, -.5, .06, .96, .84, .3], [-3.4, -.6, .16, 1.08, .84, .28], [-2.6, -.63, .15, 1.12, .84, .28], [0, -.65, .1, 1.1, .85, .28], [2.5, -.64, .08, 1.13, .84, .28],
+      [3.27, -.6, .0, 1.08, .84, .3], [3.5, -.54, -.1, .98, .82, .34]],
+    cabin: [[-2.9, null, .72], [-2.45, .44, .68], [-1.8, .56, .66], [1.2, .56, .66], [1.62, .44, .68], [2.0, null, .72]], cw: .86, bpillar: .3,
+    head: [-.06, .04, .5, .92], tail: [.0, .1, .35, 1.0], grille: [-.2, -.04, .48], doors: [1.7, .35, -1.0, -2.45], bonnet: 2.15, deck: -3.1, mir: 1.7, front: 3.5,
+    exhaust: [[-.5, -.5], [.5, -.5]], seat: { x: .4, y: -.4, z: .9, sc: .58 }, roof: .56 },
+  { name: 'Battle Wagon', scale: 1.18, r: [.6, .6], w: [.55, .55], track: 1.08, xin: .66,
+    body: [[-2.4, -.45, .55, 1.12, .96, .08], [-2.3, -.52, .62, 1.18, .96, .06], [0, -.55, .62, 1.2, .96, .06], [1.6, -.52, .6, 1.2, .95, .06], [2.25, -.45, .42, 1.16, .94, .1], [2.4, -.35, .3, 1.08, .92, .12]],
+    cabin: [[-2.2, null, .92], [-2.12, 1.25, .9], [.8, 1.25, .9], [1.22, null, .92]], cw: .9, bpillar: -.6,
+    head: [.12, .3, .6, .95], tail: [.2, .45, .85, 1.05], grille: [-.2, .35, .75], doors: [.75, -.6], bonnet: 1.22, deck: -2.2, mir: .75, front: 2.4,
+    exhaust: [[.7, -.4]], seat: { x: .45, y: -.15, z: -.2, sc: .62 }, roof: 1.25 }
 ];
 const WHEEL_Z = [1.35, -1.35];
+const wheelZ = M => M.wz ? [M.wz, -M.wz] : WHEEL_Z;
+const carScale = st => (MODELS[st || 0] || MODELS[0]).scale || 1;
 // real-car proportions: the wheels sit inside the bodywork, not towering over the bonnet (looks only: the physics is unchanged)
 for (const M of MODELS) if (!M.open) { M.r = M.r.map(v => +(v * .87).toFixed(3)); M.w = M.w.map(v => +(v * 1.06).toFixed(3)); }
 
@@ -107,7 +129,7 @@ function keyAt(K, z) { // smooth interpolation of keyframes (rows of numbers, fi
 const RING = 60;   // points round each cross-section
 function archY(M, z) { // the top of the wheel arch over this z (or -Infinity away from the wheels)
   let y = -Infinity;
-  WHEEL_Z.forEach((zw, ax) => { const R = M.r[ax] + .09, dz = z - zw; if (Math.abs(dz) < R) y = Math.max(y, GROUND_Y + M.r[ax] + Math.sqrt(R * R - dz * dz)); });
+  wheelZ(M).forEach((zw, ax) => { const R = M.r[ax] + .09, dz = z - zw; if (Math.abs(dz) < R) y = Math.max(y, GROUND_Y + M.r[ax] + Math.sqrt(R * R - dz * dz)); });
   return y;
 }
 // one cross-section of the body at z: points [x, y] going round from the right side, up over the top, down the left and under
@@ -203,11 +225,11 @@ function carModel(car) {
   // stations along the car: even steps, plus exact ones at the arch edges and the shut lines
   const [z0, z1] = zEnds(M), zs = [];
   for (let z = z0; z <= z1 + 1e-6; z += (z < z0 + .7 || z > z1 - .7 ? .022 : .04)) zs.push(Math.min(z1, z));
-  WHEEL_Z.forEach((zw, ax) => { const R = M.r[ax] + .09; zs.push(zw - R + .002, zw + R - .002, zw - R - .01, zw + R + .01); });
+  wheelZ(M).forEach((zw, ax) => { const R = M.r[ax] + .09; zs.push(zw - R + .002, zw + R - .002, zw - R - .01, zw + R + .01); });
   for (const zl of [...M.doors, M.bonnet, M.deck]) zs.push(zl - .018, zl + .018);
   zs.sort((a, b) => a - b); for (let i = zs.length - 1; i > 0; i--) if (zs[i] - zs[i - 1] < .006) zs.splice(i, 1);
   const lv = car.livery || 'none', acc = 'acc', hood = car.hood || 'stock';
-  const inArch = (C, N) => !M.open && N[1] < .45 && !(N[0] * Math.sign(C[0]) < -.15 && N[1] > -.5) && WHEEL_Z.some((zw, ax) => Math.abs(C[2] - zw) < M.r[ax] + .12 && Math.abs(C[0]) > M.xin - .04 && C[1] < archY(M, C[2]) + .025);
+  const inArch = (C, N) => !M.open && N[1] < .45 && !(N[0] * Math.sign(C[0]) < -.15 && N[1] > -.5) && wheelZ(M).some((zw, ax) => Math.abs(C[2] - zw) < M.r[ax] + .12 && Math.abs(C[0]) > M.xin - .04 && C[1] < archY(M, C[2]) + .025);
   const flame = (z, y) => { const u = (M.front - .35 - z); if (u < 0) return 0; const tongue = .55 + .9 * Math.abs(Math.sin(y * 11 + 1.3)) + .35 * Math.sin(y * 5); return u < tongue ? (u < tongue * .55 ? 2 : 1) : 0; };
   const bodyClass = (C, N) => {
     const [x, y, z] = C, ax = Math.abs(x), key = keyAt(M.body, z), yb = key[1], yt = key[2];
@@ -248,7 +270,7 @@ function carModel(car) {
     const NS = 20, wc = hexRGB(COL.wheelwell);
     const face = (A, B, C, n) => { const d = get('misc'); const tr = v3.dot(v3.cross(v3.sub(B, A), v3.sub(C, A)), n) > 0 ? [A, B, C] : [A, C, B];
       for (const p of tr) { d.p.push(...p); d.n.push(...n); d.c.push(...wc); } };
-    WHEEL_Z.forEach((zw, ax) => {
+    wheelZ(M).forEach((zw, ax) => {
       const R = M.r[ax] + .1, yc = GROUND_Y + M.r[ax];
       for (const sg of [-1, 1]) {
         const xi = sg * (M.xin - .06), xo = sg * (keyAt(M.body, zw)[3] + .02);
@@ -363,7 +385,7 @@ function carModel(car) {
     } else for (const sg of [-1, 1]) { const x = sg * ux, y0 = surf(x, zw) - .03; rod('misc', [x, y0, zw - .02], [x, yw - .02, zw - .02], .06, COL.carbon); }
   }
   if (M.name === 'Rally') for (const ax of [0, 1]) for (const sg of [-1, 1]) { // mud flaps hanging from the arch's back edge
-    const zw = WHEEL_Z[ax] - M.r[ax] - .1, ya = archY(M, zw + .02), x = sg * M.track;
+    const zw = wheelZ(M)[ax] - M.r[ax] - .1, ya = archY(M, zw + .02), x = sg * M.track;
     box('misc', x, ya - .3, zw, .44, .62, .03, ax ? '#c4302b' : COL.black); box('misc', x, ya - .03, zw, .46, .06, .06, COL.black);
   }
   if (M.name === 'Buggy') buildBuggy(M, car, get, box, cyl, rod, surf);
@@ -435,14 +457,16 @@ function drawWheel(base, car, i, M) {
   // the wheels are drawn in the body's (leaning) frame: undo the lean at this corner so the tyre stays on the road,
   // and never let it rise into the arch: if the body dips onto it, the tyre squashes into the road instead
   if (car.swayM) { const S = car.swayM, py = S[1] * x + S[5] * y + S[9] * wh[2] + S[13]; y -= py - y; }
+  const ks = M.scale || 1; let wz = wh[2];
+  if (ks !== 1) { y = (y + GROUND_Y * (ks - 1)) / ks; wz /= ks; }
   y = Math.min(y, GROUND_Y + M.r[ax] + .035);
   const steer = wh[3] ? -car.steer * (.36 - .2 * Math.min(1, speedOf(car) / 40)) : 0;
-  const m = M4.chain(base, M4.T(x, y, wh[2]), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
+  const m = M4.chain(base, M4.T(x, y, wz), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
   // the whole wheel is two baked meshes (rubber, and the shiny rim), made once per style: far fewer draw calls than piece by piece
   const rim = car.rim || 'std', cap = car.accent || car.paint || car.color, W = wheelMeshes(rim, cap, !!popped), U = M4.mul(m, M4.S(r, wide, r));
   GL.draw(W.rubber, U, '#ffffff');
   GL.draw(W.rim, U, '#ffffff', 1, 0, GL.MAT.GLOSS);
-  if (r < .6 && !popped) GL.draw('box', M4.chain(base, M4.T(x - sg * wide * .18, y + r * .38, wh[2] + r * .22), M4.RY(steer), M4.S(.08, r * .45, r * .5)), '#e2262f', 1, .1, 4);   // brake caliper, behind the spokes
+  if (r < .6 && !popped) GL.draw('box', M4.chain(base, M4.T(x - sg * wide * .18, y + r * .38, wz + r * .22), M4.RY(steer), M4.S(.08, r * .45, r * .5)), '#e2262f', 1, .1, 4);   // brake caliper, behind the spokes
   return [x, y, wh[2]];
 }
 
@@ -468,13 +492,15 @@ function drawCar(car, world) {
   if (!car.alive) return;
   const wheelBase = M4.fromQuat(car.q, car.pos[0], car.pos[1], car.pos[2]);
   car.swayM = bodySway(car);
-  const base = M4.mul(wheelBase, car.swayM);      // the body leans on its springs; the wheels stay planted
+  const ks = carScale(car.style);
+  let base = M4.mul(wheelBase, car.swayM);      // the body leans on its springs; the wheels stay planted
+  if (ks !== 1) base = M4.chain(base, M4.T(0, -GROUND_Y * (ks - 1), 0), M4.S(ks, ks, ks));   // a big car: scaled up about the road under it
   const fpIn = car === G.follow && G.fpMode === 'car';   // in the driver's seat: the real car is drawn round you (its shell faces outwards, so you see out), plus the cockpit
   if (Ads.blob && world) { // a soft contact shadow, so the car sits on the road instead of hovering over it
     const g = world.groundAt(car.pos[0], car.pos[2], car.pos[1]), hgt = car.pos[1] - g;
     if (isFinite(g) && hgt < 4) {
       const fw = qrot(car.q, [0, 0, 1]), yaw = Math.atan2(fw[0], fw[2]), k = Math.max(0, 1 - Math.max(0, hgt - .9) / 3);
-      GL.sprite(M4.chain(M4.T(car.pos[0], g + .04, car.pos[2]), M4.RY(yaw), M4.RX(-Math.PI / 2), M4.S(2.9 * (1 + (1 - k) * .4), 5.6 * (1 + (1 - k) * .3), 1)), Ads.blob, 1, .62 * k);
+      GL.sprite(M4.chain(M4.T(car.pos[0], g + .04, car.pos[2]), M4.RY(yaw), M4.RX(-Math.PI / 2), M4.S(2.9 * ks * (1 + (1 - k) * .4), (5.6 + (MODELS[car.style || 0].wz ? 2.6 : 0)) * ks * (1 + (1 - k) * .3), 1)), Ads.blob, 1, .62 * k);
     }
   }
   const style = car.style || 0, M = MODELS[style] || MODELS[0], mesh = carModel(car);
