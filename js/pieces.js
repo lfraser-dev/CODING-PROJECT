@@ -453,7 +453,7 @@ class World {
       if (b && Math.hypot(b.x - x, b.z - z) < b.r + 2.5) return 'SQUASHED';
     }
     for (let k = 0; k < (this.flows || []).length; k++) { // a lava surge across the road
-      const fl = this.flows[k], al = (x - fl.x) * fl.tx + (z - fl.z) * fl.tz; if (Math.abs(al) > 4.6) continue;
+      const fl = this.flows[k], al = (x - fl.x) * fl.tx + (z - fl.z) * fl.tz; if (Math.abs(al) > 5.6) continue;
       const lt = ((x - fl.x) * fl.tz - (z - fl.z) * fl.tx) * fl.side, c = this.track.flowAt(k, t + ahead), front = -fl.E - 1 + c * (fl.E * 2 + 2);
       if (c > .05 && -lt < front + (ahead ? 1.5 : 0) && Math.abs(y - fl.y) < 4) return 'MELTED';   // lt measured from the side it pours in from
     }
@@ -1890,13 +1890,16 @@ class World {
     this.flows = (T.flows || []).map(fl => {
       const p = S[fl.i], sg = fl.side;
       for (const s2 of [-1, 1]) { const far = s2 === sg ? 42 : 16, [x0, y0, z0] = edge(p, s2 * (p.E + .5)), [x1, y1, z1] = edge(p, s2 * (p.E + far));
-        span(glow, [x0, y0 + .05, z0], [x1, y1 + .05 + (s2 === sg ? 6 : 0), z1], 0, .25, 8, '#ff5a12');
-        span(glow, [x0, y0 + .12, z0], [x1, y1 + .12 + (s2 === sg ? 6 : 0), z1], 0, .1, 3, '#ffc23a');
-        for (let k = 0; k < 8; k++) { const u = (k + .5) / 8, o = (k % 2 ? 1 : -1) * (5 + hash2(k, s2) * 1.5), xx = x0 + (x1 - x0) * u + p.tx * o, zz = z0 + (z1 - z0) * u + p.tz * o;   // black crust banks
-          Nature.blob(d, xx, y0 + (y1 - y0) * u + .2, zz, 1.4, .7, 1.2, k * 5 + s2, [.2, .17, .16], [.12, .1, .1], .4); }
-        if (s2 !== sg) add('box', M4.TRS(x1 + p.tz * s2 * 1, y1 - 60, z1 - p.tx * s2 * 1, p.ang, 8, 120, 1.5), '#ff7a1a');   // a lavafall off the island edge
+        span(glow, [x0, y0 + .02, z0], [x1, y1 + .02 + (s2 === sg ? 6 : 0), z1], 0, .2, 7.5, '#7e1c06');   // the molten bed (the bright stuff on it moves)
+        for (let k = 0; k < 10; k++) { const u = (k + .5) / 10, o = (k % 2 ? 1 : -1) * (4.6 + hash2(k, s2) * 1.2), xx = x0 + (x1 - x0) * u + p.tx * o, zz = z0 + (z1 - z0) * u + p.tz * o;   // black crust banks
+          Nature.blob(d, xx, y0 + (y1 - y0) * u + (s2 === sg ? 6 * u : 0) + .2, zz, 1.6, .9, 1.4, k * 5 + s2, [.2, .16, .15], [.1, .08, .08], .45); }
+        if (s2 !== sg) { const ox = p.tz * s2, oz = -p.tx * s2;   // the lavafall pouring off the island edge: a bright core in a darker sheet, and a glow cloud
+          add('box', M4.TRS(x1 + ox * 1.2, y1 - 55, z1 + oz * 1.2, p.ang, 7.5, 110, 1.2), '#ff5a12');
+          addTo(glow, 'box', M4.TRS(x1 + ox * 1.5, y1 - 50, z1 + oz * 1.5, p.ang, 3.5, 100, .8), '#ffc23a');
+          for (let k = 0; k < 4; k++) Nature.blob(d, x1 + ox * (1 + k * .3), y1 - 8 - k * 26, z1 + oz * (1 + k * .3), 3 + k, 2, 3 + k, k + 77, [.25, .2, .18], [.12, .1, .1], .5); }
         const [hx, hy, hz] = edge(p, s2 * (p.w + 2.5)); add('cyl', M4.TRS(hx - p.tx * 12, hy + 1.2, hz - p.tz * 12, 0, .12, 2.4, .12), '#9aa3b2'); add('box', M4.TRS(hx - p.tx * 12, hy + 2.7, hz - p.tz * 12, p.ang, 1.6, 1.2, .08), '#ff3b1f');   // warning signs
       }
+      add('box', M4.TRS(p.x, p.y + .03, p.z, p.ang, p.E * 2 + 1, .06, 10.5), '#1c1513');   // the cooled lava scar across the road, where it'll come
       return { x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, E: p.E, ang: p.ang, side: sg };
     });
     // ---- catapults on the verges, each with a handful of spots on the road it lobs boulders at
@@ -2411,13 +2414,30 @@ class World {
       const q = this.track.S[Math.round(tb.a + (tb.end - tb.a) * (.12 + k * .14))], on = ((t * 5 | 0) - k) % 6 === 0 || ((t * 5 | 0) - k - 1) % 6 === 0;
       for (const sg of [-1, 1]) GL.draw('box', M4.chain(M4.T(q.x + q.tz * sg * .9, q.y + .06, q.z - q.tx * sg * .9), M4.RY(q.ang - sg * .7), M4.S(.7, .06, 3)), on ? '#ffd23a' : '#4a2a6a', 1, on ? 1 : .2, 0, false);
     }
-    for (let k = 0; k < (this.flows || []).length; k++) { // a lava surge pouring across the road from one side
-      const fl = this.flows[k], c = this.track.flowAt(k, t); if (c <= 0) continue;
-      const wdt = (fl.E * 2 + 2) * c, lc = fl.side * (fl.E + 1 - wdt / 2), x = fl.x + fl.tz * lc, z = fl.z - fl.tx * lc;
-      GL.draw('box', M4.TRS(x, fl.y + .3, z, fl.ang, wdt, .7, 8), '#ff5a12', 1, .95, 0, false);
-      GL.draw('box', M4.TRS(x, fl.y + .68, z, fl.ang, wdt * .9, .06, 4), '#ffc23a', 1, 1, 0, false);
-      const fx2 = fl.x + fl.tz * fl.side * (fl.E + 1 - wdt), fz2 = fl.z - fl.tx * fl.side * (fl.E + 1 - wdt);   // the bubbling front edge
-      for (let j = -2; j <= 2; j++) GL.draw('lowsphere', M4.TRS(fx2 + fl.tx * j * 1.6, fl.y + .3 + Math.abs(Math.sin(t * 6 + j)) * .4, fz2 + fl.tz * j * 1.6, j, 1.4, .9, 1.4), '#ff7a1a', 1, .9, 0, false);
+    for (let k = 0; k < (this.flows || []).length; k++) { // the lava rivers: always moving in their channels, surging across the road now and then
+      const fl = this.flows[k], T2 = this.track, c = T2.flowAt(k, t), warn = T2.flowWarn(k, t), sd = fl.side, E = fl.E;
+      const at = (lat, a, h) => [fl.x + fl.tz * lat + fl.tx * a, fl.y + h, fl.z - fl.tx * lat + fl.tz * a];
+      const bedY = lat => { const o = lat * sd - E; return o > 0 ? o / 42 * 6 : 0; };   // the channel climbs away on the side it comes from
+      const front = sd * (E + 1 - (E * 2 + 2) * c);   // how far across the road it's got (lat), measured from the source side
+      const wet = lat => Math.abs(lat) > E + .5 || (c > 0 && (lat - front) * sd >= 0);
+      // cracks in the scar glowing up as a surge gets close
+      if (warn > 0 && c <= 0) for (let j = 0; j < 7; j++) { const l0 = -E + j * E * 2 / 7, l1 = l0 + E * 2 / 7, a0 = (hash2(j, k) - .5) * 5, a1 = (hash2(j + 1, k) - .5) * 5, A = at(l0, a0, .08), B = at(l1, a1, .08);
+        GL.draw('box', M4.chain(M4.T((A[0] + B[0]) / 2, A[1], (A[2] + B[2]) / 2), M4.RY(Math.atan2(B[0] - A[0], B[2] - A[2])), M4.S(.18, .05, Math.hypot(B[0] - A[0], B[2] - A[2]))), '#ff7a1a', 1, warn, 0, false); }
+      // bright molten lumps and black crust plates drifting along the channel (and across the road while it's surging)
+      const span2 = (E + 42) + (E + 16);
+      for (let j = 0; j < 22; j++) { const u = ((t * 4.2 / span2) + j / 22 + hash2(j, k) * .03) % 1, lat = sd * ((E + 42) - u * span2), a = (hash2(j, k + 3) - .5) * 5.2;
+        if (!wet(lat)) continue; const P = at(lat, a, bedY(lat) + .25), r = .9 + hash2(j, 7) * .9, crust = j % 2 === 0;
+        if (crust) GL.draw('box', M4.chain(M4.T(P[0], P[1] + .2, P[2]), M4.RY(j + t * .3), M4.S(r * 2.2, .18, r * 1.6)), '#231816', 1, 0, 0, false);
+        else GL.draw('lowsphere', M4.TRS(P[0], P[1], P[2], j, r * 2.4, .55, r * 2), j % 4 === 1 ? '#ffb52a' : '#ff6a12', 1, .8, 0, false); }
+      if (c > 0) { // the surge itself: a thick molten tongue with a lumpy, bubbling front and steam coming off it
+        const w2 = Math.abs(sd * (E + 1) - front), mid = (sd * (E + 1) + front) / 2, M0 = at(mid, 0, 0);
+        GL.draw('box', M4.TRS(M0[0], M0[1] + .4, M0[2], fl.ang, w2, .8, 9.6), '#9c2608', 1, .55, 0, false);
+        for (let j = 0; j < 9; j++) { const l = sd * (E + 1) - sd * w2 * (j + .5) / 9; for (let q = 0; q < 4; q++) { const a = (q - 1.5) * 2.5, h = hash2(j * 4 + q, k), P = at(l + (h - .5) * 1.5, a + Math.sin(t * 2 + j) * .4, .75 + Math.abs(Math.sin(t * 2.4 + j * 1.7 + a)) * .3);
+          if (h < .3) GL.draw('box', M4.chain(M4.T(P[0], P[1] + .1, P[2]), M4.RY(j + q + t * .2), M4.S(2.2, .25, 1.6)), '#2a1a16', 1, 0, 0, false);   // crust plates riding on it
+          else GL.draw('lowsphere', M4.TRS(P[0], P[1], P[2], j + a, 2.4 + h, .9, 2.2 + h), h < .6 ? '#d8420c' : h < .85 ? '#ff6a12' : '#ffb52a', 1, h < .6 ? .55 : .9, 0, false); } }
+        for (let j = -2; j <= 2; j++) { const P = at(front + sd * .3, j * 2.1, .6 + Math.abs(Math.sin(t * 7 + j)) * .6); GL.draw('lowsphere', M4.TRS(P[0], P[1], P[2], j, 2.2, 1.5, 2.2), '#ffc23a', 1, .9, 0, false); }   // the leading edge, hottest
+        for (let j = 0; j < 5; j++) { const v = ((t * .6 + j / 5) % 1), P = at(front + sd * (1.5 + j * 2), (hash2(j, k) - .5) * 6, 1 + v * 6); GL.draw('lowsphere', M4.TRS(P[0], P[1], P[2], j, 1.5 + v * 3, 1.5 + v * 3, 1.5 + v * 3), '#8a7a74', .4 * (1 - v), 0, 0, false); }   // steam and smoke
+      }
     }
     if (this.volc) { const V = this.volc; for (let j = 0; j < 9; j++) { const u = ((t * .08 + j / 9) % 1), r = 14 + u * 70;   // the ash plume
       GL.draw('lowsphere', M4.TRS(V.x + Math.sin(j * 2.3) * u * 30 + u * u * 60, V.y + u * 160, V.z + Math.cos(j * 1.7) * u * 30, j, r, r * .8, r), j % 3 ? '#4a403c' : '#5a4e48', .55 * (1 - u), 0, 0, false); }

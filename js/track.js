@@ -358,6 +358,7 @@ function buildTrack(def) {
   T.portc = portc;
   // lava rivers that surge across the road: 0 dry, 1 all the way across (it pours in from one side)
   T.flows = flows;
+  T.flowWarn = (k, t) => { if (t < 0) return 0; const u = (t + flows[k].ph) % 7.5; return u > 2.6 && u < 4.3 ? (u - 2.6) / 1.7 : 0; };   // the cracks glow brighter just before a surge
   T.flowAt = (k, t) => { if (t < 0) return 0; const u = (t + flows[k].ph) % 7.5; return u < 4.3 ? 0 : u < 5 ? (u - 4.3) / .7 : u < 6.7 ? 1 : 1 - (u - 6.7) / .8; };
   // the volcano (where its crater is) and the lava bombs it throws at the road
   T.volcano = def.volcano ? { x: def.volcano[0] * MAP_SCALE + M - minX, z: def.volcano[1] * MAP_SCALE + M - minZ, y: S[0].y + 135, base: S[0].y - 75 } : null;
