@@ -45,11 +45,11 @@ const TRACKS = [
     sections: [['roller', .2, 0], ['ice', .42, .57], ['spin', .62, 0], ['wallride', .76, .82]],
   },
   {
-    name: 'The Big Drop', theme: 'air', desc: 'All airtime. Start way up high and throw yourself off mega kickers and huge drops all the way down. Eight giant kickers and some enormous drops.',
-    pts: [[0,0,170,18],[0,90,166,18],[30,170,160,19],[100,210,154,20],[190,210,148,20],[250,160,140,18],[260,80,132,17],[300,15,124,17],
-      [380,0,116,18],[450,40,108,18],[470,130,100,18],[440,210,92,18],[360,250,84,18],[280,280,76,18],[220,340,68,20],[250,420,60,20],[330,440,54,20]],
-    jumps: [[.08, 0, 1.4], [.2, 22, 1.2], [.32, 0, 1.6], [.44, 36, 1.5], [.56, 14, 1.3], [.68, 0, 1.7], [.8, 26, 1.4], [.92, 10, 1.2]],
-    sections: [['roller', .62, 0]],
+    name: 'The Big Drop', theme: 'air', desc: 'Corkscrew down the outside of a colossal rock spire, from the clouds to the bottom. Mega kickers and huge drops all the way round, and twice the road runs into a giant cannon that fires you across the chasm.',
+    pts: [[260.0,190.0,170.0,20],[285.9,189.5,167.9,20],[310.4,198.1,165.9,20],[330.8,214.0,163.8,20],[345.3,235.6,161.7,20],[352.8,260.5,159.7,20],[353.0,286.4,157.6,20],[346.3,311.5,155.5,20],[333.3,334.0,153.4,20],[315.1,352.6,151.4,20],[292.9,366.2,149.3,20],[268.1,374.1,147.2,20],[242.2,376.3,145.2,20],[216.5,372.7,143.1,20],[192.1,363.6,141.0,20],[170.2,349.6,139.0,20],[151.6,331.4,136.9,20],[137.1,309.8,134.8,20],[127.1,285.7,132.8,20],[121.9,260.2,130.7,20],[121.5,234.2,128.6,20],[126.0,208.6,126.6,20],[135.1,184.2,124.5,20],[148.4,161.8,122.4,20],[165.4,142.1,120.3,20],[185.5,125.6,118.3,20],[208.2,112.8,116.2,20],[232.7,104.0,114.1,20],[258.3,99.3,112.1,20],[284.3,98.8,110.0,20],[310.1,102.5,107.9,20],[335.0,110.1,105.9,20],[358.3,121.6,103.8,20],[379.7,136.5,101.7,20],[398.6,154.4,99.7,20],[414.5,175.0,97.6,20],[427.2,197.7,95.5,20],[436.5,222.0,93.4,20],[442.2,247.4,91.4,20],[444.2,273.4,89.3,20],[442.6,299.4,87.2,20],[437.2,324.9,85.2,20],[428.4,349.4,83.1,20],[416.4,372.5,81.0,20],[401.4,393.7,79.0,20],[383.6,412.8,76.9,20],[363.5,429.3,74.8,20],[341.4,443.1,72.8,20],[317.6,453.8,70.7,20],[292.7,461.4,68.6,20],[267.1,465.8,66.6,20],[241.1,466.9,64.5,20],[215.1,464.6,62.4,20],[189.6,459.2,60.3,20],[165.0,450.7,58.3,20],[141.7,439.2,56.2,20],[119.8,425.0,54.1,20],[100.0,408.2,52.1,20],[82.0,389.3,50.0,20]],
+    spire: [260, 260],
+    jumps: [[.1, 0, 1.3], [.2, 10, 1.1], [.42, 0, 1.4], [.54, 16, 1.2], [.63, 0, 1.3], [.86, 12, 1.2], [.94, 0, 1.2]],
+    sections: [['cannon', .28, .33], ['cannon', .71, .76]],
   },
   {
     name: 'Ice Caves', theme: 'snow', desc: 'Three icy bobsled runs, a spinning tube and a log roller.',
@@ -87,18 +87,17 @@ const TRACKS = [
     sections: [['street', .24, .44], ['yard', .57, .65], ['train', .8, 0]],
   },
   {
-    name: 'Pinball Palace', theme: 'neon', desc: 'Midnight in a giant pinball machine, and you are the ball. Four glowing tables of pop bumpers, slingshots, drop targets and flippers, steel balls rolling down at you, then giant bumpers that bounce you across the gaps between tables.',
-    pts: [[0,0,30,16],[0,90,30,16],[20,180,28,17],[80,250,26,18],[170,270,24,18],[250,240,22,18],[290,170,20,17],[280,90,18,17],[330,30,16,17],
-      [410,20,14,18],[470,70,12,18],[480,160,10,18],[440,240,8,17],[470,320,6,16],[550,340,4,16]],
+    name: 'Pinball Palace', theme: 'neon', desc: 'Midnight inside a giant pinball machine, and you are the ball. Four tilted tables run downhill through pop bumpers, slingshots and drop targets; at the bottom of each, a pair of giant flippers fires you up through the air onto the next table.',
+    pts: [[0.0,0.0,40.0,17],[-0.9,27.9,40.0,17],[-1.7,55.9,40.0,17],[-1.7,83.8,40.0,17],[0.2,111.7,38.6,17],[4.4,139.3,37.1,17],[10.7,166.5,35.6,17],[20.9,192.5,34.1,17],[36.1,215.9,32.6,17],[55.3,236.1,31.1,17],[77.6,252.9,29.6,17],[102.4,265.7,28.1,17],[129.1,274.0,26.6,17],[156.6,278.7,25.2,17],[184.5,280.0,25.8,17],[212.3,277.6,33.6,17],[239.6,271.8,41.5,17],[265.8,262.1,42.9,17],[289.5,247.4,41.2,17],[310.0,228.5,39.6,17],[326.7,206.1,37.9,17],[337.0,180.3,36.3,17],[340.6,152.6,34.6,17],[340.3,124.7,33.0,17],[334.9,97.4,31.3,17],[325.1,71.2,29.7,17],[319.7,44.0,28.0,17],[326.2,16.9,35.8,17],[339.4,-7.7,43.6,17],[358.0,-28.4,47.3,17],[382.4,-41.7,45.6,17],[409.4,-48.5,44.0,17],[437.3,-50.1,42.3,17],[464.9,-46.0,40.7,17],[491.3,-37.1,39.0,17],[515.6,-23.4,37.4,17],[535.3,-3.7,35.7,17],[549.5,20.3,34.1,17],[559.1,46.5,32.4,17],[563.8,74.0,37.9,17],[564.1,101.9,45.7,17],[561.6,129.7,51.6,17],[555.4,156.9,49.8,17],[544.5,182.6,48.0,17],[533.9,208.5,46.1,17],[530.2,236.0,44.3,17],[534.8,263.5,42.5,17],[545.1,289.4,40.7,17],[561.8,311.6,38.8,17],[586.2,324.9,38.0,17],[613.0,333.0,38.0,17],[640.0,340.0,38.0,17]],
     jumps: [],
-    sections: [['pinball', .07, .26], ['pingap', .26, .32], ['pinball', .32, .5], ['pingap', .5, .56], ['pinball', .56, .74], ['pingap', .74, .8], ['pinball', .8, .93]],
+    sections: [['pinball', .06, .27], ['pingap', .27, .32], ['pinball', .32, .51], ['pingap', .51, .56], ['pinball', .56, .75], ['pingap', .75, .8], ['pinball', .8, .95]],
   },
   {
-    name: 'Updraft Gorge', theme: 'wind', desc: 'The road just stops at two huge gorges. Giant fans in the gorge blow a column of air that carries you across.',
-    pts: [[0,0,40,16],[0,100,42,16],[50,170,40,16],[130,190,38,16],[210,160,36,16],[250,90,34,16],[320,50,32,16],[400,70,30,16],
-      [440,140,30,16],[420,220,28,16],[350,270,26,16],[300,340,26,16],[350,410,24,16],[440,420,22,16]],
-    jumps: [[.15, 0], [.9, 0]],
-    sections: [['updraft', .32, .4], ['updraft', .62, .71], ['ice', .78, .85]],
+    name: 'Turbine Ridge', theme: 'wind', desc: 'A road along the top of a windy ridge, right through a wind farm. Giant turbines straddle the road and their blades sweep down across it: time your run between them. On the narrow exposed stretches, gusts of crosswind shove you sideways.',
+    pts: [[0.0,0.0,40.0,16],[1.2,27.8,45.7,16],[2.2,55.6,50.5,16],[1.7,83.5,53.5,16],[-2.5,110.9,54.6,16],[-13.0,136.7,54.0,16],[-24.4,162.0,52.1,16],[-30.0,189.1,50.0,16],[-24.7,216.4,48.4,16],[-13.2,241.7,47.9,16],[3.5,263.9,48.6,11],[25.6,280.6,50.1,11],[51.1,291.6,51.8,11],[78.1,298.2,52.8,11],[105.9,299.8,52.3,11],[133.3,295.5,49.9,11],[159.7,286.6,45.8,16],[184.3,273.8,40.4,16],[204.3,254.8,34.5,16],[218.0,230.5,29.4,16],[232.7,207.0,25.6,16],[254.8,190.2,23.9,16],[280.0,178.5,24.1,16],[306.9,171.5,25.9,16],[334.6,170.0,28.4,16],[362.2,173.5,30.8,16],[389.0,180.9,32.3,16],[414.3,192.4,32.6,16],[437.1,208.4,31.8,16],[456.4,228.3,30.5,16],[470.9,252.0,29.4,11],[479.6,278.4,29.4,11],[483.5,305.9,31.0,11],[481.6,333.6,34.5,11],[471.1,359.3,39.4,11],[454.4,381.4,45.1,16],[434.0,400.3,50.5,16],[410.2,414.6,54.8,16],[383.0,420.4,57.2,16],[355.4,423.5,57.5,16],[328.6,430.6,55.9,16],[303.5,442.7,53.2,16],[279.9,457.4,50.2,16],[261.2,477.7,47.8,16],[254.9,504.6,46.4,16],[257.8,532.2,46.3,16],[268.4,557.8,47.1,16],[288.6,576.7,48.1,16],[313.2,589.5,48.5,16],[339.7,597.9,47.6,16],[367.3,601.1,45.0,16],[395.0,598.9,40.7,16],[422.5,594.6,35.4,16],[450.0,590.0,29.9,16]],
+    jumps: [[.4, 0], [.83, 6]],
+    sections: [['gust', .18, .29], ['gust', .55, .65]],
+    turbines: [.1, .33, .47, .71, .78, .9],
   },
 ];
 
@@ -125,7 +124,7 @@ function buildTrack(def) {
     const k = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
     S.push({ s, x: raw[j][0] + (raw[j + 1][0] - raw[j][0]) * k, z: raw[j][1] + (raw[j + 1][1] - raw[j][1]) * k,
       y: raw[j][2] + (raw[j + 1][2] - raw[j][2]) * k, w: raw[j][3] + (raw[j + 1][3] - raw[j][3]) * k,
-      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1, pinGap: -1, street: 0, ledge: 0, yard: 0 });
+      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1, pinGap: -1, street: 0, ledge: 0, yard: 0, gust: 0 });
   }
   const N = S.length;
   S.forEach((p, i) => p.i = i);
@@ -179,6 +178,8 @@ function buildTrack(def) {
       if (type === 'wallride') p.bankMul = 3.2;
       if (type === 'bouncy') p.bouncy = 1;
       if (type === 'pinball') p.pin = 1;
+      if (type === 'gust') p.gust = 1;
+      if (type === 'cannon') { p.gap = true; p.pinGap = 1; p.cannon = 1; }
       if (type === 'pingap') { p.pin = 1; p.gap = true; p.pinGap = 1; }
       if (type === 'updraft') p.updraft = 1;
       if (type === 'street') p.street = 1;
@@ -238,8 +239,9 @@ function buildTrack(def) {
   for (const p of S) { minX = Math.min(minX, p.x - p.E); minZ = Math.min(minZ, p.z - p.E); maxX = Math.max(maxX, p.x + p.E); maxZ = Math.max(maxZ, p.z + p.E); }
   const M = 16;
   for (const p of S) { p.x += M - minX; p.z += M - minZ; }
+  const spire = def.spire ? [def.spire[0] * MAP_SCALE + M - minX, def.spire[1] * MAP_SCALE + M - minZ] : null;
   const W = Math.ceil((maxX - minX + 2 * M) / CELL), H = Math.ceil((maxZ - minZ + 2 * M) / CELL);
-  const T = { name: def.name, w: W, h: H, S, L, jumpS, jumps, fixtures: [], time: 0, theme: Object.assign({}, DAY, THEMES[def.theme || 'sky'], { key: def.theme || 'sky' }), tts: [], dbs: DB, boulders, trains };
+  const T = { name: def.name, w: W, h: H, S, L, jumpS, jumps, fixtures: [], time: 0, theme: Object.assign({}, DAY, THEMES[def.theme || 'sky'], { key: def.theme || 'sky' }), tts: [], dbs: DB, boulders, trains, spire };
   for (const tr of trains) { const p = S[tr.i]; Object.assign(tr, { x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, dx: p.tz, dz: -p.tx, R: p.E + 70, E0: p.E }); }
   // how far each drawbridge is lifted (radians): shut, lifts, holds, drops. T.time < 0 means 'all shut'
   T.dbA = (k, t) => t < 0 ? 0 : .6 * Math.max(0, Math.min(1, (Math.sin(t * .5 + k * 2.1) + .15) * 1.8));
@@ -334,6 +336,12 @@ function buildTrack(def) {
 
   T.shortcut = def.shortcut ? [idx(def.shortcut[0]), idx(def.shortcut[1])] : null;
   // pinball launch gaps: the last stretch of each table before a gap is a mega launch bumper that fires you to the next table
+  // wind turbines standing over the road (turbine ridge), and the gusts across its exposed stretches
+  T.turbines = (def.turbines || []).map((f, k) => { const i = Math.max(2, Math.min(N - 3, Math.round(f * (N - 1)))); return { i, side: k % 2 ? 1 : -1, w: .75 + (k % 3) * .12, ph: k * 1.3 }; });
+  T.gustAt = (s, t) => { // -1..1: which way and how hard the wind is shoving across the road right now
+    const g = Math.sin(t * .9 + s * .011) * .65 + Math.sin(t * 2.3 + s * .03) * .35, burst = Math.max(0, Math.sin(t * .55 + s * .004));
+    return Math.max(-1, Math.min(1, g * (.45 + .75 * burst)));
+  };
   T.pinGaps = [];
   for (let i = 1; i < N; i++) if (S[i].pinGap >= 0 && S[i - 1].pinGap < 0) {
     let e = i; while (e + 1 < N && S[e + 1].pinGap >= 0) e++;

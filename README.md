@@ -167,7 +167,9 @@ The tracks start empty: no obstacles until players build them. They're all big a
 - **Crystal cave**: a cave lit by glowing crystals, behind a mega waterfall you can see through gaps in the rock.
 - **Pinball tables**: you are the ball. Wide neon tables with pop bumpers, flippers that bat you forward, spinner gates that whirl as you pass under them, and a backbox light show at the start of each table. Giant steel balls roll down the outside lanes at you, and the flippers lob them back up the table over your head.
 - **Bumper bridge**: drive off the end of a pinball table and three giant bumpers on springs, rising out of the depths, catch you. Each one dings, squashes and bounces you on to the next, then onto the next table. Cars pass through each other while bouncing across.
-- **Updraft gorge**: the road ends at a canyon. Giant fans on steel towers rising out of the depths blow a column of air that carries you across.
+- **Wind turbines**: giant turbines straddle the road, and their blades sweep down across its near half. Squeeze past on the far side, or time your run between the blades. Get clipped and you're swatted into the air.
+- **Crosswinds**: on exposed, narrower stretches, gusts shove you sideways. Windsocks and streaks of wind show which way it's blowing and how hard.
+- **Cannons**: the road runs into a giant iron cannon, and it fires you across the chasm to the road beyond.
 
 The tracks:
 
@@ -175,14 +177,14 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
-- **The Big Drop**: pure airtime. Start high in the clouds and fly down the mountain off eight giant kickers, some launching you off huge drops.
+- **The Big Drop**: corkscrew down the outside of a colossal rock spire, from the clouds to the bottom, with mega kickers and big drops all the way round. Twice the road runs into a giant cannon that fires you across the chasm.
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill
 - **Rolling Hills**: a boulder run, a bouncy castle, two drawbridges and the spinning tube
 - **Express Junction**: the station street with the express coming head-on, then the freight yard's shunting trains, a drop and a level crossing
-- **Pinball Palace**: midnight inside a giant pinball machine. Four glossy, glowing tables under a starry sky, joined by three bumper bridges. Each table has pop bumpers in neon rings, glowing arrow inserts, rollover lanes, slingshots that kick you back into play, a bank of drop targets that clack down as you drive over them, a chrome wire ramp overhead, flippers, steel balls and a backbox showing the Totally Legal Racing League. Piling into someone as you land off a bumper bridge doesn't count as a crash.
-- **Updraft Gorge**: two updraft fan canyons to float over, then an icy bobsled
+- **Pinball Palace**: midnight inside a giant pinball machine. Four glossy, glowing tables tilt downhill under a starry sky. At the bottom of each, a pair of giant flippers fires you up through the air, along a glowing dotted arc, onto the next table. Each table has pop bumpers in neon rings, glowing arrow inserts, rollover lanes, slingshots that kick you back into play, a bank of drop targets that clack down as you drive over them, a chrome wire ramp overhead, and a backbox showing the Totally Legal Racing League. Piling into someone as you land off a launch doesn't count as a crash.
+- **Turbine Ridge**: a windy ridge road through a wind farm, with six giant turbines sweeping across the road, two gusty exposed stretches and two jumps
 
 Every track has its own look: alpine peaks, lush waterfalls, snow with snowmen and ice crystals, a red-rock desert with cacti and mesas, castle banners, a farm with hay bales, sheep and barns, railway signals, neon, and wind turbines. Waterfalls pour off the islands. The verges have trees, bushes, flowers, grass tufts, rocks and lamp posts, and grass, vines or icicles hang over the islands' edges. The islands have rocky undersides hanging down into a sea of cloud, with floating rocks; distant islands with craggy undersides, dangling roots, cottages, windmills, lighthouses, castle towers, ruins and waterfalls; and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
 
@@ -190,7 +192,7 @@ Every track has its own look: alpine peaks, lush waterfalls, snow with snowmen a
 
 - `js/ads.js`: the trackside sponsor boards and the soft shadow, painted onto one texture
 - `js/gl.js`: matrices, meshes, shadow-mapped shader, sky
-- `js/track.js`: the ten tracks; turns a curved centre line into a smooth banked road with jumps, drops and all the built-in rides (drawbridges, bouncy castles, boulders, tubes, rollers, bobsleds, railway crossings, pinball tables, updraft gorges)
+- `js/track.js`: the ten tracks; turns a curved centre line into a smooth banked road with jumps, drops and all the built-in rides (drawbridges, bouncy castles, boulders, tubes, rollers, bobsleds, railway crossings, pinball tables, cannons, wind turbines and crosswinds)
 - `js/pieces.js`: cards, free placement rules (including pieces that hang off the edge), hazards and knock-back pieces, terrain meshes, decor, drawing
 - `js/cars.js`: rigid-body car physics, popped tyres, collisions, AI driver, the seven car models
 - `js/people.js`: the wobbly drivers and co-drivers, hats, and crews thrown out of wrecks

@@ -518,7 +518,7 @@ class World {
     if (k < ch.length) { const b = ch[k]; x1 = b.x + ch.px * off; y1 = b.y + 2.2; z1 = b.z + ch.pz * off; }
     else { const L = S[G0.land]; x1 = L.x + L.tz * off * 1.6; y1 = L.y + 1.3; z1 = L.z - L.tx * off * 1.6; }
     const D = Math.hypot(x1 - car.x, z1 - car.z), hs = Math.hypot(car.vel[0], car.vel[2]), gA = PH.G * .72;
-    const Tf = k === 0 ? Math.max(.6, Math.min(1.4, D / Math.max(16, hs))) : Math.max(.85, Math.min(1.5, D / 23));
+    const Tf = !ch.length ? Math.max(1.2, Math.min(3.2, D / 38)) : k === 0 ? Math.max(.6, Math.min(1.4, D / Math.max(16, hs))) : Math.max(.85, Math.min(1.5, D / 23));   // (no bumpers: one big launch)
     car.fly = { t0: t, Tf, g: gA, G: g, x0: car.x, y0: car.y, z0: car.z, vx: (x1 - car.x) / Tf, vz: (z1 - car.z) / Tf, vy: (y1 - car.y) / Tf + .5 * gA * Tf, k: k < ch.length ? k : -1, off, re };
     car.vel = [car.fly.vx, car.fly.vy, car.fly.vz]; car.w = [car.w[0] * .3, car.w[1] * .3, car.w[2] * .3];
   }
@@ -584,7 +584,8 @@ class World {
     return 1 - E(c.gone / 1.2);
   }
   // pinball flippers: snap up, hold, drop back. 0 at rest, 1 fully up, and whether it's swinging up right now
-  flipA(f, t) { const u = (t + f.ph) % 2.4; return u < .14 ? [u / .14, true] : u < .5 ? [1, false] : u < .95 ? [1 - (u - .5) / .45, false] : [0, false]; }
+  flipA(f, t) { if (f.launch) { const u = gameClock() - f.hitT; return u < .1 ? [u / .1, true] : u < .45 ? [1, false] : u < .85 ? [1 - (u - .45) / .4, false] : [0, false]; }
+    const u = (t + f.ph) % 2.4; return u < .14 ? [u / .14, true] : u < .5 ? [1, false] : u < .95 ? [1 - (u - .5) / .45, false] : [0, false]; }
   flipDir(f, a) { // the bar's direction in the world: inward, swung from pointing back (rest) to pointing forward (up)
     const ang = -.5 + a * 1.05, inX = -f.side * f.dx, inZ = -f.side * f.dz, c = Math.cos(ang), s = Math.sin(ang);
     return [inX * c + f.tx * s, inZ * c + f.tz * s];
@@ -616,6 +617,26 @@ class World {
         }
         return;
       }
+    }
+    for (let j = 0; j < (this.turbines || []).length; j++) { // a turbine blade sweeping through you
+      const tb = this.turbines[j], rx = car.x - tb.x, rz = car.z - tb.z, along = rx * tb.tx + rz * tb.tz;
+      if (Math.abs(along) > 2.4 || t < (car.cd['tb' + j] || 0)) continue;
+      const u = rx * tb.nx + rz * tb.nz, v = car.y + .4 - tb.y, d = Math.hypot(u, v);
+      if (d > tb.R + 1 || d < 1.5) continue;
+      const phi = Math.atan2(v, u), th0 = t * tb.w + tb.ph;
+      for (let k = 0; k < 3; k++) {
+        const th = th0 + k * 2.0944; let dl = ((phi - th) % 6.2832 + 9.4248) % 6.2832 - 3.1416;
+        if (Math.cos(dl) > 0 && d * Math.abs(Math.sin(dl)) < 1.7) {
+          const sp = 9 + d * tb.w * .9, du = -Math.sin(th) * sp, dv = Math.cos(th) * sp;   // swept along with the blade
+          car.vel = [car.vel[0] * .4 + tb.nx * du, Math.max(car.vel[1], dv * .6 + 6), car.vel[2] * .4 + tb.nz * du];
+          car.w = [(Math.random() - .5) * 4, (Math.random() - .5) * 3, (Math.random() - .5) * 4];
+          car.cd['tb' + j] = t + 1; fx && fx('knock', null, car); break;
+        }
+      }
+    }
+    if (this.gusts && this.gusts.length) { // crosswind on the exposed stretches
+      const inf = this.track.info(car.x, car.z);
+      if (inf && inf.p.gust && inf.al < inf.p.E + 2) { const g = this.track.gustAt(inf.s, t) * 11 * (car.contacts ? 1 : .6); car.vel[0] += inf.p.tz * g * dt; car.vel[2] -= inf.p.tx * g * dt; }
     }
     const kb = (car.kb || 1) * 1.45;   // balance pass: knock-back traps hit a lot harder
     for (let k = 0; k < this.track.boulders.length; k++) {
@@ -651,6 +672,7 @@ class World {
       }
     }
     for (const f of this.flippers || []) { // pinball flippers bat you down the table
+      if (f.launch) continue;   // the launch flippers fire you, they don't swat you
       const [a, up] = this.flipA(f, t), [bx, bz] = this.flipDir(f, a), rx = car.x - f.x, rz = car.z - f.z;
       const along = rx * bx + rz * bz, perp = rx * bz - rz * bx;
       if (along > -.5 && along < f.len + 1 && Math.abs(perp) < 1.9 && Math.abs(car.y - f.y) < 3) {
@@ -690,7 +712,10 @@ class World {
           car.cd['pr' + g] = t + 2; car.fly = null; this.hop(car, t, g, this.chains[g].length, 0, 0); continue;
         }
         if (inf.s < s0 - 4 || inf.s > S[G0.i0].s + 18) continue;
-        if ((inf.p.pinGap >= 0 || !car.contacts) && car.y > S[G0.i0 - 1].y - 8 && car.y < S[G0.i0 - 1].y + 12 && (inf.p.pinGap >= 0 || inf.al > inf.p.E - .5 || inf.s > s0 - 1) && t > (car.cd['pc' + g] || 0)) { car.cd['pc' + g] = t + 5; car.fly = null; this.hop(car, t, g, 0, Math.max(-3.5, Math.min(3.5, inf.lat * .3)), 0); }
+        if ((inf.p.pinGap >= 0 || !car.contacts) && car.y > S[G0.i0 - 1].y - 8 && car.y < S[G0.i0 - 1].y + 12 && (inf.p.pinGap >= 0 || inf.al > inf.p.E - .5 || inf.s > s0 - 1) && t > (car.cd['pc' + g] || 0)) { car.cd['pc' + g] = t + 5; car.fly = null; this.hop(car, t, g, 0, Math.max(-3.5, Math.min(3.5, inf.lat * .3)), 0);
+          for (const f of this.flippers || []) if (f.launch && f.g === g) f.hitT = gameClock();   // the flippers fire
+          for (const c of this.cannons || []) if (c.g === g) c.hitT = gameClock();             // (or the cannon does)
+          fx && fx('launch', null, car); }
       }
     }
     for (let j = 0; j < (this.steel || []).length; j++) { // the giant steel balls
@@ -1665,10 +1690,10 @@ class World {
         const rc = ['#ff3ccf', '#33e6ff', '#ffd23a'][bi % 3];   // a glowing ring printed round each bumper
         for (let k = 0; k < 28; k++) { const a2 = k / 28 * Math.PI * 2; addTo(glow, 'box', M4.chain(M4.T(x + Math.cos(a2) * 5.2, y + .05, z + Math.sin(a2) * 5.2), M4.RY(-a2), M4.S(.32, .05, 1.22)), rc); }
         add('cyl', M4.TRS(x, y + .02, z, 0, 9.6, .03, 9.6), '#241a6a'); });
-      const fp = S[e - 10];
-      for (const side of [-1, 1]) {
-        const [x, y, z] = edge(fp, side * fp.w * .72);
-        this.flippers.push({ id: this.flippers.length, x, y, z, side, dx: fp.tz, dz: -fp.tx, tx: fp.tx, tz: fp.tz, len: fp.w * .38, ph: (this.flippers.length >> 1) * .9 + (side > 0 ? .08 : 0), hitT: -9 });
+      const fp = S[gapAfter ? e - 4 : e - 10];
+      for (const side of [-1, 1]) {   // at the bottom of a table that leads on to another, these are the giant launch flippers
+        const [x, y, z] = edge(fp, side * fp.w * (gapAfter ? .9 : .72));
+        this.flippers.push({ id: this.flippers.length, x, y, z, side, dx: fp.tz, dz: -fp.tx, tx: fp.tx, tz: fp.tz, len: fp.w * (gapAfter ? .62 : .38), ph: (this.flippers.length >> 1) * .9 + (side > 0 ? .08 : 0), hitT: -9, launch: gapAfter, g: gapAfter ? S[e + 1].pinGap : -1 });
         add('cyl', M4.TRS(x, y + .5, z, 0, 1.6, 1, 1.6), '#c9d0db');
       }
       for (let k = i; k <= e; k += 2) for (const sg of [-1, 1]) {     // neon strips down both edges of the table
@@ -1715,7 +1740,7 @@ class World {
         }
       }
       // two giant steel balls rolling down the outside lanes; the flippers lob them back up the table over your head
-      for (const side of [-1, 1]) this.steel.push({ a: i + 4, b: e - 16, side, ph: side > 0 ? .5 : 0, r: 3.2, hitT: -9 });
+
       { // a spinner gate halfway down: a flat plate on an axle that whirls when you drive under it
         const q = S[Math.round(i + len * .48)];
         for (const sg of [-1, 1]) { const [x, y, z] = edge(q, sg * (q.E - .8)); add('box', M4.TRS(x, y + 4.2, z, q.ang, .9, 8.4, .9), '#2a1f4a'); addTo(glow, 'box', M4.TRS(x, y + 4.2, z, q.ang, 1, .5, 1), '#ffd23a'); this.addStatic(x, z, .6, y - 2, y + 9); }
@@ -1736,19 +1761,63 @@ class World {
         const [x, y, z] = edge(g, 0); add('box', M4.TRS(x, y + 10.4, z, g.ang, g.E * 2, 1.8, .8), '#2a1f4a');
         for (let k = 0; k < 18; k++) { const [bx, by, bz] = edge(g, (k / 17 - .5) * (g.E * 2 - 3)); addTo(glow, 'sphere', M4.TRS(bx, by + 10.4, bz, 0, .5, .5, .5), ['#ff3ccf', '#ffd23a', '#33e6ff'][k % 3]); }
       }
-      if (gapAfter) { // the bumper bridge: three giant bumpers zig-zagging across the gap, each on a spring rising out of the depths
+      if (gapAfter) { // the launch: the flippers fire you along a glowing dotted arc to the next table, up and across the gap
         const gi = S[e + 1].pinGap, G0 = T.pinGaps[gi], E0 = S[e], L0 = S[G0.land], dx = L0.x - E0.x, dz = L0.z - E0.z, hl = Math.hypot(dx, dz), px = dz / hl, pz = -dx / hl;
-        const ch = [];
-        for (let k = 1; k <= 3; k++) {
-          const u = k / 4, side = k % 2 ? 1 : -1, x = E0.x + dx * u + px * side * 6.5, z = E0.z + dz * u + pz * side * 6.5, y = E0.y + (L0.y - E0.y) * u - 5 + (k === 2 ? 3 : 0);
-          ch.push({ x, y, z, r: 6, hitT: -9, g: gi, k: k - 1 });
-          for (let c = 0; c < 22; c++) { const yy = y - 1.6 - c * .75, a = c * 1.9; add('box', M4.TRS(x + Math.cos(a) * 1.1, yy, z + Math.sin(a) * 1.1, a, 2.6, .28, .28), '#c9d0db'); }   // the coil spring
-          add('cyl', M4.TRS(x, (y - 18 + deepP) / 2, z, 0, 1.6, y - 18 - deepP, 1.6), '#8a919c');                                                                     // its pole down into the haze
-          add('cyl', M4.TRS(x, y - 18, z, 0, 3.4, 1, 3.4), '#3a3f4a');
-        }
+        const ch = [], peak = Math.max(E0.y, L0.y) + 9;
+        for (let k = 1; k < 24; k++) { const u = k / 24, y = E0.y + (L0.y - E0.y) * u + 4 * (peak - (E0.y + L0.y) / 2) * u * (1 - u);
+          addTo(glow, 'sphere', M4.TRS(E0.x + dx * u, y + 1, E0.z + dz * u, 0, .7, .7, .7), ['#ff3ccf', '#33e6ff', '#ffd23a'][k % 3]); }
+        for (const sg of [-1, 1]) { const [x, y, z] = edge(L0, sg * (L0.E - 1)); add('cyl', M4.TRS(x, y + 3, z, 0, .7, 6, .7), '#2a1f4a'); addTo(glow, 'sphere', M4.TRS(x, y + 6.4, z, 0, 1.4, 1.4, 1.4), '#3ddc84'); }   // the landing: two green beacons
         ch.px = px; ch.pz = pz; this.chains[gi] = ch;
         for (const sg of [-1, 1]) { const [x, y, z] = edge(E0, sg * (E0.E - .8)); add('cyl', M4.TRS(x, y + 1.6, z, 0, 1.4, 3.2, 1.4), '#2a1f4a'); addTo(glow, 'cyl', M4.TRS(x, y + 3.3, z, 0, 1.5, .4, 1.5), '#ff3ccf'); }
       }
+    }
+    // ---- giant cannons: the road runs into the barrel and it fires you across the chasm to the road beyond
+    this.cannons = [];
+    T.pinGaps.forEach((G0, g) => {
+      if (this.chains[g]) return;   // (pinball tables have their own flippers)
+      const E0 = S[G0.i0 - 1], L0 = S[G0.land], dx = L0.x - E0.x, dz = L0.z - E0.z, hl = Math.hypot(dx, dz), ch = [];
+      ch.px = dz / hl; ch.pz = -dx / hl; this.chains[g] = ch;
+      const Rb = E0.E + 1.5, i1 = G0.i0 - 1, i0 = Math.max(1, i1 - 14);
+      for (let i = i0; i <= i1; i++) { // the barrel: solid dark iron with a few brass bands
+        const q = S[i], cy = q.y + Rb - 1.2, brass = (i - i0) % 7 === 3 || i >= i1 - 1, K = 26;
+        for (let k = 0; k < K; k++) { const a = (k + .5) / K * Math.PI * 2;
+          if (Math.sin(a) < -.55) continue;   // no floor: the road is the floor
+          const o = [q.x + q.tz * Math.cos(a) * Rb, cy + Math.sin(a) * Rb, q.z - q.tx * Math.cos(a) * Rb];
+          add('box', M4.chain(M4.T(...o), M4.RY(q.ang), M4.RZ(a + Math.PI / 2), M4.S(2 * Math.PI * Rb / K + .15, brass ? 1.3 : .9, 2.3)), brass ? '#c9a227' : '#24272d'); }
+      }
+      { const q = S[i1], cy = q.y + Rb - 1.2; for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2; if (Math.sin(a) < -.55) continue; addTo(glow, 'box', M4.chain(M4.T(q.x + q.tz * Math.cos(a) * (Rb + .3), cy + Math.sin(a) * (Rb + .3), q.z - q.tx * Math.cos(a) * (Rb + .3)), M4.RY(q.ang), M4.RZ(a + Math.PI / 2), M4.S(2 * Math.PI * Rb / 30 + .1, .5, .4)), '#ff8a1f'); } }   // a glowing muzzle
+      const qm = S[Math.round((i0 + i1) / 2)];
+      for (const sg of [-1, 1]) { // the gun carriage's giant wagon wheels
+        const [wx, wy, wz] = edge(qm, sg * (Rb + 2.5)), WR = Rb * .7;
+        add('cyl', M4.chain(M4.T(wx, wy + WR - 2, wz), M4.RY(qm.ang + Math.PI / 2), M4.RX(Math.PI / 2), M4.S(WR * 2, 1.2, WR * 2)), '#6b4a2e');
+        for (let k = 0; k < 8; k++) add('box', M4.chain(M4.T(wx, wy + WR - 2, wz), M4.RY(qm.ang), M4.RZ(k * Math.PI / 8), M4.T(0, 0, sg * .3), M4.S(WR * 1.9, .6, .7)), '#3a2a1c');
+        this.addStatic(wx, wz, 2, wy - 2, wy + WR * 2);
+      }
+      const qf = S[i1];
+      this.cannons.push({ g, x: qf.x, y: qf.y + Rb - 1.2, z: qf.z, tx: qf.tx, tz: qf.tz, R: Rb, hitT: -9 });
+      for (const sg of [-1, 1]) { const [x, y, z] = edge(L0, sg * (L0.E - 1)); add('cyl', M4.TRS(x, y + 3, z, 0, .7, 6, .7), '#3a3f4a'); addTo(glow, 'sphere', M4.TRS(x, y + 6.4, z, 0, 1.4, 1.4, 1.4), '#3ddc84'); }   // the landing beacons
+    });
+    // ---- wind turbines straddling the road: the tower on the verge, the blades sweeping down across the near half of the road
+    this.turbines = [];
+    for (const tb of T.turbines || []) {
+      const p = S[tb.i], lat = tb.side * (p.w + 2), [x, y, z] = edge(p, lat), hub = y + 15.5;
+      add('cyl', M4.TRS(x, (hub - 1 + deep) / 2, z, 0, 2.2, hub - 1 - deep, 2.2), '#eef1f5');
+      add('cyl', M4.TRS(x, y + 1.2, z, 0, 3.4, 2.4, 3.4), '#c9d0db');
+      add('box', M4.chain(M4.T(x, hub, z), M4.RY(p.ang), M4.T(0, 0, 1.6), M4.S(2.4, 2.4, 6)), '#f4f6f9');
+      addTo(glow, 'sphere', M4.TRS(x, hub + 1.5, z, 0, .5, .5, .5), '#ff3346');   // the warning light on top
+      this.addStatic(x, z, 1.8, y - 2, y + 15);
+      this.turbines.push({ x, y: hub, z, tx: p.tx, tz: p.tz, nx: p.tz, nz: -p.tx, ang: p.ang, R: 16, w: tb.w, ph: tb.ph });
+    }
+    this.gusts = [];
+    for (let i = 0; i < N; i++) if (S[i].gust && (i === 0 || !S[i - 1].gust)) {
+      let e = i; while (e + 1 < N && S[e + 1].gust) e++;
+      this.gusts.push({ i0: i, i1: e, socks: [] });
+      for (let k = i; k <= e; k += 12) for (const sg of [-1, 1]) { // windsock poles, and warning chevrons down the edges
+        const q = S[k], [x, y, z] = edge(q, sg * (q.E - .5));
+        add('cyl', M4.TRS(x, y + 2.6, z, 0, .2, 5.2, .2), '#c9d0db'); this.addStatic(x, z, .3, y - 2, y + 5);
+        this.gusts[this.gusts.length - 1].socks.push({ x, y: y + 5, z, nx: q.tz, nz: -q.tx, s: q.s });
+      }
+      for (let k = i; k <= e; k += 3) for (const sg of [-1, 1]) { const q = S[k], [x, y, z] = edge(q, sg * (q.w - .7)); add('box', M4.TRS(x, y + .03, z, q.ang, 1.2, .05, .8), k % 6 ? '#ffd23a' : '#1b1b1b'); }
     }
     // ---- updraft gorges: three giant fans down in each gorge, in big steel housings
     this.fans = [];
@@ -1806,6 +1875,12 @@ class World {
     const nearRail = (x, z, r) => T.rail && T.rail.P.some(q => Math.hypot(q[0] - x, q[2] - z) < r);
     const ROCK = ['#6e6156', '#7b5a3c', '#5c544e', '#8a7a6a'];
     const IOPT = { grass: th.grass, dirt: th.dirt, rock: TK === 'desert' ? ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'] : TK === 'neon' ? ['#3a3550', '#2c2840', '#4a4466', '#35304a'] : TK === 'snow' || TK === 'alpine' ? ['#7d8490', '#959ca8', '#6b717c', '#a7adb8'] : ['#8a7866', '#76695c', '#9a8672', '#655a50', '#83705c'], snow: TK === 'snow' };
+    if (T.spire) { // the colossal rock spire the road corkscrews down, with a crown of trees on top
+      const [sx, sz] = T.spire, top = S[0].y + 34, R0 = 58;
+      Nature.island(d, sx, top, sz, R0, 77, Object.assign({}, IOPT, { depth: 5.2, K: 56 }));
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + .3, r = R0 * (.25 + .55 * hash2(k, 5)); tree(d, sx + Math.cos(a) * r, top + .3, sz + Math.sin(a) * r, 1.1 + hash2(k, 6) * .5, ['pine', 'round'][k % 2], k + 900); }
+      for (let k = 0; k < 7; k++) { const yy = top - 40 - k * 34; Nature.island(d, sx + (hash2(k, 7) - .5) * 16, yy, sz + (hash2(k, 8) - .5) * 16, R0 * (1.05 - k * .08), 80 + k, Object.assign({}, IOPT, { depth: .9, bare: true })); }   // ledges stacked down its sides
+    }
     // rocks hanging under the islands
     for (let i = 6; i < N - 6; i += 5) {
       const p = S[i]; if (p.gap || p.spin >= 0 || p.db >= 0 || p.roller >= 0 || hash2(i, 41) < .35) continue;
@@ -2195,6 +2270,37 @@ class World {
     for (const tb of this.tables || []) for (let k = 0; k < 6; k++) { // arrow lights chasing down the middle of each table
       const q = this.track.S[Math.round(tb.a + (tb.end - tb.a) * (.12 + k * .14))], on = ((t * 5 | 0) - k) % 6 === 0 || ((t * 5 | 0) - k - 1) % 6 === 0;
       for (const sg of [-1, 1]) GL.draw('box', M4.chain(M4.T(q.x + q.tz * sg * .9, q.y + .06, q.z - q.tx * sg * .9), M4.RY(q.ang - sg * .7), M4.S(.7, .06, 3)), on ? '#ffd23a' : '#4a2a6a', 1, on ? 1 : .2, 0, false);
+    }
+    for (const c of this.cannons || []) { // BOOM: a flash and a ring of smoke out of the muzzle just after it fires
+      const u = gameClock() - c.hitT; if (u < 0 || u > 1.2) continue;
+      if (u < .18) GL.draw('sphere', M4.TRS(c.x + c.tx * 3, c.y, c.z + c.tz * 3, 0, c.R * 1.6, c.R * 1.6, c.R * 1.2), '#ffd27a', .85 * (1 - u / .18), 1, 0, false);
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = c.R * (.8 + u * 1.2);
+        GL.draw('lowsphere', M4.TRS(c.x + c.tx * (4 + u * 10) + c.tz * Math.cos(a) * r, c.y + Math.sin(a) * r, c.z + c.tz * (4 + u * 10) - c.tx * Math.cos(a) * r, 0, 3 + u * 4, 3 + u * 4, 3 + u * 4), '#c9ccd2', .55 * (1 - u / 1.2), .1, 0, false); }
+    }
+    for (const tb of this.turbines || []) { // the rotor: three long blades turning across the road, and the nose cone
+      const th0 = t * tb.w + tb.ph, H = M4.chain(M4.T(tb.x, tb.y, tb.z), M4.RY(tb.ang));
+      for (let k = 0; k < 3; k++) {
+        const B = M4.mul(H, M4.chain(M4.T(0, 0, -1.6), M4.RZ(th0 + k * 2.0944)));
+        GL.draw('box', M4.mul(B, M4.chain(M4.T(tb.R * .3, 0, 0), M4.RX(.25), M4.S(tb.R * .6, 1.5, .5))), '#f4f6f9', 1, 0, 4);
+        GL.draw('box', M4.mul(B, M4.chain(M4.T(tb.R * .78, 0, 0), M4.RX(.35), M4.S(tb.R * .44, .9, .35))), '#f4f6f9', 1, 0, 4);
+        GL.draw('box', M4.mul(B, M4.chain(M4.T(tb.R * .97, 0, 0), M4.RX(.35), M4.S(tb.R * .07, .85, .36))), '#ff3346', 1, .2, 4);   // red tips
+      }
+      GL.draw('sphere', M4.mul(H, M4.TRS(0, 0, -2.4, 0, 2, 2, 2.6)), '#ffffff', 1, 0, GL.MAT.GLOSS);
+    }
+    for (const gs of this.gusts || []) {
+      const T2 = this.track, S2 = T2.S;
+      for (const sk of gs.socks) { // windsocks: a striped cone streaming out the way the wind blows, limp when it drops
+        const g = T2.gustAt(sk.s, t), dir = Math.sign(g) || 1, lift = Math.abs(g), yaw = Math.atan2(sk.nx * dir, sk.nz * dir);
+        const M = M4.chain(M4.T(sk.x, sk.y, sk.z), M4.RY(yaw), M4.RX(Math.PI / 2 - .25 - lift * 1.1 + Math.sin(t * 9 + sk.s) * .06 * lift));
+        for (let j = 0; j < 4; j++) GL.draw('cyl', M4.mul(M, M4.TRS(0, .45 + j * .55, 0, 0, .9 - j * .14, .56, .9 - j * .14)), j % 2 ? '#ffffff' : '#ff6a1f', 1, 0, 0, false);
+      }
+      for (let k = 0; k < 26; k++) { // streaks of wind blowing across the road, thicker in a gust
+        const i = gs.i0 + Math.floor(((k * 37) % 100) / 100 * (gs.i1 - gs.i0)), q = S2[i], g = T2.gustAt(q.s, t);
+        if (Math.abs(g) < .15) continue;
+        const dir = Math.sign(g), span = q.E * 2 + 10, u = ((t * (22 + (k % 5) * 4) + k * 9.7) % span) - span / 2, lat = u * dir;
+        const [x, y, z] = [q.x + q.tz * lat, q.y + .6 + (k % 4) * .7, q.z - q.tx * lat];
+        GL.draw('box', M4.TRS(x, y, z, q.ang, 3 + Math.abs(g) * 3, .06, .06), '#ffffff', .25 + .35 * Math.abs(g), .6, 0, false);
+      }
     }
     for (const d of this.drops || []) { // drop targets: snap down when hit, pop back up a few seconds later
       const u = gameClock() - d.hitT, down = u < 4.6 ? 1 : u < 5 ? 1 - (u - 4.6) / .4 : 0, hgt = 2.6 * (1 - down * .96);
