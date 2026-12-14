@@ -101,15 +101,16 @@ const LEGAL = [
   'Tax, MOT and insurance: we\'ll sort it on Monday.',
   'Your co-driver\'s firearms licence is in the post.',
   'Every trap is road-legal in at least zero countries.',
-  'If anyone asks, you were at your nan\'s.',
+  'Every car has passed its MOT. Emotionally.',
   'Seatbelts are more of a suggestion.',
   'Our lawyers are also in the race. They\'re losing.',
   'This vehicle is registered to a Mr Definitely Real.',
   'Any resemblance to street racing is purely coincidental.',
-  'Speed cameras have been politely asked to look away.',
+  'Speed limits are measured in vibes.',
   'The council approved these traps. Probably. We sent an email.',
   'Points on your licence do not count towards points to win.',
-  'Totally Legal Racing Simulator is not a racing simulator. Or legal.',
+  'Totally Legal Racing Simulator is 100% legal. It says so in the name.',
+  'Our permit is laminated. That makes it official.',
 ];
 function startLegalTicker() {
   let k = Math.floor(Math.random() * LEGAL.length);
@@ -135,7 +136,7 @@ function buildMenu() {
     const el = $(box); el.innerHTML = '';
     TRACKS.forEach((m, i) => {
       const b = document.createElement('button'); b.className = 'tc' + (G.mapIdx === i ? ' on' : '');
-      b.innerHTML = `${trackSVG(m)}<b>${esc(m.name)}</b><em>Exhibit ${i + 1}</em>`;
+      b.innerHTML = `${trackSVG(m)}<b>${esc(m.name)}</b><em>TRACK ${i + 1}</em>`;
       b.onclick = () => { if (G.mapIdx === i) return; G.mapIdx = i; loadMap(i); SFX.init(); SFX.pick(); buildMenu(); hostLobbyChanged(); };
       el.appendChild(b);
     });
@@ -147,7 +148,7 @@ function buildMenu() {
   mk('ptsBtns2', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
   const def = TRACKS[G.mapIdx];
   $('mapDesc').textContent = def.desc;
-  $('tNum').textContent = `CASE FILE TL-${String(G.mapIdx + 1).padStart(4, '0')} · LOCATION ${G.mapIdx + 1} OF ${TRACKS.length}`;
+  $('tNum').textContent = `TRACK ${G.mapIdx + 1} OF ${TRACKS.length} · A TOTALLY PUBLIC ROAD*`;
   const tn = $('tName'); if (tn.textContent !== def.name) { tn.textContent = def.name; tn.style.animation = 'none'; void tn.offsetWidth; tn.style.animation = ''; }
   $('tFeats').innerHTML = trackFeats(def);
 }
@@ -948,7 +949,7 @@ function goResults(finIds) {
   }
   const before = new Map(G.cars.map(c => [c, c.score]));
   for (const [c, g] of gained) c.score += g.reduce((s, x) => s + x[1], 0);
-  $('resTitle').textContent = 'ROUND ' + G.round + ' · WHAT HAPPENED';
+  $('resTitle').textContent = 'ROUND ' + G.round + ' RESULTS';
   const me = human();
   if (me) { const d = Math.floor(G.stats.dmg / 8); if (d) earn(d, ''); G.stats.dmg = 0; earn(me.alive || me.finished ? 5 : 2, ''); }
   $('resNote').innerHTML = esc(note) + (me ? `<br><span class="coins" style="font-size:15px">💰 ${Shop.data.coins} coins (+${G.stats.coins || 0} this match)</span>` : '');
