@@ -577,10 +577,10 @@ function updateRace(dt) {
     if (live.length) G.follow = live[0];
   }
   const f = G.follow;
-  if (me && f === me) SFX.engine(speedOf(f), f.alive && !f.finished && !counting ? 1 : .4, counting ? .2 : Math.abs(f.throttle || 0), f.contacts ? Math.max(...f.slip) : 0); else SFX.engine(0, 0);
+  if (me && f === me) SFX.engine(speedOf(f), f.alive && !f.finished && !counting ? 1 : .4, counting ? .2 : Math.abs(f.throttle || 0), f.contacts ? Math.max(...f.slip) : 0, f.style || 0); else SFX.engine(0, 0);
   // the other cars you can hear, nearest first, with how fast they're closing on you
   if (f && f.alive) {
-    const near = G.cars.filter(c => c !== f && c.alive && !c.finished).map(c => { const dx = c.x - f.x, dz = c.z - f.z, d = Math.hypot(dx, dz) || 1; return { d, v: speedOf(c), closing: -((c.vel[0] - f.vel[0]) * dx + (c.vel[2] - f.vel[2]) * dz) / d }; }).sort((a, b) => a.d - b.d);
+    const near = G.cars.filter(c => c !== f && c.alive && !c.finished).map(c => { const dx = c.x - f.x, dz = c.z - f.z, d = Math.hypot(dx, dz) || 1; return { d, v: speedOf(c), style: c.style || 0, closing: -((c.vel[0] - f.vel[0]) * dx + (c.vel[2] - f.vel[2]) * dz) / d }; }).sort((a, b) => a.d - b.d);
     SFX.others(near);
     // landing thuds and rail scrapes for the car you're following
     if (f.contacts && (f.airLast || 0) > .45) SFX.land(Math.min(1.2, f.airLast * .7));
@@ -1129,6 +1129,16 @@ function updateCamera(dt, aspect) {
         fov = 74 + Math.min(10, sp * .2); G.fpMode = back > 0 ? 'car' : null;
       }
     }
+    if (mode !== 2 && f.alive) {
+      // chase cam: lean the horizon a touch into hard corners, and a fine road buzz flat out
+      const fast = Math.max(0, Math.min(1, (sp - 30) / 22)), onG = f.contacts >= 2;
+      G.camLean = (G.camLean || 0) + ((-f.steer * .045 * Math.min(1, sp / 30)) - (G.camLean || 0)) * Math.min(1, dt * 4);
+      const rx = sz, rz = -sx;     // the camera's right, flat
+      up = v3.norm([rx * G.camLean, 1, rz * G.camLean]);
+      if (onG && fast > 0) { const tt = G.clock * 37, bz = fast * .05; eye = [eye[0] + Math.sin(tt) * bz, eye[1] + Math.sin(tt * 1.7 + 1) * bz, eye[2] + Math.cos(tt * 1.3) * bz]; }
+      fov += fast * 6;
+    }
+    G.speedFx = f.human && f.alive && G.phase === 'race' ? Math.max(0, Math.min(1, (sp - 34) / 20)) * (f.boostT > 0 ? 1.6 : 1) : 0;
     G.fpWas = mode === 2;
     G.fpZoom = G.fpMode === 'gun' && f.gun.type === 'sniper';
     const g = G.world.groundAt(eye[0], eye[2]); if (isFinite(g) && mode !== 2) eye[1] = Math.max(eye[1], g + 1.5);
@@ -1241,9 +1251,33 @@ function tick(dt) {
   updateParticles(dt);
   Weap.frame(dt); updateRags(dt, G.world);
 }
+// speed lines: thin streaks rushing out from the middle of the screen when you're flat out
+const SPEEDLINES = [];
+function drawSpeedLines(dt) {
+  const cv = document.getElementById('speedfx'); if (!cv) return;
+  const amt = G.camOverride || G.phase !== 'race' ? 0 : (G.speedFx || 0);
+  G.slA = (G.slA || 0) + (amt - (G.slA || 0)) * Math.min(1, dt * 5);
+  const W = innerWidth, H = innerHeight;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext('2d'); c.clearRect(0, 0, W, H);
+  if (G.slA < .02) { SPEEDLINES.length = 0; return; }
+  while (SPEEDLINES.length < 70) SPEEDLINES.push({ a: Math.random() * 6.283, r: .25 + Math.random() * .5, v: .9 + Math.random() * 1.4, l: .05 + Math.random() * .12, w: .5 + Math.random() * 1.3 });
+  const cx = W / 2, cy = H * .46, R = Math.hypot(W, H) * .55;
+  c.lineCap = 'round';
+  for (const p of SPEEDLINES) {
+    p.r += p.v * dt * (1 + G.slA);
+    if (p.r > 1.15) { p.r = .3 + Math.random() * .15; p.a = Math.random() * 6.283; }
+    const ca = Math.cos(p.a), sa = Math.sin(p.a) * .8, r0 = p.r * R, r1 = (p.r + p.l * (1 + G.slA)) * R;
+    const alpha = G.slA * .3 * Math.min(1, (p.r - .3) * 3);
+    if (alpha <= 0) continue;
+    c.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`; c.lineWidth = p.w * (1 + p.r);
+    c.beginPath(); c.moveTo(cx + ca * r0, cy + sa * r0); c.lineTo(cx + ca * r1, cy + sa * r1); c.stroke();
+  }
+}
 function render(dt) {
   const aspect = GL.resize();
   updateCamera(dt, aspect);
+  drawSpeedLines(dt);
   const racing = G.phase === 'race' || G.phase === 'countdown';
   const views = [];
   const me = human(), showMirror = racing && G.mirror && me && me.alive && G.follow === me && !G.lookBack;

@@ -88,18 +88,48 @@ const SFX = (() => {
     E.wind = ac.createGain(); E.wind.gain.value = 0; E.windF.connect(E.wind); E.wind.connect(engBus); loopNoise(E.windF);
     E.gear = 0; E.shiftT = 0;
   }
-  const GEARS = [0, 11, 20, 29, 38, 47, 99];
-  function engine(speed, on, throttle = 1, slip = 0) {
+  // every car has its own voice: pitch, gearing, how much raw growl and V8 lope, brightness, crackles on lift-off and a turbo
+  const VOICES = [
+    { pitch: 1.0, growl: .3, bright: 1.0, lope: .35, gears: [0, 11, 20, 29, 38, 47, 99], pops: .15, turbo: 0 },        // GT Coupe: a smooth straight-six
+    { pitch: .74, growl: .8, bright: .65, lope: .75, gears: [0, 14, 26, 38, 50, 99], pops: .45, turbo: 0 },            // Muscle: a big lumpy V8
+    { pitch: 1.12, growl: .5, bright: 1.1, lope: .55, gears: [0, 10, 18, 27, 36, 45, 99], pops: .3, turbo: 0 },        // Buggy: a rattly flat-four
+    { pitch: .93, growl: .15, bright: .75, lope: .18, gears: [0, 12, 22, 33, 44, 99], pops: 0, turbo: .25 },           // Saloon: quiet and refined
+    { pitch: 1.32, growl: .22, bright: 1.55, lope: .12, gears: [0, 9, 17, 25, 33, 41, 49, 99], pops: .35, turbo: 0 },  // Hypercar: a screaming V12
+    { pitch: 1.16, growl: .38, bright: 1.3, lope: .28, gears: [0, 11, 20, 29, 38, 47, 99], pops: .7, turbo: .6 },      // Supercar: twin-turbo V8, crackly
+    { pitch: 1.07, growl: .42, bright: 1.18, lope: .48, gears: [0, 10, 18, 26, 34, 43, 99], pops: 1, turbo: 1 },       // Rally: anti-lag bangs and turbo whoosh
+    { pitch: 1.06, growl: .26, bright: 1.12, lope: .3, gears: [0, 11, 20, 29, 38, 47, 99], pops: .25, turbo: .15 },    // Touring: a high-revving four
+  ];
+  let VO = VOICES[0], lastTh = 0, lastRpm = 0;
+  // a bang or two out of the exhaust: short bursts of filtered noise with a low thump
+  function crackle(k) {
+    const n = 1 + Math.floor(Math.random() * 3 * k + k);
+    for (let i = 0; i < n; i++) { const d = i * (.05 + Math.random() * .09) + Math.random() * .04;
+      noise(.05 + Math.random() * .05, (.14 + Math.random() * .12) * Math.min(1, k + .3), 700 + Math.random() * 1600, d, 'bandpass', 1.4, engBus, 200);
+      noise(.08, .16 * Math.min(1, k + .3), 260, d, 'lowpass', 1, engBus, 60); }
+  }
+  function engine(speed, on, throttle = 1, slip = 0, style = 0) {
     if (!ac) return;
+    VO = VOICES[style] || VOICES[0]; const GEARS = VO.gears;
     const t = now(), v = Math.abs(speed);
     let g = 0; while (v > GEARS[g + 1] && g < GEARS.length - 2) g++;
-    if (g !== E.gear) E.gear = g;   // changing gear: the revs just slide down (the pitch glides, below), no hiss
+    const th = Math.max(0, Math.min(1, throttle));
+    if (g !== E.gear) { if (g > E.gear && on >= 1 && th > .7 && Math.random() < VO.pops) crackle(.4); E.gear = g; }   // a pop on a hard upshift
     const f = Math.min(1, (v - GEARS[g]) / (GEARS[g + 1] - GEARS[g])), rpm = (g === 0 ? .18 : .42) + f * (g === 0 ? .82 : .58);
-    const dip = 1;
-    const th = Math.max(0, Math.min(1, throttle)), base = (34 + rpm * 120) * dip;
+    // lifting off at high revs: crackles, and the turbo's blow-off valve
+    if (on >= 1 && lastTh > .6 && th < .15 && lastRpm > .6) {
+      if (Math.random() < VO.pops) crackle(VO.pops);
+      if (VO.turbo) noise(.35, .09 * VO.turbo, 3800, .02, 'highpass', .8, engBus, 1800);
+    }
+    lastTh = th; lastRpm = rpm;
+    const dip = VO.pitch;
+    const base = (34 + rpm * 120) * dip;
     for (const { o, mul } of E.oscs) o.frequency.setTargetAtTime(base * mul, t, .09);
-    E.lfo.frequency.setTargetAtTime(base * .5, t, .03);
-    E.filt.frequency.setTargetAtTime(380 + rpm * 900 + th * 1300, t, .05);
+    E.lfo.frequency.setTargetAtTime(base * .5 * (VO.lope > .6 ? .5 : 1), t, .03);
+    E.lfoAmt.gain.setTargetAtTime(VO.lope, t, .1);
+    E.filt.frequency.setTargetAtTime((380 + rpm * 900 + th * 1300) * VO.bright, t, .05);
+    if (!E.turbo) { E.turbo = ac.createOscillator(); E.turbo.type = 'sine'; E.turboG = ac.createGain(); E.turboG.gain.value = 0; E.turbo.connect(E.turboG); E.turboG.connect(engBus); E.turbo.start(); }
+    E.turbo.frequency.setTargetAtTime(2200 + rpm * 3600, t, .15);
+    E.turboG.gain.setTargetAtTime(on >= 1 ? VO.turbo * th * Math.max(0, rpm - .35) * .045 : 0, t, .12);
     const loud = on ? (.12 + rpm * .1) * (.55 + th * .45) * Math.min(1, on) : 0;
     if (E.smp) { // recorded engine on top, the synth underneath just for a bit of growl
       const hi = Math.max(0, Math.min(1, (rpm - .5) / .4)), hs = hi * hi * (3 - 2 * hi);
@@ -107,9 +137,9 @@ const SFX = (() => {
       E.smp.engine_high.src.playbackRate.setTargetAtTime((.55 + rpm * .6) * dip, t, .09);
       E.smp.engine_low.g.gain.setTargetAtTime(1 - hs * .85, t, .08);
       E.smp.engine_high.g.gain.setTargetAtTime(hs * .9, t, .08);
-      E.smpF.frequency.setTargetAtTime(1400 + th * 3500 + rpm * 1500, t, .06);
-      E.smpOut.gain.setTargetAtTime(on ? (.55 + rpm * .35) * (.6 + th * .4) * Math.min(1, on) : 0, t, .06);
-      E.out.gain.setTargetAtTime(loud * .3, t, .06);
+      E.smpF.frequency.setTargetAtTime((1400 + th * 3500 + rpm * 1500) * VO.bright, t, .06);
+      E.smpOut.gain.setTargetAtTime(on ? (.55 + rpm * .35) * (.6 + th * .4) * Math.min(1, on) * (1.05 - VO.growl * .3) : 0, t, .06);
+      E.out.gain.setTargetAtTime(loud * VO.growl, t, .06);
     } else E.out.gain.setTargetAtTime(loud, t, .06);
     E.skid.gain.setTargetAtTime(on ? Math.min(.35, slip * .4) : 0, t, .05);
     E.skidF.frequency.setTargetAtTime(1100 + slip * 700 + Math.random() * 200, t, .05);
@@ -132,7 +162,7 @@ const SFX = (() => {
       const c = list[i];
       if (!c) { o.g.gain.setTargetAtTime(0, t, .2); return; }
       const k = Math.max(0, 1 - c.d / 70), dop = 1 + Math.max(-.15, Math.min(.15, c.closing / 120));
-      o.src.playbackRate.setTargetAtTime((.6 + Math.min(1, c.v / 45) * .8) * dop, t, .08);
+      o.src.playbackRate.setTargetAtTime((.6 + Math.min(1, c.v / 45) * .8) * dop * (VOICES[c.style || 0] || VOICES[0]).pitch, t, .08);
       o.g.gain.setTargetAtTime(k * k * .35, t, .1);
       o.f.frequency.setTargetAtTime(700 + k * 2200, t, .1);
     });

@@ -8,16 +8,16 @@
 const GROUND_Y = -.87;
 const CAR_STYLES = ['GT Coupe', 'Muscle', 'Buggy', 'Saloon', 'Hypercar', 'Supercar', 'Rally', 'Touring'];
 const CAR_STATS = [
-  { price: 0, desc: 'Low, wide fastback GT with big hips over the rear wheels.' },
-  { price: 0, desc: 'Long bonnet, fastback roof and a scoop. Pure American muscle.' },
-  { price: 0, desc: 'Tube-frame off-roader: roll cage, long-travel suspension, fat tyres.' },
-  { price: 0, desc: 'A four-door super saloon: wide hips, quad pipes and room for the crew.' },
-  { price: 450, desc: 'A Le Mans prototype: bubble canopy, shark fin and a huge rear wing.' },
-  { price: 450, desc: 'A mid-engined wedge: knife-edge nose, side intakes and a louvred engine cover.' },
-  { price: 300, desc: 'A rally hatch: box arches, mud flaps, roof scoop and a big wing.' },
-  { price: 250, desc: 'A boxy touring coupe with a ducktail. Made for going sideways.' },
+  { price: 0, desc: 'Low, wide fastback GT with big hips over the rear wheels. Drives: the all-rounder.' },
+  { price: 0, desc: 'Long bonnet, fastback roof and a scoop. Pure American muscle. Drives: huge shove, lazy nose, loves to slide.' },
+  { price: 0, desc: 'Tube-frame off-roader: roll cage, long-travel suspension, fat tyres. Drives: shrugs off grass and mud, but lower top speed.' },
+  { price: 0, desc: 'A four-door super saloon: wide hips, quad pipes and room for the crew. Drives: planted and forgiving.' },
+  { price: 450, desc: 'A Le Mans prototype: bubble canopy, shark fin and a huge rear wing. Drives: fastest flat out, turns wide.' },
+  { price: 450, desc: 'A mid-engined wedge: knife-edge nose, side intakes and a louvred engine cover. Drives: punchy and pointy, with a nervous tail.' },
+  { price: 300, desc: 'A rally hatch: box arches, mud flaps, roof scoop and a big wing. Drives: drifts on demand, happy off the road.' },
+  { price: 250, desc: 'A boxy touring coupe with a ducktail. Drives: corners like it is on rails.' },
 ];
-// garage mods: [name, price]. Looks only: nothing changes how a car drives
+// garage mods: [name, price]. Mods are looks only: they don't change how a car drives (the car itself does, see HANDLING in cars.js)
 const MODS = {
   rim: { std: ['5-spoke', 0], mesh: ['Mesh', 60], dish: ['Deep Dish', 80], tri: ['Tri-spoke', 60], black: ['Stealth Black', 70], gold: ['Gold', 150] },
   livery: { none: ['Plain', 0], stripes: ['Racing Stripes', 50], flames: ['Flames', 120], checker: ['Checker Band', 90], twotone: ['Two-tone', 80], number: ['Race Number', 40] },
@@ -412,10 +412,29 @@ function drawWheel(base, car, i, M) {
   return [x, y, wh[2]];
 }
 
+// weight transfer you can see: from how the car is speeding up, braking and cornering, the body squats, dives and rolls.
+// Worked out from the velocity each frame (so it works for cars from the network too), sprung so it overshoots a touch.
+function bodySway(car) {
+  const now = performance.now() / 1000, sw = car.sway || (car.sway = { t: now, v: car.vel.slice(), p: 0, r: 0, vp: 0, vr: 0 });
+  const dt = Math.min(.05, now - sw.t);
+  if (dt > .001) {
+    const a = [(car.vel[0] - sw.v[0]) / dt, (car.vel[1] - sw.v[1]) / dt, (car.vel[2] - sw.v[2]) / dt];
+    sw.t = now; sw.v = car.vel.slice();
+    const fw = qrot(car.q, [0, 0, 1]), rt = qrot(car.q, [1, 0, 0]), ground = (car.contacts ?? 4) >= 2 && !(car.hit > 3);
+    const along = Math.max(-40, Math.min(40, v3.dot(a, fw))), side = Math.max(-40, Math.min(40, v3.dot(a, rt)));
+    const tp = ground ? Math.max(-.075, Math.min(.06, along * .0042)) : 0, tr = ground ? Math.max(-.075, Math.min(.075, side * .0034)) : 0;
+    // a damped spring towards the target lean
+    sw.vp += ((tp - sw.p) * 90 - sw.vp * 11) * dt; sw.p += sw.vp * dt;
+    sw.vr += ((tr - sw.r) * 90 - sw.vr * 11) * dt; sw.r += sw.vr * dt;
+  }
+  return M4.chain(M4.T(0, -.55, 0), M4.RX(-sw.p), M4.RZ(sw.r), M4.T(0, .55, 0));
+}
+
 function drawCar(car, world) {
   if (!car.alive) return;
-  const base = M4.fromQuat(car.q, car.pos[0], car.pos[1], car.pos[2]);
-  if (car === G.follow && G.fpMode === 'car') { drawCrew(car, base); return; }   // in the driver's seat: just the cockpit, not the shell around your head
+  const wheelBase = M4.fromQuat(car.q, car.pos[0], car.pos[1], car.pos[2]);
+  const base = M4.mul(wheelBase, bodySway(car));      // the body leans on its springs; the wheels stay planted
+  if (car === G.follow && G.fpMode === 'car') { drawCrew(car, wheelBase); return; }   // in the driver's seat: just the cockpit, not the shell around your head
   const style = car.style || 0, M = MODELS[style] || MODELS[0], mesh = carModel(car);
   const paint = car.paint || car.color, acc = car.accent || '#ffffff', gold = paint === '#ffd23b', brake = car.throttle < 0;
   GL.draw(mesh.paint, base, paint, 1, gold ? .25 : 0, GL.MAT.CAR);
@@ -437,7 +456,7 @@ function drawCar(car, world) {
       B(P(0, y + .006, z, w, .02, zb - za + .01), '#16181d', 0); if (k === 2) { B(P(0, y + .08, z, w * .4, .18, .5), '#5a606b'); B(P(0, y + .2, z + .1, .28, .05, .28), '#e2262f'); } }
     for (const [bit, sg] of [[8, 1], [16, -1]]) if (dmg & bit) { const z = carLook(style).door, y = bodyTopC(M, z) - .3; B(P(sg * (sideX(M, y, z) + .004), y, z, .02, .5, 1.2), '#16181d', 0); }
   }
-  const hubs = []; for (let i = 0; i < 4; i++) hubs.push(drawWheel(base, car, i, M));
+  const hubs = []; for (let i = 0; i < 4; i++) hubs.push(drawWheel(wheelBase, car, i, M));
   if (M.open) for (let i = 0; i < 4; i++) if (hubs[i]) { // open wheels: wishbones and a pushrod out to each hub
     const [hx, hy, hz] = hubs[i], sg = Math.sign(hx), inb = .55, yi = -.38;
     for (const [dy, dz] of [[.1, .22], [.1, -.22], [-.12, .22], [-.12, -.22]]) {

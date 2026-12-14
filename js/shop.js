@@ -1,5 +1,5 @@
 'use strict';
-// The garage: coins, and buying cars, paint and hats. Looks only: every car drives the same (saved in this browser).
+// The garage: coins, and buying cars, paint and hats. Each car drives a little differently (balanced trade-offs); paint, hats and mods are looks only (saved in this browser).
 
 const PAINTS = ['#2f8cff', '#ff4d5e', '#3ddc84', '#ffc533', '#ff8a1f', '#a14bff', '#ff3ccf', '#33e6ff', '#f4f4f4', '#2a2d33', '#8a5a2e', '#ffd23b'];
 const PAINT_PRICE = { '#ffd23b': 200 };

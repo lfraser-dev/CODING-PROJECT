@@ -82,11 +82,14 @@ Coins are saved in your browser. You get them for finishing (more for a better p
 
 ## The garage
 
-The garage is looks only. Every car drives exactly the same.
+Each car drives a little differently, but every strength comes with a weakness, so buying a car never buys a win. Paint, hats and mods are looks only.
 
 The cars have a proper car-paint finish: a clear coat that reflects the sky and the ground with a horizon line sliding over the curves, a sharp sun glint and a little metallic flake. The bodies are smoothed curves, with flared arches, skirts, door lines, chrome light surrounds and detailed wheels.
 
 - **Cars**: GT Coupe, Muscle, Buggy and Saloon, plus the Touring car (250), the Rally car (300), the Hypercar (450) and the Supercar (450). Every closed car has a smooth body with proper wheel arches and lined wheel wells, a glass cabin, headlights and tail lights, and every add-on is fixed to the body all the way along. Hats are shrunk to fit under the roof.
+- **Handling**: each car drives differently, but they're balanced so no car is simply better. The Muscle car has big acceleration and a loose tail, the Hypercar is fastest flat out but turns wide, the Touring car corners on rails, the Rally car drifts on demand, and the Buggy and Rally barely slow down on grass and mud. The body squats, dives and rolls on its springs, tyres lose a little grip once they start sliding (so drifts hold), and flat out you get speed lines, a slight camera lean into corners and road buzz.
+- **Engine sounds**: every car has its own voice: a lumpy V8 rumble for the Muscle car, a screaming V12 for the Hypercar, a quiet Saloon, a rattly Buggy, and exhaust crackles plus a turbo whistle and blow-off for the Rally car and Supercar. Other cars' engines sound like their own car too.
+- **AI drivers**: each has a temperament. Aggressive drivers hunt down the car in front and lean on it, careful ones brake early and give you room, and steady ones just race. They also handle the icy halfpipes like a bobsled instead of crawling up the walls.
 - **Mods**: an accent colour, rims, a livery (racing stripes, flames, checker band, two-tone, race number), a spoiler (lip, ducktail, GT wing, swan-neck wing), aero (front splitter, canards, rear diffuser), a bonnet (vents, carbon, scoop), a roof add-on (fin, scoop, light pod, rack) and exhausts (twin, quad, or flame pops that bang when you lift off at speed). Other players see your mods online, and the AI drivers pick their own.
 - **Look**: paint (or your team colour, or gold), skin tone and a hat for your driver: helmet, cap, party hat, traffic cone, top hat, cowboy hat, chef hat, viking helmet or a crown.
 
@@ -188,7 +191,7 @@ Every track has its own look: alpine peaks, lush waterfalls, snow with snowmen a
 - `js/cars.js`: rigid-body car physics, popped tyres, collisions, AI driver, the seven car models
 - `js/people.js`: the wobbly drivers and co-drivers, hats, and crews thrown out of wrecks
 - `js/weapons.js`: guns, aiming and hit-testing (tyres, heads, body), grenades and rockets, damage and lasting effects, AI gunners
-- `js/shop.js`: the garage (looks only), coins and saving
+- `js/shop.js`: the garage, coins and saving
 - `js/net.js`: online rooms (MQTT message server by default, PeerJS with `?net=peer`, BroadcastChannel with `?net=local`)
 - `js/audio.js`: all the sound, generated live: an engine with gears, tyre squeal and wind, crunchy crashes, a crowd that cheers near the grandstands, and a little synth band for the music
 - `js/game.js`: game flow, online lobby and sync, cameras, HUD, effects, input

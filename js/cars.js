@@ -6,8 +6,19 @@ const PH = { G: 26, K: 50, DAMP: 6.5, REST: .75, MAXF: 80, ENGINE: 9.5, VMAX: 55
 const HALF = [1.0, .5, 2.1];
 const WHEELS = [[-.95, -.25, 1.35, 1], [.95, -.25, 1.35, 1], [-.95, -.25, -1.35, 0], [.95, -.25, -1.35, 0]];
 const IINV = [1 / 1.8, 1 / 2.0, 1 / 1.1];
-// spd: top speed, acc: pick-up, grip, wt: weight (heavier = harder to knock about), hp: how much damage it takes
-// every car drives exactly the same: the garage is looks only
+// Each car has its own feel, but they're balanced: every gain is paid for somewhere else, so buying one isn't buying a win.
+// acc: pick-up, top: top speed, grip: front grip (turn-in), rear: rear grip (low = tail-happy, easy to drift),
+// turn: steering lock, rough: how little grass/mud/sand slows it
+const HANDLING = [
+  { acc: 1.00, top: 1.00, grip: 1.00, rear: 1.00, turn: 1.00, rough: 0 },    // GT Coupe: the all-rounder
+  { acc: 1.07, top: 1.03, grip: .94, rear: .88, turn: .94, rough: 0 },       // Muscle: big shove, lazy nose, loves to slide
+  { acc: 1.03, top: .95, grip: 1.00, rear: .96, turn: 1.07, rough: .7 },     // Buggy: slow at the top, shrugs off grass and mud
+  { acc: .98, top: 1.00, grip: 1.04, rear: 1.07, turn: .98, rough: .15 },    // Saloon: planted and forgiving
+  { acc: 1.02, top: 1.05, grip: 1.05, rear: 1.02, turn: .95, rough: 0 },     // Hypercar: fastest flat out, wide turning
+  { acc: 1.06, top: 1.01, grip: 1.03, rear: .95, turn: 1.04, rough: 0 },     // Supercar: punchy and pointy, a nervous tail
+  { acc: 1.01, top: .97, grip: .99, rear: .9, turn: 1.06, rough: .5 },       // Rally: drifts on demand, fine off the road
+  { acc: .99, top: .99, grip: 1.06, rear: 1.03, turn: 1.03, rough: .1 },     // Touring: corners on rails
+];
 
 const SKILL = {
   easy:   { caution: .5, speed: .8, noise: .18 },
@@ -38,8 +49,13 @@ function makeCar(id, name, color, human, skill) {
   const s = SKILL[skill] || SKILL.normal;
   return {
     id, name, color, human, score: 0,
-    ai: human ? null : { ...s, speed: s.speed * (.95 + Math.random() * .07), offset: (Math.random() - .5) * 2.4,
-      think: 0, brakeT: 0, goT: 0, stuck: 0, reverse: 0, seed: Math.random() * 100 },
+    ai: human ? null : (() => {
+      // a temperament: aggressive drivers hunt down the car in front and lean on it, careful ones brake early and keep their distance
+      const r = Math.random(), mood = r < .3 ? 'aggro' : r < .55 ? 'careful' : 'steady';
+      return { ...s, mood, speed: s.speed * (.95 + Math.random() * .07) * (mood === 'aggro' ? 1.03 : mood === 'careful' ? .965 : 1),
+        caution: Math.min(.99, s.caution * (mood === 'aggro' ? .88 : mood === 'careful' ? 1.12 : 1)),
+        offset: (Math.random() - .5) * 2.4, think: 0, brakeT: 0, goT: 0, stuck: 0, reverse: 0, seed: Math.random() * 100 };
+    })(),
   };
 }
 
@@ -92,7 +108,8 @@ function stepCar(car, inp, world, dt, now) {
   const rIn = car.ai ? 10 : 7.5 - 2.5 * Math.min(1, sp0(car) / 45), rBack = car.ai ? 16 : 12;
   car.steer += (sIn - car.steer) * Math.min(1, dt * (back ? rBack : rIn));
   car.throttle = inp.throttle; car.handbrake = !!inp.handbrake;
-  const steerA = -car.steer * (.6 - .38 * Math.min(1, sp / 42));
+  const HD = HANDLING[car.style || 0] || HANDLING[0];
+  const steerA = -car.steer * (.6 - .38 * Math.min(1, sp / 42)) * HD.turn;
   let surf = world.surfaceAt(car.pos[0], car.pos[2]);
   const WH = car.wh || WHEELS, REST = car.rest || PH.REST;
   // splashes stick to your tyres for a bit after you leave them
@@ -110,6 +127,8 @@ function stepCar(car, inp, world, dt, now) {
     if (surf.type === 'lava') { drive *= .55; drag = 1.2; }
     if (surf.type === 'bouncy') { latGrip *= .8; }
   }
+  if (surf && HD.rough && surf.type !== 'ice') { latGrip += (1 - latGrip) * HD.rough * .5; lonGrip += (1 - lonGrip) * HD.rough * .5; drag *= 1 - HD.rough * .6; if (drive < 1) drive += (1 - drive) * HD.rough * .5; }
+  drive *= HD.acc; vmax *= HD.top;
   if (coated === 'mud' || coated === 'ice') latGrip *= .55;
   if (coated === 'glue') { drive *= .65; drag = .8; }
   if (coated === 'sand') drive *= .8;
@@ -138,7 +157,7 @@ function stepCar(car, inp, world, dt, now) {
     wf = v3.norm(v3.sub(wf, v3.mul(n, v3.dot(wf, n))));
     const ws = v3.cross(n, wf);
     const vf = v3.dot(vp, wf), vs = v3.dot(vp, ws);
-    let mu = (wh[3] ? PH.MU : PH.MU_REAR) * (off ? .5 : popped ? .45 : 1);
+    let mu = (wh[3] ? PH.MU * HD.grip : PH.MU_REAR * HD.rear) * (off ? .5 : popped ? .45 : 1);
     let mLat = mu * latGrip * fs, mLon = mu * lonGrip * fs;
     if (car.handbrake && !wh[3]) mLat *= .38;
     let lat = -vs * PH.GRIPK, lon = 0;
@@ -149,7 +168,9 @@ function stepCar(car, inp, world, dt, now) {
     lon -= vf * roll;
     // friction ellipse
     const e = Math.hypot(lat / Math.max(1e-3, mLat), lon / Math.max(1e-3, mLon));
-    if (e > 1) { lat /= e; lon /= e; }
+    // past the limit the tyre is sliding, and a sliding tyre grips a bit less than one that's just hanging on:
+    // so a car breaks away progressively and holds a drift instead of snapping straight
+    if (e > 1) { const sl = car.human && latGrip > .5 ? Math.min(1, (e - 1) * 1.5) : 0; lat /= e; lon /= e; lat *= 1 - .1 * sl; lon *= 1 - .06 * sl; }
     const Ft = v3.add(v3.mul(wf, lon), v3.mul(ws, lat));
     const Fs = v3.mul(up, fs);
     F = v3.add(F, v3.add(Ft, Fs));
@@ -361,6 +382,18 @@ function aiDrive(car, world, t, dt) {
     if (!onLog && tin && tin.p.ledge && !tin.p.gap) { const p = tin.p, lat = p.ledge * p.w * .5; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }   // ledges: hug the cliff, away from the drop
     if (!onLog && tin && tin.p.street) { const side = (ai.seed | 0) % 2 ? 1 : -1, p = tin.p, lat = side * p.w * .55; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }
   }
+  const here1 = world.track.info(car.x, car.z), plainRoad = !onLog && here1 && !here1.p.pipe && !here1.p.ledge && !here1.p.street && !here1.p.gap && here1.p.spin < 0 && here1.p.db < 0;
+  if (plainRoad && typeof G !== 'undefined' && G.cars && sp > 12) {
+    const fx = Math.sin(h), fz = Math.cos(h);
+    let prey = null, pd = 1e9;
+    for (const o of G.cars) {
+      if (o === car || !o.alive || o.finished || !o.pos) continue;
+      const rx = o.x - car.x, rz = o.z - car.z, fwd = rx * fx + rz * fz, side = rx * fz - rz * fx;
+      if (ai.mood === 'aggro' && fwd > 3 && fwd < 20 && Math.abs(side) < 5.5 && fwd < pd) { prey = o; pd = fwd; }
+      if (ai.mood === 'careful' && fwd > -2 && fwd < 12 && Math.abs(side) < 3.2) { tx += -fz * (side > 0 ? -3 : 3); tz += fx * (side > 0 ? -3 : 3); }   // give them room
+    }
+    if (prey) { const k = .65, px = prey.x + prey.vel[0] * .25, pz = prey.z + prey.vel[2] * .25; tx += (px - tx) * k; tz += (pz - tz) * k; }   // go for them
+  }
   dx = tx - car.x; dz = tz - car.z;
   const diff = wrapA(Math.atan2(dx, dz) - h);
   let steer = -Math.max(-1, Math.min(1, diff * 2.6 / (1 + sp / 22))) + car.w[1] * .3 + Math.sin(t * 2.1 + ai.seed) * ai.noise;
@@ -371,12 +404,18 @@ function aiDrive(car, world, t, dt) {
     const dAx = wrapA(Math.atan2(ro.tx, ro.tz) - h);   // line up with the drum itself, not the road under it
     steer = Math.max(-1, Math.min(1, here.lat * .3 + latV * .2 - dAx * 1.2));
   }
+  if (here && here.p.pipe > .5 && here.p.roller < 0) { // the icy halfpipe: steer like a bobsled, off where you are across it and how fast you're sliding
+    const p = here.p, latV = car.vel[0] * p.tz - car.vel[2] * p.tx, dAx = wrapA(Math.atan2(p.tx, p.tz) - h);
+    const exiting = !ahead || ahead.p.pipe < .5, kl = exiting ? 2.2 : 1;   // the walls run out soon: get back down to the middle first
+    steer = Math.max(-1, Math.min(1, here.lat * .09 * kl + latV * .05 * kl - dAx * 1.5));
+  }
   // how sharp is the road ahead?
   const far = pick(pts.length - 1), vh = sp > 3 ? Math.atan2(car.vel[0], car.vel[2]) : h;
   const bend = Math.abs(wrapA(Math.atan2(far[0] - car.x, far[1] - car.z) - vh));
   const jump = pts.slice(0, near + 6).some(p => p[2] === 'J');
-  let target = Math.max(13, Math.min(48, 50 - bend * 40)) * ai.speed;
+  let target = Math.max(13, Math.min(48, 50 - bend * (ai.mood === 'careful' ? 46 : 40))) * ai.speed;
   if (jump) target = 46;
+  if (here && here.p.pipe > .5) target = ahead && ahead.p.pipe < .5 && Math.abs(here.lat) > here.p.w * .5 ? Math.min(target, 22) : Math.max(target, 26);   // keep the speed up in the halfpipe: the walls hold you in, crawling just slides you down them
   let throttle = sp < target ? 1 : sp > target + 4 ? -.7 : .25;
   if (Math.abs(diff) > 1.2 && sp > 10) throttle = -.4;
   // drawbridges: either hit them fast enough to jump the gap, or wait for them to come down

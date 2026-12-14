@@ -285,6 +285,7 @@
 </head>
 <body>
   <canvas id="game"></canvas>
+  <canvas id="speedfx" style="position:fixed;inset:0;pointer-events:none;z-index:1"></canvas>
 
   <div id="speedlines" class="layer"></div>
   <div id="vignette" class="layer"></div>
@@ -443,7 +444,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-13-b';
+    window.BUILD = '2026-12-14-a';
     for (const f of ['gl', 'track', 'nature', 'pieces', 'cars', 'carmodel', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
   </script>
