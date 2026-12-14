@@ -8,7 +8,7 @@ A 3D party racer where the players build the track, and your co-driver has a gun
 
 The main menu shows the selected track flying past behind it. Pick a track from the strip of cards along the bottom (each has a little map of the track with its special sections coloured in), or flip through them with **←** and **→**.
 
-Press **ONLINE** on the menu. One player presses **HOST A ROOM** and gets a 4-letter code. Friends type the code and press **JOIN**. The host picks the track and the points to win, then presses **START RACE**. Up to 4 players can join, and empty seats get AI drivers. If someone leaves mid-game, a bot takes over their car. Everyone brings their own car, paint and hat from their garage.
+Press **ONLINE** on the menu. One player presses **HOST A ROOM** and gets a 4-letter code. Friends type the code and press **JOIN**. The host picks the track and the points to win, then presses **START RACE**. Up to 4 players can join, and empty seats get AI drivers. The race waits until everyone has loaded the track, and the countdown is synced to the host's clock, so GO! happens at the same moment on every screen. If someone leaves mid-game, a bot takes over their car. Everyone brings their own car, paint and hat from their garage.
 
 Players connect through a free public message server over a secure websocket (MQTT: HiveMQ, EMQX or Mosquitto, whichever answers), so it works across different home networks and on GitHub Pages with no server of your own. If none of those can be reached, it falls back to direct browser-to-browser connections (PeerJS). The host's browser runs the game. Each player drives their own car and shares its position about 15 times a second. Each machine only damages its own cars, so a hit on a friend's car is sent to their machine. Keep the host's tab in front, because browsers slow down background tabs.
 
@@ -151,7 +151,7 @@ Traps are big and strong: one well-placed trap really changes a track.
 
 The tracks start empty: no obstacles until players build them. They're all big and sunny, with built-in features (not every track has every feature):
 
-- **Spinning tube**: the floor twists side to side, most in the middle and not at all at the ends. The tube wall is solid.
+- **Spinning tube**: the floor twists side to side, most in the middle and not at all at the ends. Barriers along both edges of the floor tilt with it, so you slide into them instead of off the floor, and the tube wall is solid.
 - **Log roller**: a giant spinning drum you drive along the top of.
 - **Icy bobsled**: a long, deep U-shaped halfpipe with solid slalom poles.
 - **Drawbridge**: a castle drawbridge over a moat. Its two halves lift up and drop back down. Hit it fast while it's going up and it's a ramp over the gap; go too slow and you're in the moat.
@@ -172,7 +172,7 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
-- **The Big Drop**: pure airtime. Start high in the clouds and fly down the mountain off eight giant kickers, some launching you off huge drops. Halfway down, a glowing sky-plank path leaves the road, with a gap to jump, and curves back to skip a whole bend. It is fast but hard to stay on: fall off and you're out.
+- **The Big Drop**: pure airtime. Start high in the clouds and fly down the mountain off eight giant kickers, some launching you off huge drops.
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill

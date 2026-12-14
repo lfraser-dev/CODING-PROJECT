@@ -190,14 +190,22 @@ function act(cmd) {
     Net.send({ t: 'req', cmd });
     return;
   }
+  if (cmd.c === 'countdown' && G.mode === 'host') cmd.at = performance.now();   // the host's clock when the countdown began, so everyone says GO together
   apply(cmd);
   if (G.mode === 'host') Net.broadcast({ t: 'cmd', cmd });
+}
+// the client's estimate of (host clock - our clock), from ping round trips: the fastest recent round trip is the most trustworthy
+function hostNow() { return G.clockOff == null ? null : performance.now() + G.clockOff; }
+function onPong(m) {
+  const now = performance.now(), rtt = now - m.c; if (!(rtt >= 0 && rtt < 5000)) return;
+  (G.pings = G.pings || []).push({ rtt, off: m.h + rtt / 2 - now }); if (G.pings.length > 8) G.pings.shift();
+  const best = G.pings.reduce((a, b) => b.rtt < a.rtt ? b : a); G.clockOff = best.off; G.rtt = best.rtt;
 }
 
 function apply(c) {
   const car = c.car !== undefined ? G.cars[c.car] : null;
   switch (c.c) {
-    case 'countdown': return goCountdown(c.round, c.order);
+    case 'countdown': return goCountdown(c.round, c.order, c.at);
     case 'draft': return goDraft(c);
     case 'pick': {
       if (G.phase !== 'draft' || G.pickers[G.pickIdx] !== car || !G.deck[c.idx] || G.deck[c.idx].taken) return;
@@ -448,8 +456,10 @@ function tryHumanPlace() {
 }
 
 // ---------------- race ----------------
-function goCountdown(round, order) {
+function goCountdown(round, order, at) {
   G.phase = 'countdown'; G.phaseT = 0; G.hz = 0; G.acc = 0; G.round = round; G.endT = 0;
+  // online: catch up on however long the message took to reach us, so GO! happens at the same moment on every screen
+  if (G.mode === 'client' && at != null) { const hn = hostNow(), late = hn != null ? (hn - at) / 1000 : (G.rtt || 120) / 2000; G.phaseT = Math.max(0, Math.min(2.9, late)); G.lastBeep = Math.ceil(3 - G.phaseT) + 1; }
   G.fireQ = false; G.shot = null; G.rmb = false; G.aimHeld = false;   // nothing queued from before fires at the start
   ['placebar', 'tip', 'draft', 'results'].forEach(id => show(id, false));
   const T = G.world.track;
@@ -981,8 +991,10 @@ async function joinRoom() {
   onlineStatus('Joining…');
   try {
     const id = await Net.join(code, { onMsg: clientOnMsg, onLeave: () => { if (G.mode === 'client') { toMenu(); feed('The host left the game.'); } } });
-    G.mode = 'client'; G.myId = id; G.code = code;
+    G.mode = 'client'; G.myId = id; G.code = code; G.pings = []; G.clockOff = null;
     Net.send({ t: 'hello', name: myName(), cos: Shop.cos(), build: window.BUILD });
+    const ping = () => { if (G.mode !== 'client') { clearInterval(piv); return; } Net.send({ t: 'ping', c: performance.now() }); };
+    const piv = setInterval(ping, 1500); ping(); setTimeout(ping, 300); setTimeout(ping, 700);
     show('onButtons', false); show('lobbyBox', true); show('startOnline', false); show('hostOpts', false);
     $('roomCode').textContent = code;
     onlineStatus('Joined! Waiting for the host to start…');
@@ -1003,13 +1015,15 @@ function hostOnMsg(from, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'hello') {
     if (m.build && window.BUILD && m.build !== window.BUILD) { Net.sendTo(from, { t: 'oldver', build: window.BUILD }); return; }
-    if (G.phase !== 'menu') { Net.sendTo(from, { t: 'busy' }); return; }
+    if (G.phase !== 'menu' || G.readyWait) { Net.sendTo(from, { t: 'busy' }); return; }
     if (G.lobby.length >= 4) { Net.sendTo(from, { t: 'full' }); return; }
     const ex = G.lobby.find(p => p.id === from);
     if (ex) ex.cos = cleanCos(m.cos); else G.lobby.push({ id: from, name: String(m.name || 'Player').slice(0, 14), cos: cleanCos(m.cos) });
     renderLobby(); Net.broadcast(lobbyMsg());
     return;
   }
+  if (m.t === 'ping') { Net.sendTo(from, { t: 'pong', c: m.c, h: performance.now() }); return; }
+  if (m.t === 'ready') { if (G.readyWait) G.readyWait.delete(from); return; }
   if (m.t === 'sts') { onStates(m); if (Net.kind === 'peer') Net.broadcast(m, from); return; }
   if (m.t === 'w') { if (Array.isArray(m.e)) m.e.forEach(Weap.onEvent); if (Net.kind === 'peer') Net.broadcast(m, from); return; }
   if (m.t === 'req' && m.cmd) {
@@ -1036,7 +1050,8 @@ function clientOnMsg(from, m) {
   if (m.t === 'full') { onlineStatus('That room is full.', true); Net.close(); G.mode = 'solo'; return; }
   if (m.t === 'oldver') { onlineStatus(m.build > (window.BUILD || '') ? 'Your game is out of date. Reloading the new version…' : 'The host has an older version. Ask them to refresh the page.', true); Net.close(); G.mode = 'solo'; if (m.build > (window.BUILD || '')) { sessionStorage.removeItem('rw-tried'); setTimeout(checkForUpdate, 1200); } return; }
   if (m.t === 'busy') { onlineStatus('That game has already started.', true); Net.close(); G.mode = 'solo'; return; }
-  if (m.t === 'start') { startMatch(m.cars, m.map, m.target, m.skill); return; }
+  if (m.t === 'pong') { onPong(m); return; }
+  if (m.t === 'start') { startMatch(m.cars, m.map, m.target, m.skill); Net.send({ t: 'ready' }); return; }   // the map's built: tell the host we're good to go
   if (m.t === 'cmd') { apply(m.cmd); return; }
   if (m.t === 'sts') onStates(m);
   if (m.t === 'w' && Array.isArray(m.e)) m.e.forEach(Weap.onEvent);
@@ -1054,8 +1069,16 @@ function startOnline() {
     return p ? { name: p.name, color: COLORS[i], owner: p.id, ...cleanCos(p.cos) } : { name: names[i] + ' (AI)', color: COLORS[i], owner: 'ai', ...botCos() };
   });
   Net.broadcast({ t: 'start', cars: spec, map: G.mapIdx, target: G.target, skill: G.skill });
+  G.readyWait = new Set(G.lobby.filter(p => p.id !== G.myId).map(p => p.id));
   startMatch(spec, G.mapIdx, G.target, G.skill);
-  act({ c: 'countdown', round: 1, order: shuffle([0, 1, 2, 3]) });
+  // don't start the clock until everyone has finished building the map (or 8 s, so one slow laptop can't hold everyone up for ever)
+  const t0 = performance.now(), order = shuffle([0, 1, 2, 3]);
+  big('Waiting for everyone…');
+  const iv = setInterval(() => {
+    if (G.mode !== 'host') { clearInterval(iv); return; }
+    if (G.readyWait.size && performance.now() - t0 < 8000) return;
+    clearInterval(iv); G.readyWait = null; big(''); act({ c: 'countdown', round: 1, order });
+  }, 100);
 }
 
 // ---------------- effects ----------------

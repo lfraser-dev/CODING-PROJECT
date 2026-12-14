@@ -421,6 +421,11 @@ class World {
         if (lx > -p.lw / 2 && lx < p.lw / 2 && Math.abs(lz) < .45) { const sg = Math.sign(lz) || 1; return { nx: p.sin * sg, nz: p.cos * sg, pen: .45 - Math.abs(lz) }; }
       }
     }
+    // the barriers along the edges of the tube's rocking floor
+    if (inf && inf.p.spin >= 0 && !inf.gap && inf.al > inf.p.E - .5 && inf.al < inf.p.E + 3) {
+      const p = inf.p, sg = Math.sign(inf.lat) || 1, ey = p.y + T.prof(p, sg * p.E, T.spinBank(p, T.time));
+      if (y < ey + 2.4 && y > ey - 7) return { nx: -sg * p.tz, nz: sg * p.tx, pen: inf.al - (p.E - .5) + .05 };
+    }
     // inside the spinning tube: its wall is solid all the way round
     if (inf && inf.p.spin >= 0 && !inf.gap) {
       const p = inf.p, R = T.tubeR(p), vy = y - (p.y + 1), rd = Math.hypot(inf.lat, vy);
@@ -1040,6 +1045,13 @@ class World {
         else col = mixc(asphalt, asphalt, 0, .05 + .04 * nz);
         if (a.pipe && al < w && Math.floor(s / 10) % 2 && al > w * .3 && al < w * .34) col = H('#ff3b4f');
         quad(al > w || a.surf ? Gd : R, A0, B0, B1, A1, col, [0, 1, 0]);
+      }
+      if (sp >= 0) for (const sg of [-1, 1]) { // the tube's floor has solid barriers along both edges that rock with it, so nobody slides off into the gap
+        const ia = pt(a, sg * (a.E - .45)), ib = pt(b, sg * (b.E - .45)), oa = pt(a, sg * (a.E + .15)), ob = pt(b, sg * (b.E + .15)), hh = 1.7;
+        const up = v => [v[0], v[1] + hh, v[2]], cb = (Math.floor(a.s / 4) % 2) ? tube1 : tube2, inn = [-sg * a.tz, 0, sg * a.tx];
+        quad(R, ia, ib, up(ib), up(ia), cb, inn);
+        quad(R, up(ia), up(ib), up(ob), up(oa), cb, [0, 1, 0]);
+        quad(R, oa, ob, up(ob), up(oa), tube2, [-inn[0], 0, -inn[2]]);
       }
       for (const sg of [-1, 1]) {
         const At = pt(a, sg * a.E), Bt = pt(b, sg * b.E), out = [sg * a.tz, 0, -sg * a.tx];

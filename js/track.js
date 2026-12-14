@@ -45,12 +45,11 @@ const TRACKS = [
     sections: [['roller', .2, 0], ['ice', .42, .57], ['spin', .62, 0], ['wallride', .76, .82]],
   },
   {
-    name: 'The Big Drop', theme: 'air', desc: 'All airtime. Start way up high and throw yourself off mega kickers and huge drops all the way down. Brave enough? Peel off onto the sky planks across the big bend: a narrow floating shortcut with no rails and two gaps to jump. Nail it and you skip a whole bend.',
+    name: 'The Big Drop', theme: 'air', desc: 'All airtime. Start way up high and throw yourself off mega kickers and huge drops all the way down. Eight giant kickers and some enormous drops.',
     pts: [[0,0,170,18],[0,90,166,18],[30,170,160,19],[100,210,154,20],[190,210,148,20],[250,160,140,18],[260,80,132,17],[300,15,124,17],
       [380,0,116,18],[450,40,108,18],[470,130,100,18],[440,210,92,18],[360,250,84,18],[280,280,76,18],[220,340,68,20],[250,420,60,20],[330,440,54,20]],
     jumps: [[.08, 0, 1.4], [.2, 22, 1.2], [.32, 0, 1.6], [.44, 36, 1.5], [.56, 14, 1.3], [.68, 0, 1.7], [.8, 26, 1.4], [.92, 10, 1.2]],
     sections: [['roller', .62, 0]],
-    shortcut: [.475, .63],
   },
   {
     name: 'Ice Caves', theme: 'snow', desc: 'Three icy bobsled runs, a spinning tube and a log roller.',
