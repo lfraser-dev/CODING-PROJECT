@@ -29,7 +29,7 @@ const authority = () => G.mode !== 'client';
 
 // ---------------- setup ----------------
 function init() {
-  try { GL.init($('game')); }
+  try { GL.init($('game')); Ads.init(); }
   catch (e) { const d = document.createElement('div'); d.id = 'err'; d.textContent = 'This game needs WebGL2. ' + e.message; document.body.appendChild(d); return; }
   try { G.name = localStorage.getItem('rw-name') || ''; } catch (e) { /* no storage */ }
   $('nameIn').value = G.name;

@@ -1092,7 +1092,7 @@ class World {
     const T = this.track, S = T.S, N = S.length;
     const mk = () => ({ p: [], n: [], c: [] });
     const th = T.theme, glow = mk();
-    const d = mk(), glass = mk(), roof = mk(), spinDecor = T.spins.map(mk), tube = T.spins.map(mk), drum = T.rollers.map(mk);
+    const d = mk(), glass = mk(), roof = mk(), wat = mk(), spinDecor = T.spins.map(mk), tube = T.spins.map(mk), drum = T.rollers.map(mk);
     const addTo = (dst, name, m, col) => GL.addPrim(dst, name, m, col);
     const add = (name, m, col) => GL.addPrim(d, name, m, col);
     const edge = (p, lat) => [p.x + p.tz * lat, p.y + T.prof(p, lat, p.bank), p.z - p.tx * lat];
@@ -1172,7 +1172,7 @@ class World {
     const waterfall = (p, sg, wide = 3.2, drop = 170) => {
       const icy = TK === 'snow', blue = icy ? '#d9f4ff' : '#9fdcff';
       const [x0, y0, z0] = edge(p, sg * (p.w + 1.6)), [x1, y1, z1] = edge(p, sg * (p.E + .2)), ox = p.tz * sg, oz = -p.tx * sg;
-      span(d, [x0, y0 + .08, z0], [x1, y1 + .08, z1], 0, .1, wide, icy ? '#bfe6ff' : '#3aa8f0');                                       // the stream across the verge
+      span(icy ? d : wat, [x0, y0 + .08, z0], [x1, y1 + .08, z1], 0, .1, wide, icy ? '#bfe6ff' : '#2a86c0');                                       // the stream across the verge
       for (let j = 0; j < 4; j++) add('lowsphere', M4.TRS(x0 + p.tx * (j - 1.5) * 1.3, y0 + .5, z0 + p.tz * (j - 1.5) * 1.3, j, 1.1, .8, 1), ['#8a8f98', '#7a7f88'][j % 2]);
       const fx = x1 + ox * .7, fz = z1 + oz * .7, yaw = Math.atan2(ox, oz);
       addTo(veil, 'box', M4.TRS(fx, y1 - drop / 2, fz, yaw, wide * 1.1, drop, .5), blue);
@@ -1239,16 +1239,24 @@ class World {
             this.addStatic(x, z, .75 * s, y - 2, y + 8);
           } else if (r < .22 && TK !== 'desert') { // a bush
             const [x, y, z] = edge(a, sg * (a.w + 2.2 + hash2(i, 31) * 2.6)), s = .6 + hash2(i, 32) * .6, c = TK === 'snow' ? '#f4f8fc' : th.tree[i % 3];
-            add('lowsphere', M4.TRS(x, y + .6 * s, z, i, 1.5 * s, 1.1 * s, 1.4 * s), c); add('lowsphere', M4.TRS(x + .9 * s, y + .45 * s, z + .4 * s, i, 1 * s, .8 * s, 1 * s), TK === 'snow' ? '#e3ecf5' : th.tree[(i + 1) % 3]);
-            if (TK === 'farm' || TK === 'falls' || TK === 'sky') for (let j = 0; j < 4; j++) add('box', M4.TRS(x + (hash2(i, j) - .5) * 2 * s, y + 1.1 * s, z + (hash2(j, i) - .5) * 2 * s, j, .3, .3, .3), ['#ff5fa2', '#ffd23a', '#ffffff', '#b665ff'][(i + j) % 4]);
+            const cT = hexRGB(c).map(v => Math.min(1, v * 1.12)), cB = hexRGB(c).map(v => v * .45);
+            Nature.blob(d, x, y + .7 * s, z, 1.5 * s, 1.05 * s, 1.4 * s, i * 1.7, cT, cB, .32);
+            Nature.blob(d, x + .9 * s, y + .5 * s, z + .45 * s, 1.0 * s, .75 * s, 1.0 * s, i * 2.9 + 3, hexRGB(TK === 'snow' ? '#e3ecf5' : th.tree[(i + 1) % 3]).map(v => Math.min(1, v * 1.1)), cB, .3);
+            if (TK === 'farm' || TK === 'falls' || TK === 'sky') for (let j = 0; j < 7; j++) { const a2 = hash2(i, j) * 6.28, rr = (.6 + hash2(j, i) * .6) * s;   // little blossoms dotted over it
+              add('pebble', M4.TRS(x + Math.cos(a2) * rr, y + (1.1 + hash2(i, j + 9) * .5) * s, z + Math.sin(a2) * rr, 0, .2, .14, .2), ['#ff7fb6', '#ffe36a', '#ffffff', '#c58cff'][(i + j) % 4]); }
           } else if (r < .3) { // a little patch of flowers (or pebbles where nothing grows)
             const [x, y, z] = edge(a, sg * (a.w + 1.8 + hash2(i, 33) * 3)), barren = TK === 'desert' || TK === 'snow' || TK === 'neon';
-            for (let j = 0; j < 7; j++) { const px = x + (hash2(i, j + 40) - .5) * 3, pz = z + (hash2(j + 40, i) - .5) * 3;
-              if (barren) add('box', M4.TRS(px, y + .12, pz, j, .4, .25, .35), TK === 'snow' ? '#dfe8f2' : '#b9774a');
-              else { add('box', M4.TRS(px, y + .3, pz, 0, .06, .6, .06), '#3f7a30'); add('box', M4.TRS(px, y + .65, pz, j, .34, .18, .34), ['#ff5fa2', '#ffd23a', '#ffffff', '#b665ff', '#ff8a1f'][(i + j) % 5]); } }
+            for (let j = 0; j < (barren ? 6 : 11); j++) { const px = x + (hash2(i, j + 40) - .5) * 3, pz = z + (hash2(j + 40, i) - .5) * 3;
+              if (barren) { const pc = hexRGB(TK === 'snow' ? '#dfe8f2' : '#b9774a'), ps = .18 + hash2(j, i + 7) * .2; Nature.blob(d, px, y + ps * .4, pz, ps * 1.2, ps * .7, ps, i * 3 + j, pc.map(v => Math.min(1, v * 1.1)), pc.map(v => v * .6), .35); }
+              else { const h = .45 + hash2(i, j + 60) * .4, pc = ['#ff6fa8', '#ffd84a', '#ffffff', '#b98cff', '#ff9a3c'][(i + j) % 5];
+                add('stem', M4.TRS(px, y + h / 2, pz, 0, .035, h, .035), '#3f7a30');
+                add('disc', M4.TRS(px, y + h, pz, j, .3, .05, .3), pc);                     // the petals, open flat
+                add('pebble', M4.TRS(px, y + h + .03, pz, 0, .1, .07, .1), pc === '#ffd84a' ? '#a0521c' : '#ffd23a'); } }
           } else if (r < .34) { // a mossy rock
             const [x, y, z] = edge(a, sg * (a.w + 2.4 + hash2(i, 34) * 2)), s = .5 + hash2(i, 35) * .7;
-            add('lowsphere', M4.TRS(x, y + .5 * s, z, i, 1.4 * s, 1 * s, 1.2 * s), TK === 'desert' ? '#c98a5a' : '#8a8f98'); if (TK !== 'desert' && TK !== 'snow') add('lowsphere', M4.TRS(x, y + .95 * s, z, i, 1 * s, .3 * s, .9 * s), th.grass[1]);
+            const rc = hexRGB(TK === 'desert' ? '#c98a5a' : '#8f939b'), moss = TK !== 'desert' && TK !== 'snow';
+            Nature.blob(d, x, y + .45 * s, z, 1.4 * s, 1.0 * s, 1.2 * s, i * 1.3, moss ? hexRGB(th.grass[1]).map(v => v * .85) : rc.map(v => Math.min(1, v * 1.15)), rc.map(v => v * .55), .38);
+            Nature.blob(d, x + .9 * s, y + .25 * s, z - .3 * s, .7 * s, .5 * s, .6 * s, i * 2.1 + 5, rc.map(v => Math.min(1, v * 1.1)), rc.map(v => v * .5), .4);
             this.addStatic(x, z, 1.1 * s, y - 2, y + 2);
           }
           if (i % 22 === (sg > 0 ? 3 : 14) && hash2(i, sg * 17) < .8) prop(a, sg, i);
@@ -1257,7 +1265,8 @@ class World {
           const plain = !a.gap && sp < 0 && !a.pipe && !a.tunnel && !a.street && !a.yard && !a.pin && a.roller < 0 && a.db < 0 && !a.bouncy && a.train < 0 && !(a.ledge && sg === a.ledge);
           if (plain && TK !== 'snow' && TK !== 'neon' && hash2(i * 2.3, sg * 5) < .45) { // a tuft of grass
             const [x, y, z] = edge(a, sg * (a.w + .8 + hash2(i, sg * 21) * (a.E - a.w - 1.4))), c = TK === 'desert' ? '#b99a5a' : shade(th.grass[1], .78);
-            for (let k = 0; k < 3; k++) add('cone', M4.chain(M4.T(x + (k - 1) * .25, y + .3, z + hash2(k, i) * .3), M4.RZ((k - 1) * .35), M4.S(.22, .7 + hash2(i, k) * .3, .22)), c);
+            for (let k = 0; k < 8; k++) { const a2 = hash2(k, i) * 6.28, h = .5 + hash2(i, k) * .55, lean = .15 + hash2(k + 3, i) * .45;   // a clump of fine blades, splayed out
+              add('blade', M4.chain(M4.T(x + Math.cos(a2) * .18, y + h * .45, z + Math.sin(a2) * .18), M4.RY(-a2), M4.RZ(lean), M4.S(.07, h, .07)), k % 3 ? c : shade(c, 1.25)); }
           }
           if (plain && i % 30 === (sg > 0 ? 0 : 15) && i > 10 && i < N - 10 && Math.abs(a.bank) < .12) { // a lamp post, its arm reaching over the road
             const [x, y, z] = edge(a, sg * (a.E - .9)), ox = -a.tz * sg, oz = a.tx * sg, neon = TK === 'neon';
@@ -1832,7 +1841,7 @@ class World {
       } else if (kind === 5) { // ruins: broken columns in a ring
         for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28, h2 = u * (2 + H(i, k + 70) * 5); add('cyl', M4.TRS(x + Math.cos(a) * u * 4, y + h2 / 2, z + Math.sin(a) * u * 4, 0, u * .9, h2, u * .9), '#e6dfd0'); }
       } else if (kind === 6) { // a pond
-        add('cyl', M4.TRS(x + sz * .2, y + .8, z, 0, sz * .7, .3, sz * .55), '#3aa8f0');
+        addTo(wat, 'cyl', M4.TRS(x + sz * .2, y + .8, z, 0, sz * .7, .3, sz * .55), '#2a86c0');
       }
       // a waterfall off the edge, with spray at the top and a misty ribbon fading into the clouds
       if (H(i, 80) < .65) {
@@ -1840,7 +1849,7 @@ class World {
         addTo(glow, 'box', M4.TRS(wx, y - wl / 2, wz, yaw, ww, wl, 1.4), '#d9f1ff');
         addTo(glow, 'box', M4.TRS(wx + Math.cos(wa) * .5, y - wl / 2 + 10, wz + Math.sin(wa) * .5, yaw, ww * .55, wl - 20, 1.5), '#ffffff');
         for (let k = 0; k < 3; k++) addTo(glow, 'box', M4.TRS(wx + Math.cos(wa) * (1 + k), y - 20 - k * 30, wz + Math.sin(wa) * (1 + k), yaw, ww * (1.2 + k * .4), 26, 2 + k), '#eef8ff');
-        add('cyl', M4.TRS(x + Math.cos(wa) * sz * .5, y + .9, z + Math.sin(wa) * sz * .5, -wa, sz * .95, .3, ww), '#3aa8f0');
+        addTo(wat, 'cyl', M4.TRS(x + Math.cos(wa) * sz * .5, y + .9, z + Math.sin(wa) * sz * .5, -wa, sz * .95, .3, ww), '#2a86c0');
         for (let k = 0; k < 3; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(wx + Math.cos(wa) * 2, y - 3 + k * 1.2, wz + Math.sin(wa) * 2, 0, ww * (.5 + k * .15), ww * .3, ww * .45), '#ffffff');
       }
       // little rocks floating round it
@@ -1864,6 +1873,26 @@ class World {
         if (![-6, -3, 0, 3, 6].every(o => okAt(i + o)) || T.noBuildS(p.s) || used.some(u => Math.abs(u - i) < 45)) continue;
         const [bx, , bz] = edge(p, sg * (p.E + 14)), inf = T.info(bx, bz); if (inf && inf.al < inf.p.E + 4) continue;   // another bit of road just over the edge
         waterfall(p, sg, TK === 'falls' ? 4.6 : 3.4); used.push(i);
+      }
+    }
+    // ---- sponsor boards: big trackside billboards for local businesses (all totally legal), facing the oncoming cars
+    this.adBoards = [];
+    if (typeof Ads !== 'undefined' && TK !== 'neon') {
+      const okB = i => { const q = S[i]; return q && !q.gap && !q.pipe && !q.pin && q.train < 0 && q.db < 0 && q.spin < 0 && q.roller < 0 && !q.tunnel && !q.bouncy && !q.updraft && !q.ledge && Math.abs(q.bank) < .15; };
+      let last = -999, k = 0;
+      for (let i = 40; i < N - 40 && this.adBoards.length < 14; i += 3) {
+        const p = S[i]; if (i - last < 34 || !okB(i - 4) || !okB(i) || !okB(i + 4) || T.noBuildS(p.s)) continue;
+        const sg = (k % 2 ? 1 : -1) * (hash2(i, 61) < .5 ? 1 : -1), [x, y, z] = edge(p, sg * (p.E + 7.5));
+        if (nearRail(x, z, 6)) continue;
+        const inf = T.info(x, z); if (inf && inf.al < inf.p.E + 5) continue;
+        const fx0 = -sg * p.tz - p.tx * .7, fz0 = sg * p.tx - p.tz * .7, fl = Math.hypot(fx0, fz0), fx = fx0 / fl, fz = fz0 / fl, yaw = Math.atan2(fx, fz);
+        const BW = 9, BH = 4.5, cy = y + 3.2 + BH / 2;
+        for (const o of [-BW * .32, BW * .32]) { const px = x + fz * o, pz = z - fx * o; add('box', M4.TRS(px - fx * .35, (cy + y - 6) / 2, pz - fz * .35, yaw, .35, cy - y + 6, .35), '#4a4f5a'); }   // two legs, sunk into the ground
+        add('box', M4.TRS(x - fx * .2, cy, z - fz * .2, yaw, BW + .5, BH + .5, .3), '#2a2d33');                     // the frame and back
+        add('box', M4.TRS(x - fx * .2, cy + BH / 2 + .45, z - fz * .2, yaw, BW + .3, .18, .9), '#3a3f4a');           // a little lamp rail on top
+        for (const o of [-BW * .3, 0, BW * .3]) addTo(glow, 'box', M4.TRS(x + fz * o + fx * .3, cy + BH / 2 + .38, z - fx * o + fz * .3, yaw, .7, .14, .3), '#fff3c8');
+        this.adBoards.push({ m: M4.chain(M4.T(x - fx * .03, cy, z - fz * .03), M4.RY(yaw), M4.S(BW, BH, 1)), ad: (k * 5 + i) % Ads.count });
+        last = i; k++;
       }
     }
     // ---- themed set pieces
@@ -1893,7 +1922,7 @@ class World {
         const c = S[Math.round(i + (e - i) * f)], side = c.ledge, top = c.y + 38, ox = -c.tz * side, oz = c.tx * side, wide = c.E * 2 + 8;
         const [mx, my, mz] = edge(c, 0), [lx, ly, lz] = edge(c, side * (c.E + 2));
         // the overhang the water spills off, with the stream running out along it
-        add('box', M4.TRS(lx + ox * 4, top + 2, lz + oz * 4, c.ang, 14, 5, 12), CLIFF[1]); add('box', M4.TRS(lx + ox * 3, top + 4.6, lz + oz * 3, c.ang, 10, .4, 6), '#3aa8f0');
+        add('box', M4.TRS(lx + ox * 4, top + 2, lz + oz * 4, c.ang, 14, 5, 12), CLIFF[1]); addTo(wat, 'box', M4.TRS(lx + ox * 3, top + 4.6, lz + oz * 3, c.ang, 10, .4, 6), '#2a86c0');
         add('lowsphere', M4.TRS(lx + ox * 9, top - .5, lz + oz * 9, i, 4, 3, 6), CLIFF[3]);
         addTo(veil, 'box', M4.TRS(mx, (top + 4 + deep) / 2, mz, c.ang, wide, top + 4 - deep, 4.5), '#a9e2ff');
         for (const o of [-.3, 0, .3]) addTo(veil, 'box', M4.TRS(mx + c.tz * o * wide, (top + deep) / 2, mz - c.tx * o * wide, c.ang, 2.2, top - deep, 4.7), '#ffffff');
@@ -1955,7 +1984,7 @@ class World {
       }
       // the mega waterfall: a river across the cliff top pouring over the face beside the drop, all the way down into the clouds
       const wp = S[lip], [fx, , fz] = edge(wp, sg * (wp.E + 9.4)), ox = -wp.tz * sg, oz = wp.tx * sg, yaw = Math.atan2(ox, oz), drop = top - deep - 20, W2 = 22;
-      { const [rx, , rz] = edge(wp, sg * (wp.E + 57)); span(d, [rx, top + 1.4, rz], [fx, top + 1.4, fz], 0, .3, W2, '#3aa8f0'); }
+      { const [rx, , rz] = edge(wp, sg * (wp.E + 57)); span(wat, [rx, top + 1.4, rz], [fx, top + 1.4, fz], 0, .3, W2, '#2a86c0'); }
       addTo(veil, 'box', M4.TRS(fx, top - drop / 2, fz, yaw, W2, drop, 1), '#a9e2ff');
       for (const [o, w3] of [[-6, 3], [0, 5], [6.5, 3.5]]) addTo(veil, 'box', M4.TRS(fx + wp.tx * o + ox * .4, top - drop / 2, fz + wp.tz * o + oz * .4, yaw, w3, drop, 1), '#ffffff');
       for (let k = 0; k < 6; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(fx + ox * (6 + k * 2) + wp.tx * (hash2(k, 5) - .5) * 30, top - 40 - k * 45, fz + oz * (6 + k * 2) + wp.tz * (hash2(k, 5) - .5) * 30, k, 26 + k * 4, 9, 22 + k * 3), '#ffffff');
@@ -1973,6 +2002,7 @@ class World {
       for (let k = 0; k < 4; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1.5) * s2 * .6, y + (k % 2 ? s2 * .18 : 0), z + hash2(i, k + 3) * 5, 0, s2 * (1.1 + hash2(i, k) * .4), s2 * .55, s2 * .9), '#ffffff');
     }
     this.meshes.decor = GL.upload(d);
+    this.meshes.wat = GL.upload(wat);
     this.meshes.glow = GL.upload(glow);
     this.meshes.glass = GL.upload(glass);
     this.meshes.roof = GL.upload(roof);
@@ -2175,6 +2205,7 @@ class World {
     GL.draw(m.road, I, [1, 1, 1], 1, 0, GL.MAT.ROAD);
     GL.draw(m.ground, I, [1, 1, 1], 1, 0, GL.MAT.GROUND);
     GL.draw(m.decor, I, [1, 1, 1], 1, 0, GL.MAT.PLAIN);
+    if (m.wat && m.wat.count) GL.draw(m.wat, I, [1, 1, 1], .88, .04, GL.MAT.GLOSS, false);   // water: glossy, picks up the sky
     if (m.glow.count) GL.draw(m.glow, I, [1, 1, 1], 1, .85, GL.MAT.PLAIN);
     const T = this.track;
     for (const w of this.water) GL.draw('box', M4.TRS(w.x, w.y, w.z, w.ang, w.w, .4, w.l), '#3aa8f0', .85, .15 + .05 * Math.sin(t * 2), GL.MAT.GLOSS, false);
@@ -2199,6 +2230,7 @@ class World {
       for (let j = 0; j < 6; j++) GL.draw('sphere', M4.mul(R, M4.TRS(Math.cos(j * 2.1) * BOULDER_R * .8, Math.sin(j * 1.3) * BOULDER_R * .7, Math.sin(j * 2.1) * BOULDER_R * .75, 0, 2.4, 1.6, 2.2)), j % 2 ? '#7a7469' : '#a39d92', 1, 0, 4);
     }
     if (this.stands) this.drawStands(t);
+    for (const b of this.adBoards || []) if (Ads.uv[b.ad]) GL.sprite(b.m, Ads.uv[b.ad]);
     this.drawFeatures(t);
     GL.draw(m.clouds, I, [1, 1, 1], 1, .55, GL.MAT.PLAIN, false);
     if (m.veil && m.veil.count) GL.draw(m.veil, I, [1, 1, 1], .55, .75, GL.MAT.PLAIN, false);

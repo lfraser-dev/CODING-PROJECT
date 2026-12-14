@@ -459,6 +459,13 @@ function drawCar(car, world) {
   car.swayM = bodySway(car);
   const base = M4.mul(wheelBase, car.swayM);      // the body leans on its springs; the wheels stay planted
   if (car === G.follow && G.fpMode === 'car') { drawCrew(car, wheelBase); return; }   // in the driver's seat: just the cockpit, not the shell around your head
+  if (Ads.blob && world) { // a soft contact shadow, so the car sits on the road instead of hovering over it
+    const g = world.groundAt(car.pos[0], car.pos[2], car.pos[1]), hgt = car.pos[1] - g;
+    if (isFinite(g) && hgt < 4) {
+      const fw = qrot(car.q, [0, 0, 1]), yaw = Math.atan2(fw[0], fw[2]), k = Math.max(0, 1 - Math.max(0, hgt - .9) / 3);
+      GL.sprite(M4.chain(M4.T(car.pos[0], g + .04, car.pos[2]), M4.RY(yaw), M4.RX(-Math.PI / 2), M4.S(2.9 * (1 + (1 - k) * .4), 5.6 * (1 + (1 - k) * .3), 1)), Ads.blob, 1, .62 * k);
+    }
+  }
   const style = car.style || 0, M = MODELS[style] || MODELS[0], mesh = carModel(car);
   const paint = car.paint || car.color, acc = car.accent || '#ffffff', gold = paint === '#ffd23b', brake = car.throttle < 0;
   GL.draw(mesh.paint, base, paint, 1, gold ? .25 : 0, GL.MAT.CAR);
