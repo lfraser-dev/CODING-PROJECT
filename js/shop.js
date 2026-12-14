@@ -78,8 +78,9 @@ const Shop = (() => {
     const car = makeCar(0, 'YOU', COLORS[0], true, 'normal');
     Object.assign(car, { style: data.car, paint: data.paint, hat: data.hat, skin: SKINS[data.skin], rim: data.rim, livery: data.livery, spoiler: data.spoiler, aero: data.aero, hood: data.hood, roof: data.roof, exhaust: data.exhaust, accent: data.accent, owner: 'me', local: true, remote: false });
     resetCar(car, s.x, s.z, s.ang + .6, G.world); Weap.arm(car);
-    car.comp = [.3, .3, .3, .3]; car.contact = [true, true, true, true];
-    const g = G.world.groundAt(s.x, s.z); car.pos[1] = g + .45;
+    // let it settle onto its springs for a moment, just like on the track, so it sits on the floor (not in it)
+    for (let k = 0; k < 360; k++) { stepCar(car, { throttle: 0, steer: 0 }, G.world, 1 / 240, 0); car.vel = [0, car.vel[1], 0]; car.w = [0, car.w[1] * 0, 0]; }
+    car.vel = [0, 0, 0]; car.sway = null;
     car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
     G.preview = car;
   }

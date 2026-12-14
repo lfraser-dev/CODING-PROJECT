@@ -392,7 +392,13 @@ function aiDrive(car, world, t, dt) {
       if (ai.mood === 'aggro' && fwd > 3 && fwd < 20 && Math.abs(side) < 5.5 && fwd < pd) { prey = o; pd = fwd; }
       if (ai.mood === 'careful' && fwd > -2 && fwd < 12 && Math.abs(side) < 3.2) { tx += -fz * (side > 0 ? -3 : 3); tz += fx * (side > 0 ? -3 : 3); }   // give them room
     }
-    if (prey) { const k = .65, px = prey.x + prey.vel[0] * .25, pz = prey.z + prey.vel[2] * .25; tx += (px - tx) * k; tz += (pz - tz) * k; }   // go for them
+    if (prey) { // go for them, but as a shoulder-barge: closing in fast, aim alongside rather than into their back
+      const fxp = Math.sin(h), fzp = Math.cos(h), closing = (car.vel[0] - prey.vel[0]) * fxp + (car.vel[2] - prey.vel[2]) * fzp;
+      const side = ((prey.x - car.x) * fzp - (prey.z - car.z) * fxp) >= 0 ? 1 : -1, off = closing > 5 ? 3.2 : 1.2;
+      const px = prey.x + prey.vel[0] * .25 - fzp * side * off, pz = prey.z + prey.vel[2] * .25 + fxp * side * off, k = .6;
+      tx += (px - tx) * k; tz += (pz - tz) * k;
+      if (closing > 9 && Math.hypot(prey.x - car.x, prey.z - car.z) < 9) ai.brakeT = Math.max(ai.brakeT || 0, .15);   // ease off rather than plough into them
+    }
   }
   dx = tx - car.x; dz = tz - car.z;
   const diff = wrapA(Math.atan2(dx, dz) - h);

@@ -26,7 +26,7 @@ const THEMES = {
   farm: { grass: ['#74a850', '#83b45b'], lip: '#5f8f42', tree: ['#356f3a', '#427f43', '#2c6334'], trees: ['round', 'round', 'poplar'], prop: 'farm' },
   air: { grass: ['#5a9e48', '#68aa52'], lip: '#4c843c', tree: ['#2c6b3a', '#377a43', '#468a4c'], trees: ['pine', 'round', 'poplar'], prop: 'flags', sky: ['#2c7ad6', '#d2ecff'] },
   rail: { grass: ['#7aa65a', '#83af62'], lip: '#6a9450', dirt: ['#6b5a4a', '#4b3f33'], trees: ['pine', 'round'], prop: 'signals' },
-  neon: { trees: ['round'], prop: 'neon' },
+  neon: { night: 1, sky: ['#070424', '#34186a'], sun: [.62, .58, .95], grass: ['#1a1636', '#211c42'], lip: '#2c2558', dirt: ['#2c2840', '#1d1a30'], tree: ['#2a1f5a', '#33246a', '#1f6a7a'], trunk: '#2a2440', trees: ['round'], prop: 'neon', rail: '#33e6ff' },
   wind: { grass: ['#86ad58', '#93b862'], lip: '#6f9447', tree: ['#4f8238', '#5c8f3f', '#436f31'], trees: ['poplar', 'round'], prop: 'windmills' },
 };
 const TRACKS = [
@@ -87,7 +87,7 @@ const TRACKS = [
     sections: [['street', .24, .44], ['yard', .57, .65], ['train', .8, 0]],
   },
   {
-    name: 'Pinball Palace', theme: 'neon', desc: 'You are the ball. Four giant neon pinball tables: dodge the steel balls rolling down at you, spin the spinners, get batted by the flippers, then drop off the end onto giant bumpers that bounce you across the gap',
+    name: 'Pinball Palace', theme: 'neon', desc: 'Midnight in a giant pinball machine, and you are the ball. Four glowing tables of pop bumpers, slingshots, drop targets and flippers, steel balls rolling down at you, then giant bumpers that bounce you across the gaps between tables.',
     pts: [[0,0,30,16],[0,90,30,16],[20,180,28,17],[80,250,26,18],[170,270,24,18],[250,240,22,18],[290,170,20,17],[280,90,18,17],[330,30,16,17],
       [410,20,14,18],[470,70,12,18],[480,160,10,18],[440,240,8,17],[470,320,6,16],[550,340,4,16]],
     jumps: [],

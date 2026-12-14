@@ -395,6 +395,7 @@ class World {
       for (let k = c0; k < circ.length; k++) { const c = circ[k]; circ[k] = [c[0], c[1], c[2], p.by - 1, p.by + c[3], c[4]]; }
     }
     for (const b of this.popBumpers || []) if (Math.abs(b.x - x) < 8 && Math.abs(b.z - z) < 8) circ.push([b.x, b.z, b.r, b.y - 1, b.y + 3, b]);
+    for (const b of this.slings || []) if (Math.abs(b.x - x) < 8 && Math.abs(b.z - z) < 8) circ.push([b.x, b.z, b.r, b.y - 1, b.y + 3, b]);
     const c0 = Math.floor(x / CELL), r0 = Math.floor(z / CELL);
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       const list = this.statics.get(c0 + dc + (r0 + dr) * 4096); if (!list) continue;
@@ -599,6 +600,7 @@ class World {
   }
   interact(car, t, dt, fx) {
     car.cd = car.cd || {};
+    if (this.drops && this.drops.length) for (const d of this.drops) if (Math.abs(car.x - d.x) < 2.6 && Math.abs(car.z - d.z) < 2.6 && Math.abs(car.y - d.y) < 3 && gameClock() - d.hitT > 5) { d.hitT = gameClock(); if (fx) fx('drop', d); }
     if (car.grab) { // held by a claw: it does the driving now
       const p = this.pieces.find(q => q.id === car.grab.id), g = car.grab, u = t - g.t0;
       if (!p) { car.grab = null; }
@@ -673,7 +675,7 @@ class World {
         const b = this.chains[F.G][F.k]; b.hitT = gameClock();
         fx && fx('bumper', { x: b.x, y: b.y, z: b.z }, car);
         this.hop(car, t, F.G, F.k + 1);
-      } else if (el > F.Tf + .35 || (el > .3 && car.contacts)) car.fly = null;
+      } else if (el > F.Tf + .35 || (el > .3 && car.contacts)) { car.fly = null; car.landT = t; }
       else {
         car.vel = ideal;
         const want = [F.x0 + F.vx * el, F.y0 + F.vy * el - .5 * F.g * el * el, F.z0 + F.vz * el], k = Math.min(1, 8 * dt);
@@ -1033,7 +1035,12 @@ class World {
         const mixc = (c1, c2, f, j) => [0, 1, 2].map(n => (c1[n] + (c2[n] - c1[n]) * f) * (1 + (hk - .5) * j));   // smooth patches with a little grain, not a checkerboard
         if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : mixc(g1, g2, nz, .06);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
+        else if (al > w - 1.4 && a.pin) col = (Math.floor(s / 3) % 2) ? H('#c9d0db') : H('#6b7280');   // chrome kerbs on the tables
         else if (al > w - 1.4) col = sp >= 0 ? ((Math.floor(s / 4) % 2) ? tube1 : tube2) : a.bankMul > 1 ? ((Math.floor(s / 4) % 2) ? blue : white) : (Math.floor(s / 4) % 2) ? red : white;
+        else if (a.pin) { // lacquered playfield: deep navy in long panels, with cyan inlane lines
+          if (Math.abs(al - w * .56) < .22) col = H('#33e6ff');
+          else col = Math.floor(s / 16) % 2 ? H('#17114a') : H('#120d3a');
+        }
         else if (a.surf === 'ice') col = hk < .6 ? ice1 : ice2;
         else if (a.surf === 'sand') col = hk < .5 ? sand1 : sand2;
         else if (al > w - 2.3 && al < w - 1.8) col = white;
@@ -1041,7 +1048,6 @@ class World {
         else if (Math.abs(s - 8) < 1) col = white;
         else if (a.kick) col = (Math.floor(s / 2) % 2) ? yel : blk;
         else if (a.bouncy) col = bc[(Math.floor(s / 4) + Math.floor((lat + 40) / 5)) % 4];
-        else if (a.pin) col = (Math.floor(s / 6) + Math.floor((lat + 90) / 6)) % 2 ? H('#2a1f5a') : H('#3a2a78');
         else col = mixc(asphalt, asphalt, 0, .05 + .04 * nz);
         if (a.pipe && al < w && Math.floor(s / 10) % 2 && al > w * .3 && al < w * .34) col = H('#ff3b4f');
         quad(al > w || a.surf ? Gd : R, A0, B0, B1, A1, col, [0, 1, 0]);
@@ -1647,7 +1653,7 @@ class World {
     }
     // ---- pinball tables: pop bumpers, flippers, giant steel balls, spinner gates and a backbox light show on each table,
     //      and between tables a bridge of giant bumpers on springs that bounce you from one to the next across the gap
-    this.popBumpers = []; this.flippers = []; this.chains = []; this.steel = []; this.spinners = []; this.backboxes = []; this.tables = [];
+    this.popBumpers = []; this.flippers = []; this.chains = []; this.steel = []; this.spinners = []; this.backboxes = []; this.tables = []; this.pinArt = []; this.slings = []; this.drops = [];
     const deepP = T.minY - 190;
     const isTab = i => S[i] && S[i].pin && !S[i].gap;
     for (let i = 0; i < N; i++) if (isTab(i) && !isTab(i - 1)) {
@@ -1655,7 +1661,10 @@ class World {
       const gapAfter = S[e + 1] && S[e + 1].pinGap >= 0, end = e - 14, len = end - i, tn = this.tables.length;
       this.tables.push({ a: i, e, end });
       const at = (f, lat) => { const p = S[Math.round(i + len * f)]; return [p, ...edge(p, lat * p.w)]; };
-      [[.14, -.38], [.24, .3], [.4, -.05], [.56, .36], [.66, -.32], [.82, .1]].forEach(([f, lt]) => { const [p, x, y, z] = at(f, lt); this.popBumpers.push({ x, y, z, r: 2.8, hitT: -9, perm: false, ph: f * 9 }); });
+      [[.14, -.38], [.24, .3], [.4, -.05], [.56, .36], [.66, -.32], [.82, .1]].forEach(([f, lt], bi) => { const [p, x, y, z] = at(f, lt); this.popBumpers.push({ x, y, z, r: 2.8, hitT: -9, perm: false, ph: f * 9 });
+        const rc = ['#ff3ccf', '#33e6ff', '#ffd23a'][bi % 3];   // a glowing ring printed round each bumper
+        for (let k = 0; k < 28; k++) { const a2 = k / 28 * Math.PI * 2; addTo(glow, 'box', M4.chain(M4.T(x + Math.cos(a2) * 5.2, y + .05, z + Math.sin(a2) * 5.2), M4.RY(-a2), M4.S(.32, .05, 1.22)), rc); }
+        add('cyl', M4.TRS(x, y + .02, z, 0, 9.6, .03, 9.6), '#241a6a'); });
       const fp = S[e - 10];
       for (const side of [-1, 1]) {
         const [x, y, z] = edge(fp, side * fp.w * .72);
@@ -1665,6 +1674,45 @@ class World {
       for (let k = i; k <= e; k += 2) for (const sg of [-1, 1]) {     // neon strips down both edges of the table
         const q = S[k], [x, y, z] = edge(q, sg * (q.E - .4));
         addTo(glow, 'box', M4.TRS(x, y + .35, z, q.ang, .35, .5, 2.1), (k >> 1) % 6 < 3 ? '#ff3ccf' : '#33e6ff');
+      }
+      { // ---- the rest of a real machine: inserts, rollover lanes, slingshots, drop targets, wire ramps and the backglass
+        const PC = ['#ff3ccf', '#33e6ff', '#ffd23a', '#3ddc84', '#ff8a1f'];
+        for (let k = i + 10; k < end - 6; k += 6) { // glowing arrow inserts up the middle, and round lamps either side
+          const q = S[k], [x, y, z] = edge(q, 0), c = PC[((k - i) / 6 | 0) % 5];
+          for (const sg of [-1, 1]) addTo(glow, 'box', M4.chain(M4.T(x + q.tz * sg * .55 - q.tx * .2, y + .05, z - q.tx * sg * .55 - q.tz * .2), M4.RY(q.ang + sg * .6), M4.S(.35, .06, 1.7)), c);
+          if (((k - i) / 6 | 0) % 2 === 0) for (const sg of [-1, 1]) { const [lx, ly, lz] = edge(q, sg * q.w * .34); addTo(glow, 'disc', M4.TRS(lx, ly + .04, lz, 0, 1.3, .06, 1.3), PC[(((k - i) / 6 | 0) + (sg > 0 ? 2 : 0)) % 5]); add('disc', M4.TRS(lx, ly + .02, lz, 0, 1.7, .04, 1.7), '#c9d0db'); }
+        }
+        { // rollover lanes at the top: chrome lane posts with lit tops, a lamp in each lane
+          const q = S[i + 12];
+          if (!(S[i - 1] && S[i - 1].gap)) for (const f of [-.66, -.22, .22, .66]) { const [x, y, z] = edge(q, f * q.w); /* not where you land off a bumper bridge */ add('cyl', M4.TRS(x, y + .9, z, 0, .55, 1.8, .55), '#c9d0db'); addTo(glow, 'sphere', M4.TRS(x, y + 1.95, z, 0, .6, .6, .6), '#fff3c8'); this.addStatic(x, z, .45, y - 2, y + 2.4); }
+          for (const f of [-.88, -.44, 0, .44, .88]) { const [x, y, z] = edge(q, f * q.w); addTo(glow, 'disc', M4.TRS(x, y + .05, z, 0, 1.6, .06, 1.6), PC[Math.round((f + 1) * 2.3) % 5]); }
+        }
+        { // slingshots just up from the flippers: white kickers with glowing rubber faces
+          const q = S[e - 18];
+          for (const sg of [-1, 1]) {
+            const [x, y, z] = edge(q, sg * (q.E - 1.9)), M = M4.chain(M4.T(x, y, z), M4.RY(q.ang));   // right up against the wall: nothing gets stuck behind it
+            add('box', M4.mul(M, M4.TRS(0, .9, 0, sg * .35, 2.6, 1.8, 7)), '#e9ecf1');
+            addTo(glow, 'box', M4.mul(M, M4.TRS(-sg * 1.35, 1.0, 0, sg * .35, .3, 1.3, 6.4)), PC[(tn + 2) % 5]);
+            for (const o of [-2, 2]) { const [px, py, pz] = edge(S[e - 18 + o], sg * (q.E - 1.9)); add('cyl', M4.TRS(px, py + 1, pz, 0, .7, 2, .7), '#c9d0db'); }
+            this.slings.push({ x, y, z, r: 2.4, hitT: -9, perm: true });   // it kicks you back into play, like the real thing
+          }
+        }
+        { // a bank of drop targets along one side
+          const sg = tn % 2 ? -1 : 1;
+          for (let t = 0; t < 5; t++) { const q = S[Math.round(i + len * .3) + t * 2], [x, y, z] = edge(q, sg * q.w * .9);   // drawn live: they drop when driven over
+            add('box', M4.TRS(x, y + .03, z, q.ang, .9, .06, 2.1), '#2a2d33');
+            this.drops.push({ x, y, z, ang: q.ang, nx: -q.tz * sg, nz: q.tx * sg, c: PC[(t + tn) % 5], hitT: -99 }); }
+        }
+        { // a chrome wire ramp looping right over the table
+          const qa = S[Math.round(i + len * .58)], qb = S[Math.round(i + len * .78)], n = 28, pts = [];
+          for (let k = 0; k <= n; k++) { const u = k / n, q = S[Math.round(i + len * (.58 + .2 * u))], lat = (u * 2 - 1) * q.E * 1.05, [x, y, z] = edge(q, lat); pts.push([x, y + 2 + Math.sin(u * Math.PI) * 10, z]); }
+          for (const off of [-.8, .8]) for (let k = 0; k < n; k++) {
+            const A = pts[k], B = pts[k + 1], d = v3.sub(B, A), l = v3.len(d), mid = v3.mul(v3.add(A, B), .5), px = -qa.tx * off, pz = -qa.tz * off;
+            add('box', M4.chain(M4.T(mid[0] + px, mid[1], mid[2] + pz), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(.16, .16, l + .05)), '#dfe5ee');
+          }
+          for (let k = 2; k < n; k += 4) { const A = pts[k]; addTo(glow, 'box', M4.TRS(A[0], A[1] - .25, A[2], qa.ang, .2, .2, 1.8), PC[(k / 4 | 0) % 5]); }   // little lights along it
+          for (const k of [0, n]) { const A = pts[k]; add('cyl', M4.TRS(A[0], A[1] - 1.1, A[2], 0, .35, 2.4, .35), '#8a919c'); }
+        }
       }
       // two giant steel balls rolling down the outside lanes; the flippers lob them back up the table over your head
       for (const side of [-1, 1]) this.steel.push({ a: i + 4, b: e - 16, side, ph: side > 0 ? .5 : 0, r: 3.2, hitT: -9 });
@@ -1680,6 +1728,7 @@ class World {
         addTo(glow, 'box', M4.TRS(x - q.tx * 1.35, top + 1.6, z - q.tz * 1.35, yaw, 16, 2.4, .2), ['#ff3ccf', '#33e6ff', '#ffd23a', '#3ddc84'][tn % 4]);
         for (const lx of [-6, 6]) add('box', M4.TRS(x + q.tz * lx, (top - 18 + deepP) / 2, z - q.tx * lx, yaw, 1.6, top - 18 - deepP, 1.6), '#3a3f4a');
         this.backboxes.push({ x, y: top - 9, z, yaw, tx: q.tx, tz: q.tz, n: tn });
+        { const fx = -q.tx, fz = -q.tz, fy = Math.atan2(fx, fz); this.pinArt.push({ m: M4.chain(M4.T(x + fx * 1.15, top - 9, z + fz * 1.15), M4.RY(fy), M4.S(15.5, 7.75, 1)), ad: 8 }); }
       }
       if (!(S[i - 1] && S[i - 1].gap)) { // the gateway arch onto the first table
         const g = S[i + 4];
@@ -2147,6 +2196,11 @@ class World {
       const q = this.track.S[Math.round(tb.a + (tb.end - tb.a) * (.12 + k * .14))], on = ((t * 5 | 0) - k) % 6 === 0 || ((t * 5 | 0) - k - 1) % 6 === 0;
       for (const sg of [-1, 1]) GL.draw('box', M4.chain(M4.T(q.x + q.tz * sg * .9, q.y + .06, q.z - q.tx * sg * .9), M4.RY(q.ang - sg * .7), M4.S(.7, .06, 3)), on ? '#ffd23a' : '#4a2a6a', 1, on ? 1 : .2, 0, false);
     }
+    for (const d of this.drops || []) { // drop targets: snap down when hit, pop back up a few seconds later
+      const u = gameClock() - d.hitT, down = u < 4.6 ? 1 : u < 5 ? 1 - (u - 4.6) / .4 : 0, hgt = 2.6 * (1 - down * .96);
+      GL.draw('box', M4.TRS(d.x, d.y + hgt / 2, d.z, d.ang, .5, hgt, 1.7), '#1b1640', 1, 0, 4);
+      if (hgt > .3) GL.draw('box', M4.TRS(d.x + d.nx * .27, d.y + hgt * .55, d.z + d.nz * .27, d.ang, .06, hgt * .75, 1.4), d.c, 1, down ? .4 : .95, 0, false);
+    }
     for (const b of this.popBumpers || []) { // springy mushrooms that light up when hit
       const lit = Math.max(0, 1 - (gameClock() - b.hitT) * 3), pulse = .3 + .2 * Math.sin(t * 5 + b.ph);
       GL.draw('cyl', M4.TRS(b.x, b.y + .9, b.z, 0, b.r * 2, 1.8, b.r * 2), '#ffffff', 1, 0, 4);
@@ -2230,9 +2284,9 @@ class World {
       for (let j = 0; j < 6; j++) GL.draw('sphere', M4.mul(R, M4.TRS(Math.cos(j * 2.1) * BOULDER_R * .8, Math.sin(j * 1.3) * BOULDER_R * .7, Math.sin(j * 2.1) * BOULDER_R * .75, 0, 2.4, 1.6, 2.2)), j % 2 ? '#7a7469' : '#a39d92', 1, 0, 4);
     }
     if (this.stands) this.drawStands(t);
-    for (const b of this.adBoards || []) if (Ads.uv[b.ad]) GL.sprite(b.m, Ads.uv[b.ad]);
+    for (const b of (this.adBoards || []).concat(this.pinArt || [])) if (Ads.uv[b.ad]) GL.sprite(b.m, Ads.uv[b.ad]);
     this.drawFeatures(t);
-    GL.draw(m.clouds, I, [1, 1, 1], 1, .55, GL.MAT.PLAIN, false);
+    GL.draw(m.clouds, I, this.track.theme.night ? [.32, .26, .55] : [1, 1, 1], 1, this.track.theme.night ? .25 : .55, GL.MAT.PLAIN, false);
     if (m.veil && m.veil.count) GL.draw(m.veil, I, [1, 1, 1], .55, .75, GL.MAT.PLAIN, false);
     { // flocks of birds circling over the track
       const T2 = this.track, cx = T2.w * CELL / 2, cz = T2.h * CELL / 2;

@@ -653,6 +653,7 @@ function updateRace(dt) {
 function bodyHits(t) {
   for (const [a, b, sp] of collideCars.hits || []) for (const [x, y] of [[a, b], [b, a]]) {
     if (!x.local || !x.alive || !y.alive || x.finished || sp < 9) continue;
+    if (x.fly || y.fly || t - (x.landT ?? -9) < 1.5 || t - (y.landT ?? -9) < 1.5) continue;   // piling in off a bumper bridge is nobody's fault
     const cd = x.pairCd || (x.pairCd = {});
     if ((cd[y.id] || 0) > t) continue;
     cd[y.id] = t + .5; Weap.hit(y, { d: (sp - 8) * .9, why: 'T-BONED', by: x.id });
@@ -812,6 +813,7 @@ function onFx(kind, p, car, at) {
   if (kind === 'cannon') { SFX.cannon(); puff(...at); }
   else if (kind === 'knock') { SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
   else if (kind === 'spring') SFX.spring();
+  else if (kind === 'drop') SFX.bump();   // a drop target clacking down
   else if (kind === 'zap') { SFX.zap(); if (car.local) Weap.applyHit(car, { d: 10, stun: 1.6, why: 'ZAPPED' }); if (car === G.follow) G.shake = Math.max(G.shake, .3); }
   else if (kind === 'ram') { SFX.crash(1); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
   else if (kind === 'barrel') { SFX.crash(.8); if (car === G.follow) G.shake = Math.max(G.shake, .4); }
@@ -1340,7 +1342,7 @@ function render(dt) {
   }
   show('mirror', showMirror); document.body.classList.toggle('mirror', showMirror);
   const th = G.world.track.theme;
-  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, views });
+  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, night: th.night || 0, views });
   const sp = racing && G.follow ? speedOf(G.follow) : 0;
   const sl = $('speedlines'); sl.style.opacity = (Math.max(0, Math.min(.85, (sp - 30) / 18)) * (G.fpMode ? .3 : 1)).toFixed(2);   // much lighter in first person sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
   const t = racing || G.phase === 'results' ? G.hz : G.clock;
