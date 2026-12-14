@@ -458,7 +458,7 @@ function drawCar(car, world) {
   const wheelBase = M4.fromQuat(car.q, car.pos[0], car.pos[1], car.pos[2]);
   car.swayM = bodySway(car);
   const base = M4.mul(wheelBase, car.swayM);      // the body leans on its springs; the wheels stay planted
-  if (car === G.follow && G.fpMode === 'car') { drawCrew(car, wheelBase); return; }   // in the driver's seat: just the cockpit, not the shell around your head
+  const fpIn = car === G.follow && G.fpMode === 'car';   // in the driver's seat: the real car is drawn round you (its shell faces outwards, so you see out), plus the cockpit
   if (Ads.blob && world) { // a soft contact shadow, so the car sits on the road instead of hovering over it
     const g = world.groundAt(car.pos[0], car.pos[2], car.pos[1]), hgt = car.pos[1] - g;
     if (isFinite(g) && hgt < 4) {
@@ -474,7 +474,7 @@ function drawCar(car, world) {
   if (mesh.chrome) GL.draw(mesh.chrome, base, '#ffffff', 1, 0, GL.MAT.GLOSS);
   if (mesh.head) GL.draw(mesh.head, base, '#fff6dc', 1, .95, 4);
   if (mesh.tail) GL.draw(mesh.tail, base, '#ff2a2a', 1, brake ? 1 : .45, 4);
-  if (mesh.glass) GL.draw(mesh.glass, base, '#6f7c8f', .9, 0, GL.MAT.GLOSS, false);   // a nice dark tint. Totally legal tint.
+  if (mesh.glass && !fpIn) GL.draw(mesh.glass, base, '#6f7c8f', .9, 0, GL.MAT.GLOSS, false);   // a nice dark tint. Totally legal tint.
   drawCrew(car, base);
   // damage: scorch marks, missing bumpers, the bonnet or doors gone
   const parts = car.parts || 0, dmg = car.dmg || 0, B = (m, col, mat = 4) => GL.draw('box', m, col, 1, 0, mat), P = (x, y, z, sx, sy, sz) => M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz));

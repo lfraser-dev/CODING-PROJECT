@@ -674,7 +674,7 @@ function aimFrame() {
     G.shot = { fire: true, o, d }; me.aimHold = .6; G.fireQ = false;
     return;
   }
-  const [mx, my] = G.fpMode === 'gun' || !G.mouse ? [innerWidth / 2, innerHeight / 2] : G.mouse;
+  const [mx, my] = G.fpMode === 'gun' || G.fpAim || !G.mouse ? [innerWidth / 2, innerHeight / 2] : G.mouse;
   const nx = mx / innerWidth * 2 - 1, ny = 1 - my / innerHeight * 2;
   const A = M4.xform(G.iVP, nx, ny, -1), B = M4.xform(G.iVP, nx, ny, 1);
   o = A; d = v3.norm(v3.sub(B, A));
@@ -728,7 +728,7 @@ function updateHud() {
     }
   } else G.wboxKey = '';
   // the white gun icon, its rounds curving round it, by the co-driver as he leans out
-  const lean = me.lean || 0, fpg = G.fpMode === 'gun';
+  const lean = me.lean || 0, fpg = G.fpMode === 'gun' || !!G.fpAim;
   show('gunui', !!gun && lean > .3);
   if (gun && lean > .3) {
     const el = $('gunui');
@@ -1185,14 +1185,23 @@ function updateCamera(dt, aspect) {
     let up = [0, 1, 0], fov = 60 + Math.min(18, sp * .38);
     G.fpMode = null;
     // a steadied copy of the car's facing for the cockpit, so the suspension doesn't shake the view
-    const kf = 1 - Math.exp(-dt * 14), ku = 1 - Math.exp(-dt * 7);
+    const kf = 1 - Math.exp(-dt * 45), ku = 1 - Math.exp(-dt * 10);   // your head turns with the car; only the suspension's jiggle is smoothed out
     const fwNow = qrot(f.q, [0, 0, 1]), upNow = v3.norm(v3.add(v3.mul(qrot(f.q, [0, 1, 0]), .7), [0, .3, 0]));
     G.sFw = G.sFw && G.fpWas ? v3.norm(v3.add(G.sFw, v3.mul(v3.sub(fwNow, G.sFw), kf))) : fwNow;
     G.sUp = G.sUp && G.fpWas ? v3.norm(v3.add(G.sUp, v3.mul(v3.sub(upNow, G.sUp), ku))) : upNow;
     const aimingMe = f.human && f.gun && f.aiming && G.aimHeld;
+    G.fpAim = false;
     if (mode === 2 && f.alive) {
       const st = SEATS[f.style] || SEATS[0];
-      if (aimingMe) {                                     // looking down the co-driver's gun, with mouse-look
+      if (aimingMe && f.gun.type !== 'sniper') {          // aiming from the driver's seat: look round with the mouse, the crosshair in the middle, your co-driver fires
+        const fw = G.sFw; up = G.sUp;
+        eye = v3.add(f.pos, qrot(f.q, cockpitEye(f)));
+        let yaw = Math.atan2(fw[0], fw[2]), pitch = -.05;
+        if (document.pointerLockElement) { yaw += G.fpYaw || 0; pitch += G.fpPitch || 0; }
+        else { const [mx, my] = G.mouse || [innerWidth / 2, innerHeight / 2]; yaw -= (mx / innerWidth - .5) * .7; pitch -= (my / innerHeight - .5) * .3; }   // (normally the mouse is captured and turns the view)
+        look = v3.add(eye, [Math.sin(yaw) * Math.cos(pitch) * 10, Math.sin(pitch) * 10, Math.cos(yaw) * Math.cos(pitch) * 10]);
+        fov = 70; G.fpMode = 'car'; G.fpAim = true;
+      } else if (aimingMe) {                              // the sniper: down the co-driver's scope, with mouse-look
         const c = coSeat(f);
         eye = v3.add(f.pos, qrot(f.q, [c[0] + .45, c[1] + 1.02 * st.sc + .45, c[2] + .35]));
         let yaw, pitch;
@@ -1204,8 +1213,9 @@ function updateCamera(dt, aspect) {
         const fw = v3.mul(G.sFw, back);
         up = G.sUp;
         eye = v3.add(f.pos, qrot(f.q, cockpitEye(f)));
-        look = v3.add(eye, v3.sub(v3.mul(fw, 10), v3.mul(up, .55)));
-        fov = 74 + Math.min(10, sp * .2); G.fpMode = back > 0 ? 'car' : null;
+        look = v3.add(eye, v3.sub(v3.mul(fw, 10), v3.mul(up, .7)));
+        fov = 70 + Math.min(12, sp * .22); G.fpMode = back > 0 ? 'car' : null;
+        if (!(f.human && f.aiming)) { G.fpYaw = (G.fpYaw || 0) * .85; G.fpPitch = (G.fpPitch || 0) * .85; }
       }
     }
     if (mode !== 2 && f.alive) {
@@ -1225,7 +1235,7 @@ function updateCamera(dt, aspect) {
     focus = [f.pos[0] + sx * 25, f.pos[1], f.pos[2] + sz * 25]; radius = 70;
   }
   const racing = G.phase === 'race' || G.phase === 'countdown';
-  if ((G.phase !== 'race' || G.fpMode !== 'gun') && document.pointerLockElement) document.exitPointerLock();
+  if ((G.phase !== 'race' || (G.fpMode !== 'gun' && !G.fpAim)) && document.pointerLockElement) document.exitPointerLock();
   document.body.classList.toggle('fp', !!G.fpMode); document.body.classList.toggle('fpgun', G.fpMode === 'gun'); document.body.classList.toggle('scoped', G.fpMode === 'gun' && !!G.fpZoom);
   let snap = racing && (G.camMode === 2 || G.lookBack !== G.wasBack);
   G.wasBack = G.lookBack;
