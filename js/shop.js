@@ -42,7 +42,7 @@ const Shop = (() => {
     document.querySelectorAll('#gTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     let h = '';
     if (tab === 'cars') {
-      h += `<div class="gd" style="margin-bottom:6px">Every car drives exactly the same. Pick the one you like the look of.</div>`;
+      h += `<div class="gd" style="margin-bottom:6px">Each car drives a bit differently, but none is simply better: every strength comes with a weakness. All vehicles come with genuine paperwork*.</div>`;
       CAR_STYLES.forEach((n, i) => {
         const s = CAR_STATS[i], id = 'car' + i;
         h += `<div class="gi ${data.car === i ? 'sel' : ''}" data-act="car" data-v="${i}"><div class="gn">${n} ${tag(id, data.car === i)}</div><div class="gd">${s.desc}</div></div>`;

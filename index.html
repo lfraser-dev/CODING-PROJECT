@@ -9,7 +9,7 @@
   <title>Totally Legal Racing Simulator</title>
   <meta name="description" content="Totally Legal Racing Simulator: a 3D party racer. Race with a co-driver who shoots, win a card, build traps into the track, race again.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Black+Ops+One&family=Special+Elite&family=Permanent+Marker&family=Rubik:wght@500;700&display=swap">
   <style>
     :root { --blue: #2f8cff; --red: #ff3346; --ink: #0d1220; --panel: rgba(13, 18, 32, .88); }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #7cc6ff; font-family: Rubik, system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
@@ -280,6 +280,87 @@
     .sr .pts { text-align: right; font-family: Bungee, Impact, sans-serif; }
     .cont { text-align: center; margin-top: 14px; font-size: 13px; opacity: .65; }
     #win h1 { text-align: center; font-size: 46px; margin: 6px 0 14px; }
+    /* ================= TOTALLY LEGAL ================= */
+    :root { --tape: #ffd21f; --ink2: #1a1712; --paper: #f1e8cf; --stampred: #d8232f; --type: 'Special Elite', 'Courier New', monospace; --stencil: 'Black Ops One', Impact, sans-serif; --marker: 'Permanent Marker', 'Comic Sans MS', cursive; }
+    /* blue and red lights washing over the corners, like there's a car parked just out of shot */
+    .siren { position: fixed; top: -30vh; width: 70vw; height: 90vh; pointer-events: none; mix-blend-mode: screen; opacity: 0; }
+    .siren.l { left: -25vw; background: radial-gradient(ellipse at center, rgba(255,30,50,.55), transparent 65%); animation: sirenA 1.1s infinite; }
+    .siren.r { right: -25vw; background: radial-gradient(ellipse at center, rgba(40,110,255,.6), transparent 65%); animation: sirenB 1.1s infinite; }
+    @keyframes sirenA { 0%, 45% { opacity: .55; } 50%, 100% { opacity: .05; } }
+    @keyframes sirenB { 0%, 45% { opacity: .05; } 50%, 100% { opacity: .6; } }
+    @media (prefers-reduced-motion: reduce) { .siren { animation: none; opacity: .25; } .tape div { animation: none !important; } }
+    /* police tape: a strip across the top of the screen, the words crawling along */
+    .tape { position: fixed; height: 34px; background: repeating-linear-gradient(135deg, var(--tape) 0 26px, #1b1b1b 26px 34px, var(--tape) 34px 60px); box-shadow: 0 4px 14px rgba(0,0,0,.45); overflow: hidden; pointer-events: none; z-index: 2; }
+    .tape::before { content: ''; position: absolute; inset: 4px 0; background: var(--tape); }
+    .tape div { position: relative; display: flex; white-space: nowrap; animation: tapeRun 28s linear infinite; }
+    .tape span { font-family: var(--stencil); font-size: 17px; line-height: 34px; color: #111; letter-spacing: 3px; padding-right: 10px; }
+    @keyframes tapeRun { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .tapeA { top: 22px; left: 33vw; right: -6vw; transform: rotate(2.2deg); transform-origin: left center; }
+    @media (max-width: 900px) { .tapeA { left: -5vw; top: 6px; transform: rotate(-1.5deg); } }
+    /* the side panel: a dossier */
+    #menu { background: linear-gradient(90deg, rgba(6,8,14,.86) 0, rgba(6,8,14,.45) 420px, rgba(6,8,14,0) 62%), linear-gradient(0deg, rgba(6,8,14,.72) 0, rgba(6,8,14,0) 45%); }
+    .logo { position: relative; padding-top: 6px; }
+    .logo .l1 { font-family: var(--stencil); font-size: 21px; letter-spacing: 5px; color: #111; background: var(--tape); padding: 3px 12px 2px; text-shadow: none; transform: rotate(-3deg); box-shadow: 0 3px 0 #000, 0 6px 14px rgba(0,0,0,.4); }
+    .logo .l1 sup { font-size: 14px; color: var(--stampred); margin-left: 2px; }
+    .logo .l2 { font-size: 48px; margin-top: 10px; }
+    .mside > * { flex-shrink: 0; }
+    .mside { gap: 10px; padding-top: 20px; }
+    @media (max-height: 760px) { .logo .l2 { font-size: 40px; } .logo .tag { font-size: 13px; } .mcard { padding: 9px 12px; } button.big.play { padding: 10px 18px; font-size: 26px; } button.big.play .pi { width: 44px; height: 44px; } }
+    .stamp { position: absolute; right: -6px; top: 96px; font-family: var(--stencil); font-size: 26px; letter-spacing: 3px; color: var(--stampred); border: 4px solid var(--stampred); border-radius: 8px; padding: 2px 10px 0; transform: rotate(-14deg); opacity: .95; background: rgba(216,35,47,.08); text-shadow: 0 0 1px var(--stampred);
+      -webkit-mask-image: repeating-radial-gradient(circle at 30% 40%, #000 0 2px, rgba(0,0,0,.65) 2px 3px); mask-image: repeating-radial-gradient(circle at 30% 40%, #000 0 2px, rgba(0,0,0,.65) 2px 3px); animation: stampIn .5s cubic-bezier(.2,1.6,.4,1) .25s both; }
+    @keyframes stampIn { from { transform: rotate(-14deg) scale(2.4); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: .95; } }
+    .logo .chk { background: repeating-linear-gradient(135deg, var(--tape) 0 10px, #111 10px 20px); height: 8px; width: 250px; opacity: .9; }
+    .logo .tag { font-family: var(--type); font-size: 14.5px; opacity: .92; }
+    .redact { background: #000; color: #000; border-radius: 2px; padding: 0 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.15); cursor: help; transition: color .2s; }
+    .redact:hover { color: #000; background: #000; }
+    .redact:active { color: #fff; }
+    .mb small, button.big.play small { display: block; font-family: var(--type); font-size: 11.5px; font-weight: 400; letter-spacing: .3px; opacity: .85; margin-top: 3px; text-transform: none; }
+    button.big.play small { font-size: 13px; }
+    .reg { font-family: var(--type); font-size: 10.5px; letter-spacing: .5px; color: var(--tape); opacity: .9; text-transform: none; margin-left: 4px; }
+    .mcard { background: rgba(10,12,20,.74); border: 1px solid rgba(255,210,31,.12); }
+    .how summary span { font-family: var(--type); text-transform: none; letter-spacing: 0; font-size: 12px; opacity: .8; }
+    .fine { display: block; font-family: var(--type); font-size: 11.5px; opacity: .7; margin-top: 6px; font-style: normal; }
+    .legal { font-family: var(--type); font-size: 12.5px; line-height: 1.4; opacity: .85; display: flex; gap: 6px; min-height: 36px; padding: 0 2px; }
+    .legal b { color: var(--stampred); font-size: 16px; }
+    #legalTxt { transition: opacity .35s; }
+    #legalTxt.fade { opacity: 0; }
+    /* the track info: a sheet from the evidence file, taped to the screen */
+    .tinfo { background: var(--paper); color: var(--ink2); text-shadow: none; border-left: 0; border-radius: 3px; padding: 18px 22px 16px; transform: rotate(-.8deg); position: relative; backdrop-filter: none;
+      box-shadow: 0 14px 34px rgba(0,0,0,.5), inset 0 0 60px rgba(150,120,60,.25); background-image: repeating-linear-gradient(0deg, transparent 0 25px, rgba(80,110,160,.13) 25px 26px); }
+    .tinfo::before, .tinfo::after { content: ''; position: absolute; width: 86px; height: 24px; background: rgba(255,240,180,.55); box-shadow: 0 1px 3px rgba(0,0,0,.15); top: -10px; }
+    .tinfo::before { left: 18px; transform: rotate(-6deg); } .tinfo::after { right: 18px; transform: rotate(5deg); }
+    .tnum { font-family: var(--type); color: #6b5d43; letter-spacing: 1.5px; font-size: 13px; }
+    .tname { color: #15120d; }
+    #mapDesc { font-family: var(--type); font-size: 14.5px; color: #2a251b; opacity: 1; }
+    .feats span { background: rgba(26,23,18,.08); border: 1px solid rgba(26,23,18,.25); color: #1e1a13; }
+    .ev { position: absolute; right: 18px; top: 14px; font-family: var(--stencil); font-size: 20px; letter-spacing: 3px; color: var(--stampred); border: 3px solid var(--stampred); border-radius: 6px; padding: 1px 9px 0; transform: rotate(9deg); opacity: .78;
+      -webkit-mask-image: repeating-radial-gradient(circle at 70% 30%, #000 0 2px, rgba(0,0,0,.55) 2px 3px); mask-image: repeating-radial-gradient(circle at 70% 30%, #000 0 2px, rgba(0,0,0,.55) 2px 3px); }
+    /* track cards: evidence photos */
+    .tc { background: #f4f1ea; color: #1a1712; border: 0; border-radius: 3px; padding: 8px 8px 10px; box-shadow: 0 8px 18px rgba(0,0,0,.45); transform: rotate(var(--rot, 0deg)); }
+    .tc:nth-child(3n+1) { --rot: -1.6deg; } .tc:nth-child(3n+2) { --rot: 1.2deg; } .tc:nth-child(3n) { --rot: -.4deg; }
+    .tc:hover { background: #fff; transform: rotate(0deg) translateY(-4px); }
+    .tc svg { background: radial-gradient(ellipse at 50% 40%, #33405e, #141a2a); border-radius: 1px; }
+    .tc b { font-family: var(--marker); font-size: 14px; color: #1a1712; letter-spacing: .3px; }
+    .tc em { font-family: var(--type); color: #6b5d43; opacity: 1; letter-spacing: .5px; }
+    .tc.on { background: #fff; border: 0; transform: rotate(0deg) translateY(-8px) scale(1.04); box-shadow: 0 0 0 3px var(--stampred), 0 14px 28px rgba(0,0,0,.55); }
+    .tc.on::after { content: 'EXHIBIT A'; position: absolute; left: 50%; top: 38px; transform: translateX(-50%) rotate(-12deg); font-family: var(--stencil); font-size: 14px; letter-spacing: 2px; color: var(--stampred); border: 2px solid var(--stampred); padding: 1px 6px 0; border-radius: 4px; background: rgba(255,255,255,.75); white-space: nowrap; }
+    .tc { position: relative; }
+    .tarr { background: var(--tape); color: #111; }
+    .tarr:hover { background: #ffe25c; }
+    /* paperwork panels: a strip of tape across the top with the form's name typed on it */
+    .panel.doc { position: relative; padding-top: 44px !important; overflow: hidden; }
+    .panel.doc::before { content: attr(data-doc); position: absolute; left: 0; right: 0; top: 0; height: 26px; line-height: 27px; text-align: center; font-family: var(--stencil); font-size: 12.5px; letter-spacing: 3px; color: #111;
+      background: linear-gradient(var(--tape), var(--tape)) center / 100% 18px no-repeat, repeating-linear-gradient(135deg, var(--tape) 0 16px, #151515 16px 24px); white-space: nowrap; overflow: hidden; }
+    #online .panel.doc, #draft .panel.doc, #results .panel.doc, #win .panel.doc { background: linear-gradient(180deg, rgba(16,18,28,.95), rgba(10,11,18,.96)); border: 1px solid rgba(255,210,31,.15); }
+    #online .sub, .gsub { font-family: var(--type); font-size: 13.5px; opacity: .8; margin: 2px 0 6px; }
+    .gsub { margin: 2px 0 0; }
+    #roomCode { font-family: var(--stencil) !important; color: var(--tape) !important; }
+    .wlbl span { font-family: var(--type); font-size: 12px; letter-spacing: 0; text-transform: none; opacity: .85; }
+    .verdict { text-align: center; margin: 6px auto 0; width: max-content; font-family: var(--stencil); font-size: 30px; letter-spacing: 4px; color: #3ddc84; border: 4px solid #3ddc84; border-radius: 8px; padding: 2px 14px 0; transform: rotate(-5deg); animation: stampV .5s cubic-bezier(.2,1.6,.4,1) .2s both;
+      -webkit-mask-image: repeating-radial-gradient(circle at 40% 50%, #000 0 2px, rgba(0,0,0,.6) 2px 3px); mask-image: repeating-radial-gradient(circle at 40% 50%, #000 0 2px, rgba(0,0,0,.6) 2px 3px); }
+    @keyframes stampV { from { transform: rotate(-5deg) scale(2.4); opacity: 0; } to { transform: rotate(-5deg) scale(1); opacity: 1; } }
+    #win h2 { letter-spacing: 3px; }
+    #resNote, #draftSub, .cont { font-family: var(--type); }
     #err { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #111; color: #fff; font-size: 18px; padding: 30px; text-align: center; }
   </style>
 </head>
@@ -293,41 +374,47 @@
   <div id="tags" class="layer"></div>
 
   <div id="menu" class="layer">
+    <div class="siren l"></div><div class="siren r"></div>
+    <div class="tape tapeA"><div><span>POLICE LINE · DO NOT CROSS · TOTALLY LEGAL · NOTHING TO SEE HERE · KEEP DRIVING · </span><span>POLICE LINE · DO NOT CROSS · TOTALLY LEGAL · NOTHING TO SEE HERE · KEEP DRIVING · </span></div></div>
     <div class="mside">
       <div class="logo">
-        <div class="l1">TOTALLY LEGAL</div>
+        <div class="l1">TOTALLY LEGAL<sup>*</sup></div>
         <div class="l2 title">RACING<br>SIMULATOR</div>
+        <div class="stamp">APPROVED</div>
         <div class="chk"></div>
-        <div class="tag">Race. Shoot. Win a card. Build a trap into the track. Race again. All perfectly legal.</div>
+        <div class="tag">Race. Shoot. Build traps into the road. Race again. All perfectly <span class="redact" title="nice try">definitely</span> legal.</div>
       </div>
-      <button class="big play" id="playBtn"><span class="pi">▶</span><span>PLAY<small>vs 3 AI drivers</small></span></button>
+      <button class="big play" id="playBtn"><span class="pi">▶</span><span>PLAY<small>vs 3 AI drivers · no licence needed</small></span></button>
       <div class="row2">
-        <button id="onlineBtn" class="mb online">🌐 ONLINE</button>
-        <button id="watchBtn" class="mb">👀 WATCH</button>
+        <button id="onlineBtn" class="mb online">🌐 ONLINE<small>bring accomplices</small></button>
+        <button id="watchBtn" class="mb">👀 WATCH<small>as a witness</small></button>
       </div>
       <div class="mcard ride">
-        <div><div class="lbl">Your ride</div><div id="rideSum"></div></div>
-        <button id="garageBtn" class="mb garage">🔧 GARAGE</button>
+        <div><div class="lbl">Your vehicle <span class="reg">reg. pending</span></div><div id="rideSum"></div></div>
+        <button id="garageBtn" class="mb garage">🔧 GARAGE<small>no questions asked</small></button>
       </div>
       <div class="mcard opts">
         <div class="opt"><div class="lbl">AI drivers</div><div class="seg" id="skillBtns"></div></div>
         <div class="opt"><div class="lbl">Points to win</div><div class="seg" id="ptsBtns"></div></div>
         <div class="opt snd"><button id="musicBtn" class="sbtn"></button><button id="soundBtn" class="sbtn"></button><span class="coins">💰 0</span></div>
       </div>
-      <details class="mcard how"><summary>How to play</summary>
+      <details class="mcard how"><summary>The rules <span>(there are none*)</span></summary>
         <div class="help">
           Drive <kbd>W A S D</kbd> or a gamepad · <kbd>Shift</kbd> drift · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>M</kbd> mirror · <kbd>H</kbd> horn<br>
           Got a gun? Hold <kbd>Space</kbd> or right-click to lean out and aim (bullet time vs AI), click to fire, <kbd>F</kbd> quick shot. In the cockpit camera you aim first-person<br>
           Flipped? Steer left/right to rock it back over (5 seconds or you're out)<br>
           Build anywhere: <b>mouse</b> to aim, <kbd>R</kbd> / right-click / <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>W A S D</kbd> to move, scroll to zoom<br>
           Round 1 is a clean run. Then everyone picks a trap and builds it into the track: timing traps stretch right across the road, so you can't steer round them. Finishers score 2, first place +1, a solo finish +1.<br>
-          If <b>everyone</b> finishes, it was too easy: nobody scores.
+          If <b>everyone</b> finishes, it was too easy: nobody scores.<br>
+          <i class="fine">*There are rules. They're just above. Please don't tell anyone.</i>
         </div>
       </details>
+      <div class="legal" id="legal"><b>*</b><span id="legalTxt">Legal status: pending. Very pending.</span></div>
       <div id="buildTag"></div>
     </div>
     <div class="mtracks">
       <div class="tinfo">
+        <div class="ev">EVIDENCE</div>
         <div class="tnum" id="tNum"></div>
         <div class="tname title" id="tName"></div>
         <div id="mapDesc"></div>
@@ -342,9 +429,10 @@
   </div>
 
   <div id="online" class="layer hide">
-    <div class="panel">
+    <div class="panel doc" data-doc="ACCOMPLICE REGISTRATION FORM · TL-27B">
       <h1 class="title" style="font-size:40px">PLAY ONLINE</h1>
-      <div class="lbl">Your name</div>
+      <div class="sub">Recruit up to 3 accomplices. Empty seats get AI drivers who ask no questions.</div>
+      <div class="lbl">Your name <span class="reg">(or an alias)</span></div>
       <div class="row"><input id="nameIn" maxlength="14" placeholder="Your name"></div>
       <div class="lbl">Your ride</div>
       <div class="row" style="align-items:center"><span class="coins">💰 0</span><button id="garageBtn2" style="background:#a14bff">🔧 GARAGE</button></div>
@@ -354,7 +442,7 @@
         <div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" style="width:110px;text-transform:uppercase;text-align:center"><button id="joinBtn" class="on">JOIN</button></div>
       </div>
       <div id="lobbyBox" class="hide">
-        <div class="lbl">Room code</div>
+        <div class="lbl">Case number · give it to your friends</div>
         <div id="roomCode" class="title" style="font-size:44px;color:#ffd23a;letter-spacing:6px"></div>
         <div id="lobbyList"></div>
         <div id="lobbyInfo" style="opacity:.75;margin-top:6px"></div>
@@ -372,6 +460,7 @@
   <div id="garage" class="layer hide">
     <div class="panel">
       <h2 class="title">GARAGE <span class="coins">💰 0</span></h2>
+      <div class="gsub">No questions asked. No receipts given.</div>
       <div id="gTabs"><button data-t="cars">CARS</button><button data-t="mods">MODS</button><button data-t="look">LOOK</button></div>
       <div id="gList"></div>
       <div id="gMsg"></div>
@@ -380,14 +469,14 @@
   </div>
 
   <div id="draft" class="layer hide">
-    <div class="panel">
+    <div class="panel doc" data-doc="REQUISITION FORM · ROAD FURNITURE (TOTALLY STANDARD)">
       <h2 class="title" id="draftTitle">PICK A CARD</h2>
       <div id="draftSub"></div>
       <div id="order"></div>
-      <div class="wlbl">TRAPS</div>
+      <div class="wlbl">TRAPS <span>· council-approved road furniture*</span></div>
       <div id="cards"></div>
       <div class="orpick">— OR —</div>
-      <div class="wlbl">WEAPONS · yours until the mag's empty</div>
+      <div class="wlbl">WEAPONS <span>· licence in the post · yours until the mag's empty</span></div>
       <div id="wcards"></div>
       <div id="wkeep"></div>
       <div class="timer"><i id="pickBar"></i></div>
@@ -421,7 +510,7 @@
   <div id="splat"></div>
 
   <div id="results" class="layer hide">
-    <div class="panel">
+    <div class="panel doc" data-doc="INCIDENT REPORT · FOR INTERNAL USE ONLY">
       <h2 class="title" id="resTitle">RESULTS</h2>
       <div id="resNote"></div>
       <div id="resRows"></div>
@@ -430,8 +519,9 @@
   </div>
 
   <div id="win" class="layer hide">
-    <div class="panel">
-      <h2 class="title">WINNER</h2>
+    <div class="panel doc" data-doc="COURT RECORD · VERDICT">
+      <h2 class="title">CASE CLOSED</h2>
+      <div class="verdict">NOT GUILTY</div>
       <h1 class="title" id="winName"></h1>
       <div id="winRows"></div>
       <div class="row" style="margin-top:16px">
@@ -444,7 +534,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-14-b';
+    window.BUILD = '2026-12-14-c';
     for (const f of ['gl', 'track', 'nature', 'pieces', 'cars', 'carmodel', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
   </script>

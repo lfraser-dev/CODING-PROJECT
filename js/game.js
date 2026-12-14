@@ -38,7 +38,7 @@ function init() {
   bindInput();
   Shop.bind();
   if (QS.has('auto')) startSolo(true);
-  $('buildTag').textContent = 'build ' + (window.BUILD || '?');
+  $('buildTag').textContent = 'build ' + (window.BUILD || '?'); startLegalTicker();
   checkForUpdate();
   setInterval(() => { if (G.phase === 'menu' && G.mode === 'solo') checkForUpdate(); }, 120000);
   requestAnimationFrame(frame);
@@ -94,6 +94,33 @@ function trackFeats(def) {
   const j = (def.jumps || []).length; if (j) out.push(`<span><i style="background:#fff"></i>🛫 ${j} jump${j > 1 ? 's' : ''}</span>`);
   return out.join('');
 }
+// the small print on the menu: a new disclaimer every few seconds
+const LEGAL = [
+  'Legal status: pending. Very pending.',
+  'No speed limits were harmed in the making of this game.',
+  'Tax, MOT and insurance: we\'ll sort it on Monday.',
+  'Your co-driver\'s firearms licence is in the post.',
+  'Every trap is road-legal in at least zero countries.',
+  'If anyone asks, you were at your nan\'s.',
+  'Seatbelts are more of a suggestion.',
+  'Our lawyers are also in the race. They\'re losing.',
+  'This vehicle is registered to a Mr Definitely Real.',
+  'Any resemblance to street racing is purely coincidental.',
+  'Speed cameras have been politely asked to look away.',
+  'The council approved these traps. Probably. We sent an email.',
+  'Points on your licence do not count towards points to win.',
+  'Totally Legal Racing Simulator is not a racing simulator. Or legal.',
+];
+function startLegalTicker() {
+  let k = Math.floor(Math.random() * LEGAL.length);
+  const el = $('legalTxt'); if (!el) return;
+  el.textContent = LEGAL[k];
+  setInterval(() => {
+    if (G.phase !== 'menu') return;
+    el.classList.add('fade');
+    setTimeout(() => { k = (k + 1 + Math.floor(Math.random() * (LEGAL.length - 1))) % LEGAL.length; el.textContent = LEGAL[k]; el.classList.remove('fade'); }, 380);
+  }, 5200);
+}
 function buildMenu() {
   const mk = (box, items, get, set) => {
     $(box).innerHTML = '';
@@ -108,7 +135,7 @@ function buildMenu() {
     const el = $(box); el.innerHTML = '';
     TRACKS.forEach((m, i) => {
       const b = document.createElement('button'); b.className = 'tc' + (G.mapIdx === i ? ' on' : '');
-      b.innerHTML = `${trackSVG(m)}<b>${esc(m.name)}</b><em>TRACK ${i + 1}</em>`;
+      b.innerHTML = `${trackSVG(m)}<b>${esc(m.name)}</b><em>Exhibit ${i + 1}</em>`;
       b.onclick = () => { if (G.mapIdx === i) return; G.mapIdx = i; loadMap(i); SFX.init(); SFX.pick(); buildMenu(); hostLobbyChanged(); };
       el.appendChild(b);
     });
@@ -120,7 +147,7 @@ function buildMenu() {
   mk('ptsBtns2', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
   const def = TRACKS[G.mapIdx];
   $('mapDesc').textContent = def.desc;
-  $('tNum').textContent = `TRACK ${G.mapIdx + 1} OF ${TRACKS.length}`;
+  $('tNum').textContent = `CASE FILE TL-${String(G.mapIdx + 1).padStart(4, '0')} · LOCATION ${G.mapIdx + 1} OF ${TRACKS.length}`;
   const tn = $('tName'); if (tn.textContent !== def.name) { tn.textContent = def.name; tn.style.animation = 'none'; void tn.offsetWidth; tn.style.animation = ''; }
   $('tFeats').innerHTML = trackFeats(def);
 }
@@ -921,7 +948,7 @@ function goResults(finIds) {
   }
   const before = new Map(G.cars.map(c => [c, c.score]));
   for (const [c, g] of gained) c.score += g.reduce((s, x) => s + x[1], 0);
-  $('resTitle').textContent = 'ROUND ' + G.round + ' RESULTS';
+  $('resTitle').textContent = 'ROUND ' + G.round + ' · WHAT HAPPENED';
   const me = human();
   if (me) { const d = Math.floor(G.stats.dmg / 8); if (d) earn(d, ''); G.stats.dmg = 0; earn(me.alive || me.finished ? 5 : 2, ''); }
   $('resNote').innerHTML = esc(note) + (me ? `<br><span class="coins" style="font-size:15px">💰 ${Shop.data.coins} coins (+${G.stats.coins || 0} this match)</span>` : '');
@@ -1073,7 +1100,7 @@ function startOnline() {
   startMatch(spec, G.mapIdx, G.target, G.skill);
   // don't start the clock until everyone has finished building the map (or 8 s, so one slow laptop can't hold everyone up for ever)
   const t0 = performance.now(), order = shuffle([0, 1, 2, 3]);
-  big('Waiting for everyone…');
+  big('Waiting for the getaway drivers…');
   const iv = setInterval(() => {
     if (G.mode !== 'host') { clearInterval(iv); return; }
     if (G.readyWait.size && performance.now() - t0 < 8000) return;
