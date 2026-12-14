@@ -94,7 +94,7 @@ const GL = (() => {
   precision highp float;
   in vec3 vN; in vec3 vW; in vec3 vC; in vec4 vL;
   uniform vec3 uColor, uLight, uCam, uSkyTop, uSkyHor, uSun;
-  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY, uNight; uniform int uMat; uniform bool uShadowOn;
+  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY, uNight; uniform int uMat, uPcf; uniform bool uShadowOn;
   uniform highp sampler2D uShadow;
   out vec4 o;
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -122,8 +122,8 @@ const GL = (() => {
     vec3 p = vL.xyz/vL.w*.5+.5;
     if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.) return 1.;
     float s=0., b=.0012; vec2 t=vec2(1./${SH}.);
-    for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) s += (p.z-b > texture(uShadow, p.xy+vec2(i,j)*t*.9).r) ? 0. : 1.;
-    return mix(.25, 1., s/25.);
+    for(int i=-uPcf;i<=uPcf;i++) for(int j=-uPcf;j<=uPcf;j++) s += (p.z-b > texture(uShadow, p.xy+vec2(i,j)*t*(uPcf > 1 ? .9 : 1.6)).r) ? 0. : 1.;
+    float nn = float(2*uPcf+1); return mix(.25, 1., s/(nn*nn));
   }
   void main(){
     vec3 V = vW - uCam; float dist = length(V); V/=dist;
@@ -327,6 +327,21 @@ const GL = (() => {
     }
   }
 
+  // quality levels, best first. The game steps down by itself when the frame rate drops (and ?lowfx starts at the bottom)
+  const QUAL = [{ dpr: 2, ms: 4, pcf: 2, post: true }, { dpr: 1.5, ms: 2, pcf: 2, post: true }, { dpr: 1.25, ms: 0, pcf: 1, post: true }, { dpr: 1, ms: 0, pcf: 1, post: false }];
+  let Q = /lowfx/.test(location.search) ? 3 : 0;
+  const perf = { acc: 0, n: 0, slow: 0, good: 0, lastDown: -1e9, ups: 0 };
+  function setQuality(q) { q = Math.max(0, Math.min(QUAL.length - 1, q)); if (q === Q) return; Q = q; P.w = 0; P.on = false; if (!QUAL[Q].post) P.on = false; console.log('quality', Q); }
+  // the game reports each frame's real duration; every 2 seconds we decide whether to step down (or, carefully, back up)
+  function frameTime(dt, now) {
+    if (/hq/.test(location.search)) return;   // pinned to full quality (for screenshots)
+    perf.acc += dt; perf.n++;
+    if (perf.acc < 2) return;
+    const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
+    if (avg > 1 / 45) { perf.good = 0; if (++perf.slow >= 1 && Q < QUAL.length - 1) { setQuality(Q + 1); perf.lastDown = now; perf.slow = 0; } }
+    else if (avg < 1 / 57) { perf.slow = 0; if (++perf.good >= 8 && Q > 0 && now - perf.lastDown > 40 && perf.ups < 2) { setQuality(Q - 1); perf.ups++; perf.good = 0; } }
+    else { perf.slow = 0; perf.good = 0; }
+  }
   // post-processing state: the scene goes into a multisampled (and, where supported, high-range) buffer first
   const P = { on: false, w: 0, h: 0 };
   let sprog, SU = {}, quadMesh, atlas = null;
@@ -341,7 +356,7 @@ const GL = (() => {
   function fbFor(tex) { const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return fb; }
   function setupPost(w, h) {
     try {
-      if (P.fail || /lowfx/.test(location.search)) return false;
+      if (P.fail || !QUAL[Q].post) { P.on = false; return false; }
       if (!P.progs) {
         P.progs = { bright: program(PVS, BRIGHT), down: program(PVS, DOWN), blur: program(PVS, BLUR), comp: program(PVS, COMP) };
         P.vao = gl.createVertexArray();
@@ -351,7 +366,7 @@ const GL = (() => {
       for (const k of ['t', 't1', 't2a', 't2b', 't3a', 't3b']) if (P[k]) gl.deleteTexture(P[k]);
       for (const k of ['rbC', 'rbD']) if (P[k]) gl.deleteRenderbuffer(P[k]);
       const IF = P.float ? gl.RGBA16F : gl.RGBA8, TY = P.float ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
-      const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+      const samples = Math.min(QUAL[Q].ms, gl.getParameter(gl.MAX_SAMPLES) || 0);
       P.ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, P.ms);
       P.rbC = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, P.rbC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, IF, w, h);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, P.rbC);
@@ -418,7 +433,7 @@ const GL = (() => {
     sprog = program(SVS, SFS);
     ['uVP', 'uM', 'uUV', 'uTex', 'uMode', 'uAlpha', 'uFogN', 'uFogF', 'uLight', 'uSun', 'uCam', 'uSkyHor'].forEach(n => SU[n] = gl.getUniformLocation(sprog, n));
     quadMesh = upload({ p: [-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0], n: Array(18).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), c: Array(18).fill(1) });
-    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     ['uLVP','uM'].forEach(n => DU[n] = gl.getUniformLocation(dprog, n));
     for (const k in prims) meshes[k] = upload(prims[k]);
     skyMesh = meshes.sphere;
@@ -434,7 +449,7 @@ const GL = (() => {
   }
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, QUAL[Q].dpr);
     const w = Math.floor(canvas.clientWidth * dpr), h = Math.floor(canvas.clientHeight * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     return canvas.clientWidth / Math.max(1, canvas.clientHeight);
@@ -468,7 +483,8 @@ const GL = (() => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
     // main pass, then any extra views (the mirror): into the off-screen buffer when post-processing is on
-    if (!P.fail && (P.w !== canvas.width || P.h !== canvas.height || !P.on)) setupPost(canvas.width, canvas.height);
+    if (!P.fail && QUAL[Q].post && (P.w !== canvas.width || P.h !== canvas.height || !P.on)) setupPost(canvas.width, canvas.height);
+    if (!QUAL[Q].post) P.on = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, P.on ? P.ms : null);
     gl.useProgram(prog);
     scene(f.vp, f.cam, [0, 0, canvas.width, canvas.height], false);
@@ -501,7 +517,7 @@ const GL = (() => {
     gl.uniformMatrix4fv(U.uLVP, false, lightVP);
     gl.uniform3f(U.uCam, ...cam); gl.uniform3f(U.uLight, ...L); gl.uniform1f(U.uHazeY, f.hazeY ?? -60);
     gl.uniform3f(U.uSkyTop, ...f.skyTop); gl.uniform3f(U.uSkyHor, ...f.skyHor); gl.uniform3f(U.uSun, ...f.sun);
-    gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF); gl.uniform1f(U.uNight, f.night || 0);
+    gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF); gl.uniform1f(U.uNight, f.night || 0); gl.uniform1i(U.uPcf, QUAL[Q].pcf);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U.uShadow, 0);
     gl.uniform1i(U.uShadowOn, 1);
     // sky dome
@@ -578,5 +594,5 @@ const GL = (() => {
     return upload(d);
   }
 
-  return { init, resize, begin, draw, end, upload, addPrim, loft, prims, MAT, LIGHT, sprite, setAtlas, get post() { return P.on; }, get canvas() { return canvas; } };
+  return { init, resize, begin, draw, end, upload, addPrim, loft, prims, MAT, LIGHT, sprite, setAtlas, frameTime, setQuality, get quality() { return Q; }, get post() { return P.on; }, get canvas() { return canvas; } };
 })();

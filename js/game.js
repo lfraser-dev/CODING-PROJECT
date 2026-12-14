@@ -764,12 +764,12 @@ function sendStates(dt) {
   if (G.mode === 'solo') return;
   G.sendT -= dt;
   if (G.sendT > 0) return;
-  G.sendT = Net.kind === 'mqtt' ? 1 / 15 : 1 / 20;
+  G.sendT = Net.kind === 'mqtt' ? 1 / 20 : 1 / 30;
   const r = v => Math.round(v * 100) / 100, a = [];
   for (const c of G.cars) {
     if (!c.local || !c.alive) continue;
     const f = (c.pop ? c.pop.reduce((m, v, i) => m | (v ? 1 << i : 0), 0) : 0) | (c.aiming ? 16 : 0) | (c.fireT > 0 ? 32 : 0) | (c.koT > 0 ? 64 : 0) | (c.cokoT > 0 ? 128 : 0) | (c.flashT > 0 ? 256 : 0) | (c.stunT > 0 ? 512 : 0) | (c.netT > 0 ? 1024 : 0) | (c.splatT > 0 ? 2048 : 0) | (c.frzT > 0 ? 4096 : 0);
-    a.push({ id: c.id, p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0,
+    a.push({ id: c.id, ts: Math.round(performance.now()), p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0,
       h: Math.round(c.hp), f, ap: c.aiming && c.aimPt ? c.aimPt.map(r) : 0, am: c.gun ? c.gun.ammo : 0, pt: c.parts, dm: c.dmg || 0, wo: c.wOff ?? -1 });
   }
   if (a.length) Net.share({ t: 'sts', a });
@@ -778,17 +778,43 @@ function onStates(m) { if (Array.isArray(m.a)) for (const s of m.a) if (s && typ
 function onState(m) {
   const car = G.cars[m.id];
   if (!car || car.local || !(G.phase === 'race' || G.phase === 'countdown')) return;
-  car.net = { ...m, at: performance.now() / 1000 };
-  if (!car.netInit) { car.pos = m.p.slice(); car.q = m.q.slice(); car.netInit = true; }
+  const now = performance.now() / 1000;
+  car.net = { ...m, at: now };
+  if (!car.netInit) { car.pos = m.p.slice(); car.q = m.q.slice(); car.netInit = true; car.netBuf = []; car.netOff = null; }
+  // a little buffer of timestamped snapshots: we play them back a fixed moment behind, so uneven arrival times don't show
+  if (typeof m.ts === 'number') {
+    const st = m.ts / 1000, off = now - st;
+    car.netOff = car.netOff == null ? off : Math.min(car.netOff + .002, off);   // the quickest delivery we've seen (drifting up slowly, in case the clocks drift)
+    const B = car.netBuf || (car.netBuf = []);
+    if (!B.length || st > B[B.length - 1].t) { B.push({ t: st, p: m.p, q: m.q, v: m.v }); if (B.length > 20) B.shift(); }
+  }
+}
+const NET_DELAY = .11;   // how far behind the newest snapshot we show other players (smoothness vs. a tiny delay)
+function netSample(car) {
+  const B = car.netBuf; if (!B || !B.length || car.netOff == null) return null;
+  const rt = performance.now() / 1000 - car.netOff - NET_DELAY;
+  if (rt <= B[0].t) return { p: B[0].p, q: B[0].q };
+  for (let i = B.length - 1; i > 0; i--) if (B[i - 1].t <= rt && rt <= B[i].t) {
+    const a = B[i - 1], b = B[i], u = (rt - a.t) / Math.max(1e-4, b.t - a.t);
+    // a cubic (Hermite) curve between the two snapshots using their velocities: smooth through corners, not zig-zag
+    const dt = b.t - a.t, u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+    const p = [0, 1, 2].map(k => h00 * a.p[k] + h10 * dt * a.v[k] + h01 * b.p[k] + h11 * dt * b.v[k]);
+    let qb = b.q; if (a.q[0] * qb[0] + a.q[1] * qb[1] + a.q[2] * qb[2] + a.q[3] * qb[3] < 0) qb = qb.map(v => -v);
+    const q = a.q.map((v, k) => v + (qb[k] - v) * u), l = Math.hypot(...q);
+    return { p, q: q.map(v => v / l) };
+  }
+  const L = B[B.length - 1], ex = Math.min(.25, rt - L.t);   // ran out of snapshots: carry on along the last velocity briefly
+  return { p: [L.p[0] + L.v[0] * ex, L.p[1] + L.v[1] * ex, L.p[2] + L.v[2] * ex], q: L.q };
 }
 function followNet(car, dt) {
   const n = car.net; if (!n) return;
-  const age = Math.min(.25, performance.now() / 1000 - n.at);
-  const target = [n.p[0] + n.v[0] * age, n.p[1] + n.v[1] * age, n.p[2] + n.v[2] * age];
-  const k = 1 - Math.exp(-dt * 14);
+  const smp = netSample(car);
+  let target, q, k;
+  if (smp) { target = smp.p; q = smp.q; k = 1 - Math.exp(-dt * 30); }      // buffered playback: follow it closely
+  else { const age = Math.min(.25, performance.now() / 1000 - n.at); target = [n.p[0] + n.v[0] * age, n.p[1] + n.v[1] * age, n.p[2] + n.v[2] * age]; q = n.q; k = 1 - Math.exp(-dt * 14); }
   if (v3.len(v3.sub(target, car.pos)) > 12) car.pos = target.slice();
   else car.pos = car.pos.map((v, i) => v + (target[i] - v) * k);
-  let q = n.q; if (q[0] * car.q[0] + q[1] * car.q[1] + q[2] * car.q[2] + q[3] * car.q[3] < 0) q = q.map(v => -v);
+  if (q[0] * car.q[0] + q[1] * car.q[1] + q[2] * car.q[2] + q[3] * car.q[3] < 0) q = q.map(v => -v);
   const nq = car.q.map((v, i) => v + (q[i] - v) * k), l = Math.hypot(...nq);
   car.q = nq.map(v => v / l);
   car.vel = n.v.slice(); car.steer = n.st; car.throttle = n.th; car.comp = n.c.slice(); car.boostT = n.b ? .1 : 0;
@@ -1260,24 +1286,30 @@ function drawSkids() {
     GL.draw('box', M4.TRS(s.x, s.y, s.z, s.yaw, s.len + .1, .02, .34), '#0d0d0f', .5 * s.a * fade, 0, 0, false);
   }
 }
+// name tags over the other cars: a small pool of elements that just move about (rebuilding them every frame was slow)
+const TAGS = [];
 function drawTags() {
-  const box = $('tags');
-  if (!(G.phase === 'race' || G.phase === 'countdown')) { box.innerHTML = ''; return; }
-  let html = '';
-  for (const c of G.cars) {
+  const box = $('tags'), on = G.phase === 'race' || G.phase === 'countdown';
+  let n = 0;
+  if (on) for (const c of G.cars) {
     if (!c.alive || (c === G.follow && c.human)) continue;
     const p = M4.xform(G.VP, c.x, c.y + 2.6, c.z);
     if (p[3] <= 0 || Math.abs(p[0]) > 1.1 || Math.abs(p[1]) > 1.1) continue;
     const sx = (p[0] + 1) / 2 * innerWidth, sy = (1 - p[1]) / 2 * innerHeight;
-    html += `<div class="tag3d" style="left:${sx}px;top:${sy}px;background:${c.color}">${esc(c.name)}</div>`;
+    let el = TAGS[n]; if (!el) { el = document.createElement('div'); el.className = 'tag3d'; el.style.left = '0'; el.style.top = '0'; box.appendChild(el); TAGS[n] = el; }
+    if (el._t !== c.name) { el.textContent = c.name; el._t = c.name; }
+    if (el._c !== c.color) { el.style.background = c.color; el._c = c.color; }
+    el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`; el.style.display = '';
+    n++;
   }
-  box.innerHTML = html;
+  for (let i = n; i < TAGS.length; i++) if (TAGS[i].style.display !== 'none') TAGS[i].style.display = 'none';
 }
 
 // ---------------- main loop ----------------
 let last = performance.now();
 function frame(nowMs) {
-  const real = Math.min(.05, (nowMs - last) / 1000); last = nowMs;
+  const raw = (nowMs - last) / 1000, real = Math.min(.05, raw); last = nowMs;
+  if (raw < .5 && (G.phase === 'race' || G.phase === 'countdown' || G.phase === 'menu')) GL.frameTime(raw, nowMs / 1000);
   for (let i = 0; i < FAST; i++) tick(real);
   render(real);
   requestAnimationFrame(frame);
