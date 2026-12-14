@@ -339,7 +339,7 @@ class World {
     return (this.plankDiscs || []).some(dk => Math.hypot(x - dk.x, z - dk.z) < dk.r);
   }
   surfaceAt(x, z) {
-    if (this.track.fords) { const inf = this.track.info(x, z); if (inf && inf.p.ford && inf.al < inf.p.E) return { type: 'water' }; }
+    if (this.track.fords) { const inf = this.track.info(x, z); if (inf && inf.p.ford && inf.al < inf.p.E + 1) return { type: 'water' }; }
     if (this.planks && this.planks.length && this.onPlank(x, z)) return null;   // the sky planks drive like the road
     for (const p of this.near(x, z)) {
       if (PIECES[p.type].splash && inSplash(p, x, z)) return { type: p.type };
@@ -1162,7 +1162,7 @@ class World {
       const len = Math.hypot(B[0] - A[0], B[2] - A[2]), yaw = Math.atan2(-(B[2] - A[2]), B[0] - A[0]);
       addTo(dst, 'box', M4.chain(M4.T((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + y0, (A[2] + B[2]) / 2), M4.RY(yaw), M4.RZ(Math.atan2(B[1] - A[1], len)), M4.S(len + .06, h, th)), col);
     };
-    this.turbines = [];
+    this.turbines = []; this.mills = [];
     const veil = mk();   // see-through glowing things: water, spray, the rainbow
     const TK = th.key || 'sky';
     const ROCKS = ['#6e6156', '#7b6a5a', '#5c544e', '#857563'], CLIFF = ['#8a6a4a', '#7b5a3c', '#9a7a5a', '#6e6156', '#857563', '#5c544e'];
@@ -1838,15 +1838,6 @@ class World {
       this.cannons.push({ g, x: qf.x, y: qf.y + Rb - 1.2, z: qf.z, tx: qf.tx, tz: qf.tz, R: Rb, hitT: -9 });
       for (const sg of [-1, 1]) { const [x, y, z] = edge(L0, sg * (L0.E - 1)); add('cyl', M4.TRS(x, y + 3, z, 0, .7, 6, .7), '#3a3f4a'); addTo(glow, 'sphere', M4.TRS(x, y + 6.4, z, 0, 1.4, 1.4, 1.4), '#3ddc84'); }   // the landing beacons
     });
-    // ---- the ford: a shallow river running across the road, with stepping stones and reeds at the edges
-    for (let i = 0; i < N - 1; i++) if (S[i].ford && !(S[i - 1] && S[i - 1].ford)) {
-      let e = i; while (e + 1 < N && S[e + 1].ford) e++;
-      const q = S[Math.round((i + e) / 2)], len = S[e].s - S[i].s + 6;
-      addTo(wat, 'box', M4.TRS(q.x, q.y + .14, q.z, q.ang, q.E * 2 + 2, .12, len), '#2f8ccf');
-      for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) { const [x, y, z] = edge(q, sg * (q.E + .6 + hash2(k, sg) * 1.5)), o = (k / 6 - .5) * len;
-        Nature.blob(d, x + q.tx * o, y + .15, z + q.tz * o, .7, .35, .6, k * 3 + sg, [.62, .62, .6], [.36, .36, .35], .3);
-        for (let r = 0; r < 3; r++) add('blade', M4.chain(M4.T(x + q.tx * (o + r * .4), y + .7, z + q.tz * (o + r * .4)), M4.RZ((r - 1) * .2), M4.S(.06, 1.6, .06)), '#4f7a33'); }
-    }
     // ---- castle gatehouses: a tower each side, the gate arch over the road (its portcullis is drawn live)
     this.gates = (T.portc || []).map(pc => {
       const p = S[pc.i];
@@ -1983,6 +1974,24 @@ class World {
     }
     // big islands in the distance: craggy rock bellies in layers, lumpy grassy tops, and something living on each one
     const cl = mk();
+    // ---- the ford: level water filling the dip in the road, a stream running off both sides and over the island's edge
+    for (let i = 0; i < N - 1; i++) if (S[i].ford && !(S[i - 1] && S[i - 1].ford)) {
+      let e = i; while (e + 1 < N && S[e + 1].ford) e++;
+      const m = Math.round((i + e) / 2), q = S[m], lvl = Math.min(...S.slice(i, e + 1).map(p => p.y)) + .42;
+      { const pts = []; for (let k = m - 16; k <= m + 16; k++) { const a = S[k]; if (!a) continue; const o = a.E + .4; pts.push([a.x + a.tz * o, a.z - a.tx * o, a.x - a.tz * o, a.z + a.tx * o]); }   // one smooth sheet of water following the road's curve
+        const c = hexRGB('#0e4560'); for (let k = 0; k < pts.length - 1; k++) { const [ax, az, bx, bz] = pts[k], [cx, cz, dx, dz] = pts[k + 1];
+          for (const [P, Q, R] of [[[ax, az], [cx, cz], [bx, bz]], [[bx, bz], [cx, cz], [dx, dz]]]) for (const tri of [[P, Q, R], [P, R, Q]]) for (const v of tri) { wat.p.push(v[0], lvl, v[1]); wat.n.push(0, 1, 0); wat.c.push(c[0], c[1], c[2]); } } }
+      for (const sg of [-1, 1]) {
+        waterfall(q, sg, 7, 120);
+        for (let k = 0; k < 9; k++) { const o = (k / 8 - .5) * 16, [x, y, z] = edge(q, sg * (q.E + .8 + hash2(k, sg) * 1.6));   // rocks and reeds along the banks
+          if (Math.abs(o) < 4.5) continue;
+          Nature.blob(d, x + q.tx * o, y + .1, z + q.tz * o, .8, .4, .7, k * 3 + sg, [.6, .6, .58], [.36, .36, .35], .3);
+          for (let r = 0; r < 4; r++) add('blade', M4.chain(M4.T(x + q.tx * (o + r * .35), y + .8, z + q.tz * (o + r * .35)), M4.RZ((r - 1.5) * .18), M4.S(.07, 1.7, .07)), r % 2 ? '#4f7a33' : '#5f8a3a'); }
+        const [cx, cy, cz] = edge(q, sg * (q.w + 2.2));   // a warning sign: FORD
+        add('cyl', M4.TRS(cx - q.tx * 14, cy + 1.2, cz - q.tz * 14, 0, .12, 2.4, .12), '#9aa3b2');
+        add('box', M4.TRS(cx - q.tx * 14, cy + 2.6, cz - q.tz * 14, q.ang, 1.5, 1, .08), '#ffd23a');
+      }
+    }
     const H = (i, k) => hash2(i * 1.7 + 3, k * 2.3 + 11);
     this.bgList = [];
     const bgIsland = (i, x, y, z, sz) => {
@@ -2023,7 +2032,7 @@ class World {
       } else if (kind === 9) { // a big wind turbine, its blades turn (drawFeatures)
         const h2 = sz * 1.5;
         add('cyl', M4.TRS(x, y + h2 / 2, z, 0, u2 * 1.2, h2, u2 * 1.2), '#f4f4f4'); add('box', M4.TRS(x, y + h2, z, H(i, 8) * 6, u2 * 1.6, u2 * 1.6, u2 * 3.4), '#e8edf5');
-        this.turbines = this.turbines || []; this.turbines.push({ x, y: y + h2, z, yaw: H(i, 8) * 6, r: sz * .7, w: .6 + H(i, 9) * .6, off: u2 * 2 });
+        this.mills = this.mills || []; this.mills.push({ x, y: y + h2, z, yaw: H(i, 8) * 6, r: sz * .7, w: .6 + H(i, 9) * .6, off: u2 * 2 });
       } else if (kind === 10) { // a craggy snow-capped peak
         add('cone', M4.TRS(x, y + sz * .9, z, H(i, 9), sz * 1.5, sz * 1.8, sz * 1.4), rk(0)); add('cone', M4.TRS(x + sz * .4, y + sz * .6, z + sz * .2, 0, sz * .9, sz * 1.2, sz * .9), rk(1));
         add('cone', M4.TRS(x, y + sz * 1.45, z, H(i, 9), sz * .62, sz * .72, sz * .58), '#f7fbff');
@@ -2103,7 +2112,7 @@ class World {
       }
     }
     // ---- themed set pieces
-    this.balloons = []; this.turbines = this.turbines || [];
+    this.balloons = []; this.mills = this.mills || [];
     if (TK === 'sky') for (let k = 0; k < 11; k++) { // hot-air balloons drifting about
       const i = Math.floor(hash2(k, 91) * N), p = S[i], sg = hash2(k, 92) < .5 ? -1 : 1, off = p.E + 50 + hash2(k, 93) * 120;
       this.balloons.push({ x: p.x + p.tz * sg * off, y: p.y + 20 + hash2(k, 94) * 60, z: p.z - p.tx * sg * off, c: [['#e8323f', '#ffd23a'], ['#2f8cff', '#ffffff'], ['#3ddc84', '#ffd23a'], ['#b665ff', '#ff8a1f'], ['#ff5fa2', '#33e6ff']][k % 5], ph: k * 1.7 });
@@ -2299,7 +2308,7 @@ class World {
       for (const [ox, oz] of [[-.9, -.9], [.9, -.9], [.9, .9], [-.9, .9]]) GL.draw('box', M4.mul(M, M4.TRS(ox, -9.6, oz, 0, .08, 2.6, .08)), '#2a2d33', 1, 0, 0, false);
       GL.draw('sphere', M4.mul(M, M4.TRS(0, -10.2, 0, 0, .5, .8, .5)), '#ffb21f', 1, .6 + .4 * Math.sin(t * 9 + b.ph), 0, false);   // the burner
     }
-    for (const w of this.turbines || []) { // big wind turbines turning out on the islands
+    for (const w of this.mills || []) { // big wind turbines turning out on the islands
       const M = M4.chain(M4.T(w.x + Math.sin(w.yaw) * w.off, w.y, w.z + Math.cos(w.yaw) * w.off), M4.RY(w.yaw), M4.RZ(t * w.w));
       for (let k = 0; k < 3; k++) GL.draw('box', M4.mul(M, M4.chain(M4.RZ(k * 2.094), M4.T(0, w.r / 2, 0), M4.S(w.r * .1, w.r, w.r * .03))), '#ffffff', 1, .05, 4);
       GL.draw('sphere', M4.mul(M, M4.S(w.r * .07, w.r * .07, w.r * .07)), '#e8edf5', 1, 0, 4, false);

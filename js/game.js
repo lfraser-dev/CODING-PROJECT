@@ -487,7 +487,8 @@ function tryHumanPlace() {
 function goCountdown(round, order, at) {
   G.phase = 'countdown'; G.phaseT = 0; G.hz = 0; G.acc = 0; G.round = round; G.endT = 0;
   // online: catch up on however long the message took to reach us, so GO! happens at the same moment on every screen
-  if (G.mode === 'client' && at != null) { const hn = hostNow(), late = hn != null ? (hn - at) / 1000 : (G.rtt || 120) / 2000; G.phaseT = Math.max(0, Math.min(2.9, late)); G.lastBeep = Math.ceil(3 - G.phaseT) + 1; }
+  let late = 0;   // (if we're so late the countdown's already over, we go straight into the race with the clock where everyone else's is)
+  if (G.mode === 'client' && at != null) { const hn = hostNow(); late = Math.max(0, Math.min(60, hn != null ? (hn - at) / 1000 : (G.rtt || 120) / 2000)); }
   G.fireQ = false; G.shot = null; G.rmb = false; G.aimHeld = false;   // nothing queued from before fires at the start
   ['placebar', 'tip', 'draft', 'results'].forEach(id => show(id, false));
   const T = G.world.track;
@@ -497,6 +498,10 @@ function goCountdown(round, order, at) {
   G.follow = human() || G.cars[0];
   G.cam.yaw = heading(G.follow);
   G.lastBeep = 4; G.raceT = 0; G.botT = 0;
+  if (late) { G.phaseT = late; G.lastBeep = Math.ceil(3 - late) + 1; }
+  // online, the countdown and the race run off the real clock, so a slow machine doesn't fall behind everyone else
+  if (G.mode === 'client') G.hz = G.phaseT;   // the host's hazards are already that far along
+  G.cdWall = performance.now() - G.phaseT * 1000; G.wallT = G.phaseT;
   setHud(true); big('');
 }
 function gamepad() {
@@ -527,12 +532,13 @@ function humanInput() {
   return inp;
 }
 function updateRace(dt) {
-  const counting = G.phase === 'countdown';
+  const counting = G.phase === 'countdown', online = G.mode === 'host' || G.mode === 'client';
+  if (online && G.cdWall != null) { const T = (performance.now() - G.cdWall) / 1000; dt = Math.max(0, Math.min(10, T - G.wallT)); G.wallT = T; }
   if (counting) {
     const left = 3 - G.phaseT; G.phaseT += dt;
     const n = Math.ceil(left);
     if (n !== G.lastBeep && n > 0) { G.lastBeep = n; SFX.beep(); big(String(n)); }
-    if (left <= 0) { G.phase = 'race'; SFX.go(); big('GO!'); G.msgT = .8; }
+    if (left <= 0) { G.phase = 'race'; G.raceT = Math.max(0, G.phaseT - 3); SFX.go(); big('GO!'); G.msgT = .8; }
   } else {
     G.raceT += dt;
     if (G.msgT > 0 && (G.msgT -= dt) <= 0) big('');
@@ -540,7 +546,7 @@ function updateRace(dt) {
   aimFrame();
   G.acc += dt;
   let n = 0;
-  while (G.acc >= STEP && n < 12) {
+  while (G.acc >= STEP && n < (online ? 30 : 12)) {
     G.acc -= STEP; n++;
     G.hz += STEP;
     const t = G.hz;
@@ -579,7 +585,7 @@ function updateRace(dt) {
       else if (G.world.track.at(Math.floor(car.x / CELL), Math.floor(car.z / CELL)) === 'F') act({ c: 'fin', car: car.id, time: G.raceT });
     }
   }
-  if (G.acc > STEP * 4) G.acc = 0;
+  if (G.acc > STEP * 4) { if (online) G.hz += G.acc - STEP; G.acc = STEP; if (!online) G.acc = 0; }   // online: if we really can't keep up, skip ahead so the traps stay in time with everyone
   for (const car of G.cars) if (car.remote && car.alive) followNet(car, dt);
   G.world.updateHazards(G.hz, dt, onFx, G.cars);
   for (const c of G.cars) if (c.alive) updateWobble(c, dt);
@@ -1128,12 +1134,12 @@ function startOnline() {
   Net.broadcast({ t: 'start', cars: spec, map: G.mapIdx, target: G.target, skill: G.skill });
   G.readyWait = new Set(G.lobby.filter(p => p.id !== G.myId).map(p => p.id));
   startMatch(spec, G.mapIdx, G.target, G.skill);
-  // don't start the clock until everyone has finished building the map (or 8 s, so one slow laptop can't hold everyone up for ever)
+  // don't start the clock until everyone has finished building the map (or 25 s, so one very slow laptop can't hold everyone up for ever)
   const t0 = performance.now(), order = shuffle([0, 1, 2, 3]);
   big('Waiting for the getaway drivers…');
   const iv = setInterval(() => {
     if (G.mode !== 'host') { clearInterval(iv); return; }
-    if (G.readyWait.size && performance.now() - t0 < 8000) return;
+    if (G.readyWait.size && performance.now() - t0 < 25000) return;
     clearInterval(iv); G.readyWait = null; big(''); act({ c: 'countdown', round: 1, order });
   }, 100);
 }

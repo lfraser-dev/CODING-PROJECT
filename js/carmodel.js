@@ -404,6 +404,27 @@ function buildBuggy(M, car, get, box, cyl, rod, surf) {
   for (const sg of [-1, 1]) { const z = -.25, y = surf(sg * .38, z); box('misc', sg * .38, y + .02, z, .5, .12, .55, COL.black); box('misc', sg * .38, y + .35, z - .3, .5, .65, .1, COL.black); }
 }
 
+// baked wheel meshes in unit space (radius 1, width 1: drawn scaled by S(r, wide, r)), cached by rim style, cap colour and popped
+const WHEEL_CACHE = new Map();
+function wheelMeshes(rim, cap, popped) {
+  const key = rim + '|' + cap + '|' + (popped ? 1 : 0); let W = WHEEL_CACHE.get(key); if (W) return W;
+  const R = { p: [], n: [], c: [] }, G2 = { p: [], n: [], c: [] }, A = (d, prim, m, col) => GL.addPrim(d, prim, m, col);
+  const r = 1, wide = 1, k3 = 1 + .07 / .3, metal = rim === 'gold' ? '#ffcf4a' : rim === 'black' ? '#2a2d33' : '#c9d0db';
+  if (!popped) {
+    A(R, 'cyl', M4.S(2, 1, 2), '#16181d');
+    A(R, 'cyl', M4.S(1.94, 1.04, 1.94), '#1c1f25');                                                     // rounded shoulder
+    for (let k = 0; k < 14; k++) A(R, 'box', M4.chain(M4.RY(k * .4488), M4.T(.985, 0, 0), M4.S(.1, .9, .2)), '#202329');   // tread blocks
+  } else for (let k = 0; k < 5; k++) A(R, 'box', M4.chain(M4.RY(k * 1.25), M4.T(1.05, 0, 0), M4.S(.6, .9, .45)), '#15171c');
+  A(R, 'cyl', M4.S(1.5, 1 + .02 / .3, 1.5), popped ? '#7a808a' : '#262a31');                              // sidewall
+  A(G2, 'cyl', M4.S(1.24, 1 + .04 / .3, 1.24), rim === 'gold' ? '#ffd86a' : rim === 'black' ? '#3a3f49' : '#dfe5ee');
+  A(G2, 'cyl', M4.S(1.08, 1 + .05 / .3, 1.08), '#2a2e35');
+  if (rim === 'mesh') for (let k = 0; k < 10; k++) A(G2, 'box', M4.chain(M4.RY(k * .6283), M4.T(.28, 0, 0), M4.RY(.5), M4.S(.6, k3, .06)), metal);
+  else if (rim === 'tri') for (let k = 0; k < 3; k++) A(G2, 'box', M4.chain(M4.RY(k * 2.094), M4.T(.3, 0, 0), M4.S(.6, k3, .34)), metal);
+  else if (rim === 'dish') { A(G2, 'cyl', M4.S(1.12, 1 + .06 / .3, 1.12), '#e8edf3'); for (let k = 0; k < 8; k++) A(G2, 'box', M4.chain(M4.RY(k * .785), M4.T(.2, 0, 0), M4.S(.4, 1 + .08 / .3, .1)), '#9aa3b2'); }
+  else for (let k = 0; k < 5; k++) A(G2, 'box', M4.chain(M4.RY(k * 1.2566), M4.T(.3, 0, 0), M4.S(.58, k3, .2)), metal);
+  A(G2, 'cyl', M4.S(.32, 1 + .09 / .3, .32), cap);
+  W = { rubber: GL.upload(R), rim: GL.upload(G2) }; WHEEL_CACHE.set(key, W); return W;
+}
 // ---- a wheel: tyre with tread, sidewall, rim (in the garage style) and a brake caliper. Returns its hub (car space)
 function drawWheel(base, car, i, M) {
   const WH = car.wh || WHEELS, wh = WH[i], ax = wh[2] > 0 ? 0 : 1, sg = Math.sign(wh[0]);
@@ -417,21 +438,11 @@ function drawWheel(base, car, i, M) {
   y = Math.min(y, GROUND_Y + M.r[ax] + .035);
   const steer = wh[3] ? -car.steer * (.36 - .2 * Math.min(1, speedOf(car) / 40)) : 0;
   const m = M4.chain(base, M4.T(x, y, wh[2]), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
-  if (!popped) {
-    GL.draw('cyl', M4.mul(m, M4.S(r * 2, wide, r * 2)), '#16181d');
-    GL.draw('cyl', M4.mul(m, M4.S(r * 1.94, wide * 1.04, r * 1.94)), '#1c1f25');                                     // rounded shoulder
-    for (let k = 0; k < 14; k++) GL.draw('box', M4.chain(m, M4.RY(k * .4488), M4.T(r * .985, 0, 0), M4.S(.04, wide * .9, r * .2)), '#202329');   // tread blocks
-  } else for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.25), M4.T(r * 1.05, 0, 0), M4.S(.25, wide * .9, .35)), '#15171c');
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.5, wide + .02, r * 1.5)), popped ? '#7a808a' : '#262a31');                     // sidewall
-  const rim = car.rim || 'std', metal = rim === 'gold' ? '#ffcf4a' : rim === 'black' ? '#2a2d33' : '#c9d0db', cap = car.accent || car.paint || car.color;
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.24, wide + .04, r * 1.24)), rim === 'gold' ? '#ffd86a' : rim === 'black' ? '#3a3f49' : '#dfe5ee', 1, 0, GL.MAT.GLOSS);
-  GL.draw('cyl', M4.mul(m, M4.S(r * 1.08, wide + .05, r * 1.08)), '#2a2e35', 1, 0, 4);
+  // the whole wheel is two baked meshes (rubber, and the shiny rim), made once per style: far fewer draw calls than piece by piece
+  const rim = car.rim || 'std', cap = car.accent || car.paint || car.color, W = wheelMeshes(rim, cap, !!popped), U = M4.mul(m, M4.S(r, wide, r));
+  GL.draw(W.rubber, U, '#ffffff');
+  GL.draw(W.rim, U, '#ffffff', 1, 0, GL.MAT.GLOSS);
   if (r < .6 && !popped) GL.draw('box', M4.chain(base, M4.T(x - sg * wide * .18, y + r * .38, wh[2] + r * .22), M4.RY(steer), M4.S(.08, r * .45, r * .5)), '#e2262f', 1, .1, 4);   // brake caliper, behind the spokes
-  if (rim === 'mesh') for (let k = 0; k < 10; k++) GL.draw('box', M4.chain(m, M4.RY(k * .6283), M4.T(r * .28, 0, 0), M4.RY(.5), M4.S(r * .6, wide + .07, r * .06)), metal, 1, 0, GL.MAT.GLOSS);
-  else if (rim === 'tri') for (let k = 0; k < 3; k++) GL.draw('box', M4.chain(m, M4.RY(k * 2.094), M4.T(r * .3, 0, 0), M4.S(r * .6, wide + .07, r * .34)), metal, 1, 0, GL.MAT.GLOSS);
-  else if (rim === 'dish') { GL.draw('cyl', M4.mul(m, M4.S(r * 1.12, wide + .06, r * 1.12)), '#e8edf3', 1, 0, GL.MAT.GLOSS); for (let k = 0; k < 8; k++) GL.draw('box', M4.chain(m, M4.RY(k * .785), M4.T(r * .2, 0, 0), M4.S(r * .4, wide + .08, r * .1)), '#9aa3b2', 1, 0, GL.MAT.GLOSS); }
-  else for (let k = 0; k < 5; k++) GL.draw('box', M4.chain(m, M4.RY(k * 1.2566), M4.T(r * .3, 0, 0), M4.S(r * .58, wide + .07, r * .2)), metal, 1, 0, GL.MAT.GLOSS);
-  GL.draw('cyl', M4.mul(m, M4.S(r * .32, wide + .09, r * .32)), cap, 1, 0, GL.MAT.GLOSS);
   return [x, y, wh[2]];
 }
 

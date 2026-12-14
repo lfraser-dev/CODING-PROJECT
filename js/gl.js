@@ -263,7 +263,11 @@ const GL = (() => {
       return b;
     });
     gl.bindVertexArray(null);
-    return { vao, bufs, count: d.p.length / 3 };
+    // a bounding sphere, so whatever's off screen (or out of the shadow map) can be skipped
+    const P = d.p; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    const bc = P.length ? [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2] : [0, 0, 0], br = P.length ? Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 : 0;
+    return { vao, bufs, count: d.p.length / 3, bc, br };
   }
 
   // ---- primitive builders: {p, n, c} ----
@@ -461,12 +465,30 @@ const GL = (() => {
 
   function draw(name, m, col, alpha = 1, emis = 0, mat = 0, cast = true) {
     const mesh = typeof name === 'string' ? meshes[name] : name;
-    const item = [mesh, m, hexRGB(col), alpha, emis, mat, cast];
+    // where it is in the world, and how big: for culling
+    const b = mesh.bc || [0, 0, 0], bx = b[0], by = b[1], bz = b[2];
+    const cx = m[0] * bx + m[4] * by + m[8] * bz + m[12], cy = m[1] * bx + m[5] * by + m[9] * bz + m[13], cz = m[2] * bx + m[6] * by + m[10] * bz + m[14];
+    const sc = Math.sqrt(Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10]));
+    const item = [mesh, m, hexRGB(col), alpha, emis, mat, cast, cx, cy, cz, (mesh.br ?? 1e9) * sc];
     if (alpha < 0.999) trans.push(item); else queue.push(item);
   }
 
+  // the six planes of a view-projection matrix, for sphere culling
+  function planes(vp) {
+    const r = (a, b, c, d) => { const l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l, d / l]; }, m = vp;
+    return [r(m[3] + m[0], m[7] + m[4], m[11] + m[8], m[15] + m[12]), r(m[3] - m[0], m[7] - m[4], m[11] - m[8], m[15] - m[12]),
+      r(m[3] + m[1], m[7] + m[5], m[11] + m[9], m[15] + m[13]), r(m[3] - m[1], m[7] - m[5], m[11] - m[9], m[15] - m[13]),
+      r(m[3] + m[2], m[7] + m[6], m[11] + m[10], m[15] + m[14]), r(m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14])];
+  }
+  function visible(it, pl, cam, far) {
+    const x = it[7], y = it[8], z = it[9], r = it[10];
+    if (far && cam) { const dx = x - cam[0], dy = y - cam[1], dz = z - cam[2]; if (dx * dx + dy * dy + dz * dz > (far + r) * (far + r)) return false; }
+    for (let k = 0; k < 6; k++) { const p = pl[k]; if (p[0] * x + p[1] * y + p[2] * z + p[3] < -r) return false; }
+    return true;
+  }
+  let culled = 0;
   function end() {
-    const f = frame;
+    const f = frame; culled = 0;
     // shadow pass
     const L = LIGHT, R = f.radius, fc = f.focus;
     const eye = [fc[0] + L[0] * 300, fc[1] + L[1] * 300, fc[2] + L[2] * 300];
@@ -478,7 +500,8 @@ const GL = (() => {
     gl.uniformMatrix4fv(DU.uLVP, false, lightVP);
     gl.disable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
     gl.disable(gl.CULL_FACE);
-    for (const it of queue) if (it[6]) { gl.uniformMatrix4fv(DU.uM, false, it[1]); gl.bindVertexArray(it[0].vao); gl.drawArrays(gl.TRIANGLES, 0, it[0].count); }
+    const lp = planes(lightVP);
+    for (const it of queue) if (it[6] && visible(it, lp)) { gl.uniformMatrix4fv(DU.uM, false, it[1]); gl.bindVertexArray(it[0].vao); gl.drawArrays(gl.TRIANGLES, 0, it[0].count); }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
@@ -525,13 +548,14 @@ const GL = (() => {
     rawDraw(skyMesh, M4.TRS(cam[0], cam[1], cam[2], 0, 1500, 1500, 1500), [1,1,1], 1, 0, MAT.SKY);
     gl.enable(gl.CULL_FACE); gl.depthMask(true);
     gl.disable(gl.BLEND);
-    for (const it of queue) rawDraw(...it);
+    const pl = planes(vp), far = f.fogF * 1.05;
+    for (const it of queue) if (visible(it, pl, cam, far)) rawDraw(...it); else culled++;
     drawSprites(vp, cam, sprites, 0);
     gl.enable(gl.BLEND); gl.depthMask(false);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4); drawSprites(vp, cam, blobs, 1); gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindVertexArray(null);
     trans.sort((a, b) => dist2(b[1], cam) - dist2(a[1], cam));
-    for (const it of trans) rawDraw(...it);
+    for (const it of trans) if (visible(it, pl, cam, far)) rawDraw(...it);
     gl.depthMask(true);
     if (flip) gl.frontFace(gl.CCW);
     if (scissor) gl.disable(gl.SCISSOR_TEST);
@@ -594,5 +618,5 @@ const GL = (() => {
     return upload(d);
   }
 
-  return { init, resize, begin, draw, end, upload, addPrim, loft, prims, MAT, LIGHT, sprite, setAtlas, frameTime, setQuality, get quality() { return Q; }, get post() { return P.on; }, get canvas() { return canvas; } };
+  return { init, resize, begin, draw, end, upload, addPrim, loft, prims, MAT, LIGHT, sprite, setAtlas, frameTime, setQuality, get quality() { return Q; }, get culled() { return culled; }, get post() { return P.on; }, get canvas() { return canvas; } };
 })();
