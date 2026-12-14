@@ -339,6 +339,7 @@ class World {
     return (this.plankDiscs || []).some(dk => Math.hypot(x - dk.x, z - dk.z) < dk.r);
   }
   surfaceAt(x, z) {
+    if (this.track.fords) { const inf = this.track.info(x, z); if (inf && inf.p.ford && inf.al < inf.p.E) return { type: 'water' }; }
     if (this.planks && this.planks.length && this.onPlank(x, z)) return null;   // the sky planks drive like the road
     for (const p of this.near(x, z)) {
       if (PIECES[p.type].splash && inSplash(p, x, z)) return { type: p.type };
@@ -408,12 +409,16 @@ class World {
     const T = this.track, inf = T.info(x, z);
     // low rails along the edges (none near the finish)
     const cliff = inf && inf.p.ledge && (Math.sign(inf.lat) || 1) === inf.p.ledge;   // the cliff face along a ledge
-    if (inf && !inf.gap && !inf.inside && (inf.p.rail || inf.p.tunnel || inf.p.yard || cliff) && inf.al < inf.p.E + 2.5 && !(inf.b === 0 || inf.b === T.S.length - 1)) {
-      const top = inf.y + (inf.p.tunnel || cliff ? 7.5 : inf.p.yard ? 3.2 : inf.p.bouncy ? 3.6 : 1.9);   // a bit taller than it looks, so you can't hop it by riding along it
+    if (inf && !inf.gap && !inf.inside && (inf.p.rail || inf.p.tunnel || inf.p.yard || inf.p.court || inf.p.wallTop || cliff) && inf.al < inf.p.E + 2.5 && !(inf.b === 0 || inf.b === T.S.length - 1)) {
+      const top = inf.y + (inf.p.tunnel || cliff ? 7.5 : inf.p.yard || inf.p.court || inf.p.wallTop ? 3.2 : inf.p.bouncy ? 3.6 : 1.9);   // a bit taller than it looks, so you can't hop it by riding along it
       if (y < top && y > top - 6) {
         const sg = Math.sign(inf.lat) || 1;
         return { nx: -sg * inf.p.tz, nz: sg * inf.p.tx, pen: inf.al - inf.p.E + .05 };
       }
+    }
+    for (let k = 0; k < (this.gates || []).length; k++) { // a portcullis that's down
+      const g = this.gates[k], al = (x - g.x) * g.tx + (z - g.z) * g.tz, lt = (x - g.x) * g.tz - (z - g.z) * g.tx;
+      if (Math.abs(al) < .7 && Math.abs(lt) < g.E + 1 && y - g.y < 7 && y - g.y > -2 && this.track.portAt(k, this.track.time) < .3) { const sg = Math.sign(al) || 1; return { nx: g.tx * sg, nz: g.tz * sg, pen: .7 - Math.abs(al) }; }
     }
     for (const p of this.near(x, z)) {
       const ry = y - p.by;
@@ -445,7 +450,13 @@ class World {
     if (ahead && this.shunters && this.shunters.length && this.shuntNear(x, z, y, t)) return 'HIT BY A TRAIN';   // where the trains will really be then, not just whether the barriers are down
     if (ahead) for (let k = 0; k < this.track.boulders.length; k++) {
       const b = this.boulderAt(k, t + ahead);
-      if (b && Math.hypot(b.x - x, b.z - z) < BOULDER_R + 2.5) return 'SQUASHED';
+      if (b && Math.hypot(b.x - x, b.z - z) < b.r + 2.5) return 'SQUASHED';
+    }
+    if (ahead) {
+      for (let k = 0; k < (this.gates || []).length; k++) { const g = this.gates[k], al = (x - g.x) * g.tx + (z - g.z) * g.tz, lt = (x - g.x) * g.tz - (z - g.z) * g.tx;
+        if (Math.abs(al) < 3 && Math.abs(lt) < g.E + 1 && Math.abs(y - g.y) < 6 && this.track.portAt(k, t + ahead) < .45) return 'PORTCULLISED'; }
+      for (let k = 0; k < (this.cats || []).length; k++) { const c = this.catShot(k, t + ahead);
+        if (c.u > c.F - .2 && c.u < c.F + .35 && Math.hypot(x - c.tg[0], z - c.tg[2]) < 5.2 && Math.abs(y - c.tg[1]) < 5) return 'CATAPULTED'; }
     }
     const nearP = this.near(x, z); if (!nearP.length && !this.balls.length) return '';
     const gy = nearP.length ? this.track.height(x, z) : 0;
@@ -502,6 +513,18 @@ class World {
       }
       if (p.type === 'sideram' && p.hitT > gameClock() - .05 && ready(p, .8)) out.push({ dmg: 20, why: 'RAMMED' });
       if (p.type === 'barrels' && (car.cd['b' + p.id + 0] > t + .95 || car.cd['b' + p.id + 1] > t + .95) && ready(p, .9)) out.push({ dmg: 16, why: 'BARRELLED' });
+    }
+    for (let k = 0; k < (this.cats || []).length; k++) { // a catapult boulder landing on you
+      const c = this.catShot(k, t); if (c.u < c.F || c.u > c.F + .3 || t < (cd['cat' + k] || 0)) continue;
+      const dx = car.x - c.tg[0], dz = car.z - c.tg[2], dd = Math.hypot(dx, dz);
+      if (dd < 4.3 && Math.abs(car.y - c.tg[1]) < 4) { cd['cat' + k] = t + 1.5; out.push({ dmg: 38, why: 'CATAPULTED', dv: [dx / (dd + .3) * 9, 12, dz / (dd + .3) * 9] }); }
+    }
+    for (let k = 0; k < (this.gates || []).length; k++) { // caught under a portcullis as it slams
+      const g = this.gates[k], al = (car.x - g.x) * g.tx + (car.z - g.z) * g.tz, lt = (car.x - g.x) * g.tz - (car.z - g.z) * g.tx, o = this.track.portAt(k, t);
+      if (o < .5 && o > 0 && Math.abs(al) < 1.6 && Math.abs(lt) < g.E + 1 && Math.abs(car.y - g.y) < 4 && t > (cd['pc' + k] || 0)) {
+        cd['pc' + k] = t + 1.5; const sg = Math.sign(car.vel[0] * g.tx + car.vel[2] * g.tz) || 1;
+        out.push({ dmg: 30, why: 'PORTCULLISED', dv: [g.tx * sg * 9, 5, g.tz * sg * 9] });
+      }
     }
     for (const b of this.balls) if (!b.hit && Math.hypot(b.x - car.x, b.z - car.z) < 3 && Math.abs(car.y - b.y) < 2.8) {
       b.hit = true; b.life = 0;
@@ -593,11 +616,17 @@ class World {
 
   // the boulder rolls down its stretch of road every 11 seconds, weaving side to side
   boulderAt(k, t) {
-    const T = this.track, B = T.boulders[k], per = 11, u = ((t + k * 4.3) % per) / (per - 2.5);
+    const T = this.track, B = T.boulders[k], per = B.per || 11, u = ((t + (B.hay ? B.ph : k * 4.3)) % per) / (per - 2.5), r = B.r || BOULDER_R;
     if (u > 1 || u < 0) return null;
-    const s = B.s0 + u * (B.s1 - B.s0), p = T.sampleAt(s), lat = Math.sin(u * 7 + k) * p.w * .45;
-    const x = p.x + p.tz * lat, z = p.z - p.tx * lat, drop = Math.max(0, 1 - u * 25) * 30;
-    return { x, z, y: T.height(x, z) + BOULDER_R + drop, roll: (s - B.s0) / BOULDER_R, ang: p.ang, u };
+    const s = B.hay ? B.s1 - u * (B.s1 - B.s0) : B.s0 + u * (B.s1 - B.s0), p = T.sampleAt(s);   // hay bales roll back down the road towards you
+    const lat = B.hay ? B.lat * p.w + Math.sin(u * 5 + k) * 1.2 : Math.sin(u * 7 + k) * p.w * .45;
+    const x = p.x + p.tz * lat, z = p.z - p.tx * lat, drop = Math.max(0, 1 - u * 25) * (B.hay ? 14 : 30);
+    return { x, z, y: T.height(x, z) + r + drop, roll: Math.abs(s - B.s0) / r, ang: p.ang, u, r, hay: B.hay };
+  }
+  // catapult k's shot at time t: u = time since it threw, F = flight time, tg = where it lands
+  catShot(k, t) {
+    const c = this.cats[k], F = 1.9, tt = Math.max(0, t) + c.ph, n = Math.floor(tt / c.per), u = t < 0 ? 99 : tt - n * c.per;
+    return { u, F, n, tg: c.tg[n % c.tg.length], per: c.per };
   }
   interact(car, t, dt, fx) {
     car.cd = car.cd || {};
@@ -634,6 +663,7 @@ class World {
         }
       }
     }
+    if (this.track.fords && Math.hypot(car.vel[0], car.vel[2]) > 7 && Math.random() < dt * 14) { const inf = this.track.info(car.x, car.z); if (inf && inf.p.ford) fx && fx('splash', null, car); }
     if (this.gusts && this.gusts.length) { // crosswind on the exposed stretches
       const inf = this.track.info(car.x, car.z);
       if (inf && inf.p.gust && inf.al < inf.p.E + 2) { const g = this.track.gustAt(inf.s, t) * 11 * (car.contacts ? 1 : .6); car.vel[0] += inf.p.tz * g * dt; car.vel[2] -= inf.p.tx * g * dt; }
@@ -642,12 +672,12 @@ class World {
     for (let k = 0; k < this.track.boulders.length; k++) {
       const b = this.boulderAt(k, t); if (!b) continue;
       const d = [car.x - b.x, car.y - b.y, car.z - b.z], l = Math.hypot(...d);
-      if (l < BOULDER_R + 1.5 && l > .01) {
-        const n = d.map(v => v / l), pen = BOULDER_R + 1.5 - l;
+      if (l < b.r + 1.5 && l > .01) {
+        const n = d.map(v => v / l), pen = b.r + 1.5 - l;
         car.pos = [car.pos[0] + n[0] * pen, car.pos[1] + Math.max(0, n[1]) * pen, car.pos[2] + n[2] * pen]; car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
         if (t > (car.cd['b' + k] || 0)) {
           car.cd['b' + k] = t + .8;
-          car.vel = [car.vel[0] + n[0] * 18 * kb, car.vel[1] + 8 * kb, car.vel[2] + n[2] * 18 * kb];
+          const kk = b.hay ? .6 : 1; car.vel = [car.vel[0] + n[0] * 18 * kb * kk, car.vel[1] + 8 * kb * kk, car.vel[2] + n[2] * 18 * kb * kk];
           fx && fx('boulder', { x: b.x, y: b.y, z: b.z }, car);
         }
       }
@@ -1251,6 +1281,17 @@ class World {
           // the tube itself is the wall here
         } else if (a.rail && a.pipe) {
           span(dst, A, B, .55, 1.1, .7, (i >> 1) % 2 ? '#dff3ff' : '#bfe6ff');
+        } else if (a.court || a.pc) { // the courtyard's curtain wall
+          const Aw = edge(a, sg * (a.E + .4)), Bw = edge(b, sg * (b.E + .4));
+          span(d, Aw, Bw, 2, 4.2, 1.6, (i >> 2) % 2 ? '#a9a296' : '#b4ad9f');
+          if (i % 2 === 0) add('box', M4.TRS(Aw[0], Aw[1] + 4.6, Aw[2], a.ang, 1.8, 1.2, 1.3), '#a39b8e');
+          if (a.court && i % 16 === 8 && sg > 0) for (const s2 of [-1, 1]) { const [x, y, z] = edge(a, s2 * (a.E + .4)); add('box', M4.chain(M4.T(x - a.tz * s2 * .9, y + 2.4, z + a.tx * s2 * .9), M4.RY(a.ang), M4.S(.08, 3.4, 1.8)), s2 > 0 ? '#c8202a' : '#2f5fd0'); add('box', M4.chain(M4.T(x - a.tz * s2 * .92, y + 2.4, z + a.tx * s2 * .92), M4.RY(a.ang), M4.S(.08, .5, .5)), '#ffd23a'); }   // heraldic banners
+        } else if (a.wallTop) { // battlements: a crenellated parapet, and the curtain wall falling away below
+          const Aw = edge(a, sg * (a.E + .3)), Bw = edge(b, sg * (b.E + .3));
+          span(d, Aw, Bw, .6, 1.4, 1, '#b4ad9f');
+          if (i % 2 === 0) add('box', M4.TRS(Aw[0], Aw[1] + 1.9, Aw[2], a.ang, 1.1, 1.2, 1.7), '#aaa294');
+          if (sg < 0) { const yb = T.minY - 28; add('box', M4.TRS((a.x + b.x) / 2, (a.y + yb) / 2 - .6, (a.z + b.z) / 2, a.ang, a.E * 2 + 2.6, a.y - yb, Math.hypot(b.x - a.x, b.z - a.z) + .1), (i >> 1) % 3 ? '#a8a194' : '#9d9689');
+            if (i % 24 === 12) for (const s2 of [-1, 1]) { const [x, y, z] = edge(a, s2 * (a.E + 2.6)); add('cyl', M4.TRS(x, (y + 3 + yb) / 2, z, 0, 5, y + 3 - yb, 5), '#b9b2a6'); add('cone', M4.TRS(x, y + 5.5, z, 0, 5.8, 5, 5.8), '#e2262f'); add('box', M4.TRS(x, y + 9, z, a.ang, .1, 2, .1), '#5a4232'); } }   // turrets
         } else if (a.yard) {
           if (i % 2 === 0) { const [x, y, z] = A; add('box', M4.TRS(x, y + .7, z, a.ang, .9, 1.4, 2.1), (i >> 1) % 2 ? '#ffd23a' : '#2a2d33'); }   // striped concrete barriers
         } else if (a.rail && !a.pipe) {
@@ -1261,7 +1302,7 @@ class World {
           } else span(dst, A, B, .8, .35, .3, (i >> 1) % 2 ? (sp >= 0 ? '#ffd23a' : th.rail) : '#f2f2f2');
           if (i % 2 === 0) addTo(dst, 'box', M4.TRS(A[0], A[1] + .4, A[2], 0, .22, .8, .22), '#9aa3b2');
         }
-        if (!a.tunnel && !a.pipe && !a.bouncy && !a.pin && !a.street && !a.yard && a.train < 0 && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && a.s > 20) { // trees, bushes, flowers and rocks on the verges
+        if (!a.tunnel && !a.pipe && !a.bouncy && !a.pin && !a.street && !a.yard && !a.court && !a.wallTop && !a.pc && a.train < 0 && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && a.s > 20) { // trees, bushes, flowers and rocks on the verges
           const r = hash2(i * 1.7, sg), kinds = th.trees || ['pine'];
           if (r < .12) {
             const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .75 + hash2(sg, i) * .65;
@@ -1293,7 +1334,7 @@ class World {
           if (i % 22 === (sg > 0 ? 3 : 14) && hash2(i, sg * 17) < .8) prop(a, sg, i);
         }
         { // finer detail: grass tufts, lamp posts, and grass or icicles hanging over the island's edge
-          const plain = !a.gap && sp < 0 && !a.pipe && !a.tunnel && !a.street && !a.yard && !a.pin && a.roller < 0 && a.db < 0 && !a.bouncy && a.train < 0 && !(a.ledge && sg === a.ledge);
+          const plain = !a.gap && sp < 0 && !a.pipe && !a.tunnel && !a.street && !a.yard && !a.court && !a.wallTop && !a.pc && !a.pin && a.roller < 0 && a.db < 0 && !a.bouncy && a.train < 0 && !(a.ledge && sg === a.ledge);
           if (plain && TK !== 'snow' && TK !== 'neon' && hash2(i * 2.3, sg * 5) < .45) { // a tuft of grass
             const [x, y, z] = edge(a, sg * (a.w + .8 + hash2(i, sg * 21) * (a.E - a.w - 1.4))), c = TK === 'desert' ? '#b99a5a' : shade(th.grass[1], .78);
             for (let k = 0; k < 8; k++) { const a2 = hash2(k, i) * 6.28, h = .5 + hash2(i, k) * .55, lean = .15 + hash2(k + 3, i) * .45;   // a clump of fine blades, splayed out
@@ -1307,7 +1348,7 @@ class World {
             addTo(glow, 'box', M4.TRS(x + ox * 2.7, y + 7.65, z + oz * 2.7, a.ang, .55, .1, .9), neon ? ['#ff3ccf', '#33e6ff'][(i / 30 | 0) % 2] : '#fff2c4');
             this.addStatic(x, z, .4, y - 2, y + 8);
           }
-          if (!a.gap && sp < 0 && !a.tunnel && !a.yard && !a.street && !(a.ledge && sg === a.ledge) && a.roller < 0 && a.db < 0 && i % 2 === 0) { // hanging off the edge
+          if (!a.gap && sp < 0 && !a.tunnel && !a.yard && !a.court && !a.wallTop && !a.pc && !a.street && !(a.ledge && sg === a.ledge) && a.roller < 0 && a.db < 0 && i % 2 === 0) { // hanging off the edge
             const [x, y, z] = edge(a, sg * (a.E + .25)), l = .8 + hash2(i, sg * 23) * (TK === 'desert' ? 1 : 3.2);
             if (TK === 'snow') add('cone', M4.chain(M4.T(x, y - .6 - l / 2, z), M4.RX(Math.PI), M4.S(.35, l, .35)), '#e6f6ff');
             else if (TK !== 'desert' && TK !== 'neon') add('box', M4.TRS(x + a.tx * (hash2(i, 3) - .5), y - .5 - l / 2, z + a.tz * (hash2(i, 3) - .5), a.ang, .2, l, .5), hash2(i, sg) < .5 ? th.lip : '#3f6b2e');
@@ -1797,6 +1838,48 @@ class World {
       this.cannons.push({ g, x: qf.x, y: qf.y + Rb - 1.2, z: qf.z, tx: qf.tx, tz: qf.tz, R: Rb, hitT: -9 });
       for (const sg of [-1, 1]) { const [x, y, z] = edge(L0, sg * (L0.E - 1)); add('cyl', M4.TRS(x, y + 3, z, 0, .7, 6, .7), '#3a3f4a'); addTo(glow, 'sphere', M4.TRS(x, y + 6.4, z, 0, 1.4, 1.4, 1.4), '#3ddc84'); }   // the landing beacons
     });
+    // ---- the ford: a shallow river running across the road, with stepping stones and reeds at the edges
+    for (let i = 0; i < N - 1; i++) if (S[i].ford && !(S[i - 1] && S[i - 1].ford)) {
+      let e = i; while (e + 1 < N && S[e + 1].ford) e++;
+      const q = S[Math.round((i + e) / 2)], len = S[e].s - S[i].s + 6;
+      addTo(wat, 'box', M4.TRS(q.x, q.y + .14, q.z, q.ang, q.E * 2 + 2, .12, len), '#2f8ccf');
+      for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) { const [x, y, z] = edge(q, sg * (q.E + .6 + hash2(k, sg) * 1.5)), o = (k / 6 - .5) * len;
+        Nature.blob(d, x + q.tx * o, y + .15, z + q.tz * o, .7, .35, .6, k * 3 + sg, [.62, .62, .6], [.36, .36, .35], .3);
+        for (let r = 0; r < 3; r++) add('blade', M4.chain(M4.T(x + q.tx * (o + r * .4), y + .7, z + q.tz * (o + r * .4)), M4.RZ((r - 1) * .2), M4.S(.06, 1.6, .06)), '#4f7a33'); }
+    }
+    // ---- castle gatehouses: a tower each side, the gate arch over the road (its portcullis is drawn live)
+    this.gates = (T.portc || []).map(pc => {
+      const p = S[pc.i];
+      for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + 4));
+        add('cyl', M4.TRS(x, (y + 22 + y - 30) / 2, z, 0, 7.6, 52, 7.6), '#bdb6aa');
+        add('cyl', M4.TRS(x, y + 22.4, z, 0, 8.6, .8, 8.6), '#a8a094');
+        for (let k = 0; k < 8; k++) { const an = k / 8 * Math.PI * 2; add('box', M4.TRS(x + Math.cos(an) * 3.7, y + 23.5, z + Math.sin(an) * 3.7, -an, 1.5, 1.6, 1.5), '#a8a094'); }
+        add('cone', M4.TRS(x, y + 27, z, 0, 8, 7, 8), '#e2262f'); add('cyl', M4.TRS(x, y + 32, z, 0, .14, 3.4, .14), '#5a4232');
+        add('box', M4.chain(M4.T(x, y + 33, z), M4.RY(p.ang + Math.PI / 2), M4.T(1, 0, 0), M4.S(2, 1.2, .05)), sg > 0 ? '#2f5fd0' : '#ffd23a');
+        add('box', M4.TRS(x, y + 9, z, p.ang, .2, 2.4, 1), '#2a2622'); add('box', M4.TRS(x, y + 9, z, p.ang + Math.PI / 2, .2, 2.4, 1), '#2a2622');   // arrow slits
+        this.addStatic(x, z, 3.8, y - 2, y + 24);
+      }
+      add('box', M4.TRS(p.x, p.y + 12.5, p.z, p.ang, p.E * 2 + 8, 6, 6), '#b4ad9f');                 // the arch block over the road
+      for (let k = -4; k <= 4; k++) add('box', M4.TRS(p.x + p.tz * k * (p.E + 3) / 4.5, p.y + 16.2, p.z - p.tx * k * (p.E + 3) / 4.5, p.ang, 1.6, 1.4, 6.2), '#a8a094');
+      add('box', M4.TRS(p.x + p.tx * 3.05, p.y + 13, p.z + p.tz * 3.05, p.ang, 5, 3.2, .1), '#2f5fd0'); add('box', M4.TRS(p.x - p.tx * 3.05, p.y + 13, p.z - p.tz * 3.05, p.ang, 5, 3.2, .1), '#2f5fd0');   // the coat of arms, both faces
+      for (const dz of [-3.05, 3.05]) add('box', M4.TRS(p.x + p.tx * dz * 1.01, p.y + 13, p.z + p.tz * dz * 1.01, p.ang, 1.2, 2.2, .1), '#ffd23a');
+      return { x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, E: p.E, ang: p.ang };
+    });
+    // ---- catapults on the verges, each with a handful of spots on the road it lobs boulders at
+    this.cats = (T.catapults || []).map((ct, k) => {
+      const p = S[ct.i], sg = ct.side, [cx, cy, cz] = edge(p, sg * (p.court ? p.E - 2.9 : p.E + 4.2)), dx = -sg * p.tz, dz = sg * p.tx, yaw = Math.atan2(-dz, dx);
+      const L = (lx, ly, lz) => [cx + lx * Math.cos(yaw) + lz * Math.sin(yaw), cy + ly, cz - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+      const C = M4.chain(M4.T(cx, cy, cz), M4.RY(yaw));
+      add('box', M4.mul(C, M4.TRS(0, .9, 0, 0, 5.6, .5, 3.6)), '#7a5232');
+      for (const sz of [-1.5, 1.5]) add('box', M4.mul(C, M4.TRS(0, .9, sz, 0, 5.8, .6, .5)), '#6a4628');
+      for (const wx of [-2, 2]) for (const wz of [-2, 2]) { add('cyl', M4.mul(C, M4.chain(M4.T(wx, .9, wz), M4.RX(Math.PI / 2), M4.S(1.8, .4, 1.8))), '#5a3c22'); add('cyl', M4.mul(C, M4.chain(M4.T(wx, .9, wz * 1.01), M4.RX(Math.PI / 2), M4.S(.5, .45, .5))), '#3a3d44'); }
+      for (const sz of [-1.3, 1.3]) { add('box', M4.mul(C, M4.chain(M4.T(-.5, 2.4, sz), M4.RZ(-.35), M4.S(.4, 3.4, .4))), '#7a5232'); add('box', M4.mul(C, M4.chain(M4.T(1.1, 2.4, sz), M4.RZ(.35), M4.S(.4, 3.4, .4))), '#7a5232'); }
+      add('cyl', M4.mul(C, M4.chain(M4.T(.3, 3.9, 0), M4.RX(Math.PI / 2), M4.S(.45, 3, .45))), '#3a3d44');   // the axle
+      this.addStatic(cx, cz, 3, cy - 2, cy + 5);
+      const tg = [];
+      for (const [di, lf] of [[5, .45], [11, -.3], [8, 0], [14, -.5], [3, .2], [10, .35]]) { const q = S[Math.min(N - 1, ct.i + di)], [x, y, z] = edge(q, lf * q.w); tg.push([x, y, z]); }
+      return { x: cx, y: cy, z: cz, yaw, C, rel: L(2.3, 9.4, 0), tg, per: ct.per, ph: ct.ph };
+    });
     // ---- wind turbines straddling the road: the tower on the verge, the blades sweeping down across the near half of the road
     this.turbines = [];
     for (const tb of T.turbines || []) {
@@ -2271,6 +2354,33 @@ class World {
       const q = this.track.S[Math.round(tb.a + (tb.end - tb.a) * (.12 + k * .14))], on = ((t * 5 | 0) - k) % 6 === 0 || ((t * 5 | 0) - k - 1) % 6 === 0;
       for (const sg of [-1, 1]) GL.draw('box', M4.chain(M4.T(q.x + q.tz * sg * .9, q.y + .06, q.z - q.tx * sg * .9), M4.RY(q.ang - sg * .7), M4.S(.7, .06, 3)), on ? '#ffd23a' : '#4a2a6a', 1, on ? 1 : .2, 0, false);
     }
+    for (let k = 0; k < (this.gates || []).length; k++) { // portcullis: an iron grid that winds up into the arch and slams down
+      const g = this.gates[k], o = this.track.portAt(k, t), yb = g.y + .1 + o * 8.6, n = Math.round(g.E * 2 / 1.7), G = M4.chain(M4.T(g.x, 0, g.z), M4.RY(g.ang));
+      for (let j = 0; j <= n; j++) { const lx = -g.E + j * g.E * 2 / n;
+        GL.draw('box', M4.mul(G, M4.TRS(lx, yb + 4.6, 0, 0, .35, 9, .35)), '#2f3137', 1, 0, 4);
+        GL.draw('cone', M4.mul(G, M4.chain(M4.T(lx, yb - .2, 0), M4.RX(Math.PI), M4.S(.5, .7, .5))), '#3a3d44', 1, 0, 4); }
+      for (let r = 0; r < 4; r++) GL.draw('box', M4.mul(G, M4.TRS(0, yb + 1.2 + r * 2.3, 0, 0, g.E * 2 + .4, .3, .3)), '#2f3137', 1, 0, 4);
+      if (o < 1 && o > 0 || (o === 1 && (t + this.track.portc[k].ph) % 6.5 > 3.4 && t > 0)) for (const sg of [-1, 1]) GL.draw('sphere', M4.mul(G, M4.TRS(sg * (g.E + .9), 7.6 + g.y, -3.2, 0, .6, .6, .6)), '#ff3b1f', 1, (t * 6 | 0) % 2 ? 1 : .2, 0, false);   // warning lamps just before it drops
+    }
+    for (let k = 0; k < (this.cats || []).length; k++) { // catapults: the arm, the boulder in flight, and where it'll land
+      const c = this.cats[k], sh = this.catShot(k, t), u = sh.u, per = sh.per;
+      const a = u > per - .22 ? 3.6 - (u - (per - .22)) / .22 * 2.35 : u < 1.2 ? 1.25 : u < per - 1.1 ? 1.25 + (u - 1.2) / (per - 2.3) * 2.35 : 3.6;
+      const A = M4.mul(c.C, M4.chain(M4.T(.3, 3.9, 0), M4.RZ(a)));
+      GL.draw('box', M4.mul(A, M4.TRS(2.1, 0, 0, 0, 7.2, .45, .45)), '#8a5c34', 1, 0, 0);
+      GL.draw('box', M4.mul(A, M4.TRS(-1.9, -.7, 0, 0, 1.4, 1.6, 1.4)), '#4a4d54', 1, 0, 0);   // counterweight
+      GL.draw('cyl', M4.mul(A, M4.TRS(5.6, .35, 0, 0, 1.6, .5, 1.6)), '#6a4628', 1, 0, 0);               // the bucket
+      if (u > per - 1.1 || u > 50) GL.draw('lowsphere', M4.mul(A, M4.TRS(5.6, 1.2, 0, 0, 2.4, 2.4, 2.4)), '#8d877c', 1, 0, 0);
+      if (u < sh.F) { const f = u / sh.F, tg = sh.tg, H = 16;
+        const x = c.rel[0] + (tg[0] - c.rel[0]) * f, z = c.rel[2] + (tg[2] - c.rel[2]) * f, y = c.rel[1] + (tg[1] + 1.2 - c.rel[1]) * f + 4 * H * f * (1 - f);
+        GL.draw('lowsphere', M4.chain(M4.T(x, y, z), M4.RX(u * 7), M4.S(2.6, 2.4, 2.6)), '#8d877c', 1, 0, 0);
+        const pulse = .5 + .5 * Math.sin(t * (8 + f * 16)), rr = 4.3 * (1.25 - f * .25);   // the landing spot: a red ring that tightens and blinks faster
+        for (let j = 0; j < 12; j++) { const an = j / 12 * Math.PI * 2; GL.draw('box', M4.chain(M4.T(tg[0] + Math.cos(an) * rr, tg[1] + .12, tg[2] + Math.sin(an) * rr), M4.RY(-an), M4.S(.35, .08, 2.3)), '#ff2a2a', .9, .6 + pulse * .4, 0, false); }
+        GL.draw('cyl', M4.TRS(tg[0], tg[1] + .08, tg[2], 0, rr * 2, .04, rr * 2), '#ff2a2a', .22 + pulse * .15, .5, 0, false);
+      } else if (u < sh.F + 1.1) { const v = (u - sh.F) / 1.1, tg = sh.tg;   // smashed: chunks bouncing away and a dust cloud
+        for (let j = 0; j < 7; j++) { const an = j * .9 + k, sp = 5 + (j % 3) * 2.5; GL.draw('lowsphere', M4.TRS(tg[0] + Math.cos(an) * sp * v, tg[1] + .6 + 7 * v * (1 - v) * (1 + j % 2), tg[2] + Math.sin(an) * sp * v, j, .9, .8, .9), '#8d877c', 1 - v * .6, 0, 0); }
+        GL.draw('lowsphere', M4.TRS(tg[0], tg[1] + 1 + v * 2, tg[2], 0, 4 + v * 7, 2 + v * 3, 4 + v * 7), '#c8b89c', .55 * (1 - v), .1, 0, false);
+      }
+    }
     for (const c of this.cannons || []) { // BOOM: a flash and a ring of smoke out of the muzzle just after it fires
       const u = gameClock() - c.hitT; if (u < 0 || u > 1.2) continue;
       if (u < .18) GL.draw('sphere', M4.TRS(c.x + c.tx * 3, c.y, c.z + c.tz * 3, 0, c.R * 1.6, c.R * 1.6, c.R * 1.2), '#ffd27a', .85 * (1 - u / .18), 1, 0, false);
@@ -2386,6 +2496,14 @@ class World {
     for (let k = 0; k < T.boulders.length; k++) {
       const b = this.boulderAt(k, t); if (!b) continue;
       const R = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(b.roll));
+      if (b.hay) { // a round hay bale, rolling end over end... well, rolling like a wheel, with its twine bands
+        const H = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(-b.roll), M4.RZ(Math.PI / 2));
+        GL.draw('cyl', M4.mul(H, M4.S(b.r * 2, 2.6, b.r * 2)), '#dcb24a', 1, 0, 0);
+        GL.draw('cyl', M4.mul(H, M4.S(b.r * 1.7, 2.64, b.r * 1.7)), '#c99a35', 1, 0, 0);
+        for (const o of [-.6, .6]) GL.draw('cyl', M4.mul(H, M4.TRS(0, o, 0, 0, b.r * 2.04, .12, b.r * 2.04)), '#8a5a2a', 1, 0, 0);
+        for (let j = 0; j < 6; j++) GL.draw('box', M4.mul(H, M4.chain(M4.RY(j * 1.05), M4.T(b.r * .98, 0, 0), M4.S(.14, 2.5, .5))), '#e9c460', 1, 0, 0);   // straw texture round the outside
+        continue;
+      }
       GL.draw('sphere', M4.mul(R, M4.S(BOULDER_R * 2, BOULDER_R * 2, BOULDER_R * 2)), '#8d877c', 1, 0, 4);
       for (let j = 0; j < 6; j++) GL.draw('sphere', M4.mul(R, M4.TRS(Math.cos(j * 2.1) * BOULDER_R * .8, Math.sin(j * 1.3) * BOULDER_R * .7, Math.sin(j * 2.1) * BOULDER_R * .75, 0, 2.4, 1.6, 2.2)), j % 2 ? '#7a7469' : '#a39d92', 1, 0, 4);
     }

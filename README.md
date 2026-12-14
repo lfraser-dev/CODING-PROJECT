@@ -180,8 +180,8 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 - **The Big Drop**: corkscrew down the outside of a colossal rock spire, from the clouds to the bottom, with mega kickers and big drops all the way round. Twice the road runs into a giant cannon that fires you across the chasm.
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
-- **Castle Rampage**: two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill
-- **Rolling Hills**: a boulder run, a bouncy castle, two drawbridges and the spinning tube
+- **Castle Rampage**: storm the castle over the drawbridge and under a slamming portcullis, through a courtyard where catapults lob boulders at red target circles, up along the narrow battlements, then back out through the second gate and moat
+- **Rolling Hills**: a rollercoaster of crests that throw you into the air, giant hay bales rolling down the hills at you, and a splashy river ford
 - **Express Junction**: the station street with the express coming head-on, then the freight yard's shunting trains, a drop and a level crossing
 - **Pinball Palace**: midnight inside a giant pinball machine. Four glossy, glowing tables tilt downhill under a starry sky. At the bottom of each, a pair of giant flippers fires you up through the air, along a glowing dotted arc, onto the next table. Each table has pop bumpers in neon rings, glowing arrow inserts, rollover lanes, slingshots that kick you back into play, a bank of drop targets that clack down as you drive over them, a chrome wire ramp overhead, and a backbox showing the Totally Legal Racing League. Piling into someone as you land off a launch doesn't count as a crash.
 - **Turbine Ridge**: a windy ridge road through a wind farm, with six giant turbines sweeping across the road, two gusty exposed stretches and two jumps

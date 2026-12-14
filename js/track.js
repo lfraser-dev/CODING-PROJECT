@@ -66,18 +66,17 @@ const TRACKS = [
     sections: [['roller', .12, 0], ['wallride', .33, .38], ['spin', .56, 0], ['ice', .69, .86]],
   },
   {
-    name: 'Castle Rampage', theme: 'castle', desc: 'Two drawbridges over the moat, a bouncy castle, a log roller and a boulder chasing you down the hill.',
-    pts: [[0,0,10,15],[0,110,12,15],[50,190,18,15],[140,220,26,15],[230,190,27,15],[260,110,37,15],[330,60,48,15],[420,80,44,15],[460,160,34,15],
-      [420,240,24,15],[340,280,16,16],[280,350,12,16],[330,420,10,16],[430,430,8,16]],
-    jumps: [[.21, 0], [.5, 6], [.93, 0]],
-    sections: [['drawbridge', .12, 0], ['bouncy', .3, .38], ['roller', .44, 0], ['boulder', .56, .75], ['drawbridge', .83, 0]],
+    name: 'Castle Rampage', theme: 'castle', desc: 'Storm the castle: over the drawbridge, under a portcullis that slams shut, across the courtyard while catapults lob boulders at you (watch for the red circles), up onto the narrow battlements, then back out through the second gate and the moat. The catapults outside have you in range too.',
+    pts: [[0.0,0.0,10,15],[-0.2,16.0,10,15],[-0.5,32.0,10,15],[-0.7,48.1,10,15],[-0.7,64.1,10,15],[-0.4,80.1,10,15],[0.3,96.1,10,15],[1.0,112.1,10,15],[1.9,128.1,10,15],[4.1,144.0,10,15],[9.5,159.0,10.2,15],[19.0,171.9,10.7,15],[31.3,182.0,11.4,15],[45.4,189.6,11.9,15],[60.5,195.1,12,15],[76.2,198.2,12,15],[92.2,199.2,12,16.2],[108.2,199.4,12,19.5],[124.2,199.5,12,21.9],[140.2,200.0,12,22],[156.2,200.5,12,22],[172.3,200.6,12,22],[188.3,200.9,12,22],[204.2,202.5,12,21.9],[219.7,206.7,12,19.6],[234.1,213.5,12,16.3],[247.3,222.6,12,15],[258.3,234.2,12.2,15],[265.7,248.3,14.4,15],[269.5,263.9,18.2,15],[270.6,279.9,22.6,15],[269.0,295.8,26.6,15],[263.8,310.9,29.4,15],[255.4,324.5,30,12.5],[244.4,336.1,30,12.5],[231.4,345.3,30,12.5],[216.6,351.6,30,12.5],[201.2,355.8,30,12.5],[185.4,358.7,30,12.5],[169.5,360.9,30,12.5],[153.6,362.6,30,12.5],[137.6,363.6,30,12.5],[121.6,363.8,30,12.5],[105.6,363.5,30,12.5],[89.6,362.7,30,12.5],[73.6,361.5,30,12.5],[57.6,360.1,30,12.5],[41.7,358.2,29.3,15],[26.0,355.1,25.9,15],[10.7,350.3,21.1,15],[-3.7,343.4,16.3,15],[-17.2,334.7,12.8,15],[-29.4,324.3,12,15],[-39.8,312.2,12,15],[-47.8,298.3,12,15],[-53.4,283.3,12,15],[-57.7,267.9,12,15],[-61.4,252.3,12,15],[-64.3,236.6,12,15],[-65.5,220.6,12,15],[-66.7,204.6,12.4,15],[-69.3,188.8,14.2,15],[-74.9,173.8,16.9,15],[-83.8,160.5,19.9,15],[-94.0,148.2,22.8,15],[-103.8,135.5,25.0,15],[-111.4,121.5,26.0,15],[-116.3,106.2,26,15],[-119.9,90.6,26,15],[-122.2,74.7,25.7,15],[-123.2,58.7,24.3,15],[-122.4,42.8,22.1,15],[-118.8,27.2,19.6,15],[-112.8,12.3,17.5,15],[-105.6,-2.0,16.2,15],[-97.7,-16.0,16,15],[-90.0,-30.0,16,15]],
+    jumps: [],
+    catapults: [[.25, 1], [.3, -1], [.82, 1], [.88, -1], [.94, 1]],
+    sections: [['drawbridge', .09, 0], ['portcullis', .175, 0], ['court', .19, .345], ['wall', .44, .6], ['portcullis', .685, 0], ['drawbridge', .775, 0]],
   },
   {
-    name: 'Rolling Hills', theme: 'farm', desc: 'Green hills with a boulder run, a bouncy castle, two drawbridges and the twisting tube.',
-    pts: [[0,0,30,15],[0,100,24,15],[40,180,30,15],[110,230,40,15],[200,240,46,15],[290,210,40,15],[340,140,30,15],[330,60,22,15],[400,0,20,15],
-      [490,10,24,15],[550,80,30,15],[540,170,22,15],[480,240,14,15],[500,320,8,16],[580,350,4,16]],
-    jumps: [[.27, 0], [.72, 0], [.94, 0]],
-    sections: [['drawbridge', .14, 0], ['boulder', .38, .56], ['bouncy', .61, .69], ['drawbridge', .79, 0], ['spin', .87, 0]],
+    name: 'Rolling Hills', theme: 'farm', desc: 'A rollercoaster through the countryside: crest after crest that throw you into the air if you keep it pinned. Giant hay bales come rolling down the hills at you, and halfway round there is a river to splash through.',
+    pts: [[0.0,0.0,26.0,16],[-0.7,16.0,26.8,16],[-1.6,32.0,27.6,16],[-2.4,47.9,28.4,16],[-2.9,63.9,29.2,16],[-2.8,79.9,29.5,16],[-1.9,95.9,29.8,16],[0.4,111.7,33.0,16],[4.1,127.3,36.2,16],[8.8,142.6,34.7,16],[14.5,157.5,28.2,16],[21.3,172.0,23.5,16],[29.4,185.8,26.8,16],[38.9,198.6,34.6,16],[49.7,210.3,39.8,16],[61.8,220.9,37.5,16],[74.7,230.3,29.4,16],[88.5,238.3,22.4,16],[103.1,244.9,22.5,16],[118.4,249.6,28.9,16],[134.2,252.1,35.3,16],[150.2,252.6,35.1,16],[166.1,251.7,27.9,16],[182.0,249.5,19.4,16],[197.6,246.3,16.6,16],[213.1,242.2,21.3,16],[228.2,237.1,28.5,16],[243.0,230.8,31.0,16],[257.2,223.5,26.0,16],[270.9,215.2,17.3,16],[283.7,205.7,12.4,16],[295.5,194.9,15.3,16],[305.3,182.3,23.0,16],[311.3,167.5,28.3,16],[315.2,152.0,26.3,16],[318.7,136.4,18.7,16],[323.6,121.2,12.5,16],[331.9,107.6,13.5,16],[342.6,95.7,20.9,16],[354.3,84.8,27.6,16],[367.1,75.3,27.5,16],[380.9,67.2,23.3,16],[395.7,61.2,22.0,16],[411.4,57.9,23.8,16],[427.3,57.0,25.0,16],[443.3,57.9,26.5,16],[459.1,60.3,29.9,16],[474.6,64.2,30.0,16],[489.6,69.8,25.0,16],[503.6,77.6,21.2,16],[516.4,87.1,24.6,16],[528.0,98.1,33.0,16],[538.2,110.4,39.1,16],[546.9,123.8,37.5,16],[553.5,138.4,30.2,16],[558.2,153.7,24.1,16],[561.3,169.3,24.9,16],[562.8,185.3,32.0,16],[562.7,201.3,39.0,16],[560.6,217.1,39.4,16],[556.3,232.5,32.7,16],[550.2,247.3,24.6,16],[542.7,261.4,22.1,16],[533.8,274.7,27.0,16],[523.7,287.1,34.3,16],[512.2,298.2,36.8,16],[498.7,306.7,31.6,16],[483.6,311.8,22.7,16],[467.9,315.2,17.4,16],[452.2,318.2,19.8,16],[436.8,322.2,27.0,16],[422.2,328.7,31.7,16],[409.1,337.8,29.0,16],[396.7,348.0,20.7,16],[385.2,359.1,13.7,16],[374.7,371.2,13.9,16],[365.9,384.5,20.6,16],[360.2,399.4,27.4,16],[359.2,415.3,27.9,16],[361.9,431.0,21.4,16],[367.1,446.1,13.8,16],[374.4,460.4,12.0,16],[383.7,473.4,17.7,16],[395.3,484.3,26.1,16],[408.9,492.6,29.8,16],[423.6,498.9,25.6,16],[438.9,503.6,19.5,16],[454.5,507.0,18.4,16],[470.4,509.3,21.9,16],[486.4,510.1,25.4,16],[502.3,508.7,26.0,16],[518.0,505.9,26.4,16],[533.6,502.4,27.3,16],[549.1,498.3,28.1,16],[564.5,494.0,28.8,16],[580.0,490.0,29.5,16]],
+    jumps: [[.84, 0]],
+    sections: [['hay', .2, .29], ['ford', .45, .475], ['hay', .6, .69]],
   },
   {
     name: 'Express Junction', theme: 'rail', desc: 'Race through Grand Central with the express coming at you head-on down the middle of the station street, then dodge five shunting freight trains sliding across the road in the container yard, like the world\'s worst game of Frogger. One more level crossing before the finish.',
@@ -124,7 +123,7 @@ function buildTrack(def) {
     const k = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
     S.push({ s, x: raw[j][0] + (raw[j + 1][0] - raw[j][0]) * k, z: raw[j][1] + (raw[j + 1][1] - raw[j][1]) * k,
       y: raw[j][2] + (raw[j + 1][2] - raw[j][2]) * k, w: raw[j][3] + (raw[j + 1][3] - raw[j][3]) * k,
-      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1, pinGap: -1, street: 0, ledge: 0, yard: 0, gust: 0 });
+      gap: false, kick: false, surf: null, tunnel: 0, spin: -1, roller: -1, db: -1, bouncy: 0, pipe: 0, bankMul: 1, pin: 0, updraft: 0, train: -1, pinGap: -1, street: 0, ledge: 0, yard: 0, gust: 0, ford: 0, court: 0, wallTop: 0, pc: 0 });
   }
   const N = S.length;
   S.forEach((p, i) => p.i = i);
@@ -145,12 +144,14 @@ function buildTrack(def) {
   const nearJump = (s, before, after) => jumps.some(j => s > j.s - before * Math.sqrt(j.k) && s < j.s + after + j.gap - GAP);
 
   // 3. sections
-  const boulders = [], trains = [];
+  const boulders = [], trains = [], portc = [];
   // stretches of road (ice, wall rides, bouncy castles) go down first, then the rides find a clear spot that doesn't overlap them
   const PLACED = ['spin', 'roller', 'drawbridge'];
   const order = (def.sections || []).slice().sort((a, b) => PLACED.includes(a[0]) - PLACED.includes(b[0]));
   T0: for (const [type, f0, f1, side] of order) {
     if (type === 'boulder') { boulders.push({ s0: f0 * L, s1: f1 * L }); continue; }
+    if (type === 'portcullis') { const c = idx(f0); portc.push({ i: c, ph: portc.length * 2.7 }); for (let k = c - 5; k <= c + 5; k++) if (S[k]) S[k].pc = 1; continue; }
+    if (type === 'hay') { for (let j = 0; j < 3; j++) boulders.push({ s0: f0 * L, s1: f1 * L, hay: 1, r: 2.3, lat: [-.55, 0, .55][j], ph: j * 2.4 + f0 * 7, per: 7.5 }); continue; }   // three giant hay bales, rolling back down the hill at you
     if (type === 'train') { // a level crossing on the straightest bit of road nearby, away from jumps
       const c = idx(f0); let best = -1, bt = Infinity;
       for (let i = Math.max(40, c - 40); i <= Math.min(N - 40, c + 40); i++) { if (nearJump(S[i].s, KICK + 40, GAP + 30)) continue; const t = turnOver(i - 12, i + 12) + Math.abs(i - c) * .002; if (t < bt) { bt = t; best = i; } }
@@ -163,7 +164,7 @@ function buildTrack(def) {
       for (let i = Math.max(40, c - 60); i <= Math.min(N - 60, c + 60); i++) {
         if (nearJump(S[i].s, KICK + 50, GAP + 30) || nearJump(S[i + len].s, KICK + 50, GAP + 30)) continue;
         let busy = false;
-        for (let k = i - 16; k <= i + len + 16; k++) { const q = S[k]; if (q && (q.spin >= 0 || q.roller >= 0 || q.db >= 0 || q.pipe || q.bouncy || q.bankMul > 1)) busy = true; }
+        for (let k = i - 16; k <= i + len + 16; k++) { const q = S[k]; if (q && (q.spin >= 0 || q.roller >= 0 || q.db >= 0 || q.pipe || q.bouncy || q.bankMul > 1 || q.pc || q.court)) busy = true; }
         if (busy) continue;
         const t = turnOver(i, i + len) + Math.abs(i - c) * .001; if (t < bt) { bt = t; best = i; }
       }
@@ -179,6 +180,9 @@ function buildTrack(def) {
       if (type === 'bouncy') p.bouncy = 1;
       if (type === 'pinball') p.pin = 1;
       if (type === 'gust') p.gust = 1;
+      if (type === 'ford') p.ford = 1;
+      if (type === 'court') p.court = 1;
+      if (type === 'wall') p.wallTop = 1;
       if (type === 'cannon') { p.gap = true; p.pinGap = 1; p.cannon = 1; }
       if (type === 'pingap') { p.pin = 1; p.gap = true; p.pinGap = 1; }
       if (type === 'updraft') p.updraft = 1;
@@ -201,7 +205,8 @@ function buildTrack(def) {
     S[i].bank = Math.max(-.2 * S[i].bankMul, Math.min(.2 * S[i].bankMul, curv * 7 * S[i].bankMul));
   }
   for (let k = 0; k < 4; k++) for (let i = 1; i < N - 1; i++) S[i].bank = (S[i - 1].bank + S[i].bank * 2 + S[i + 1].bank) / 4;
-  for (const p of S) if (p.pin || p.train >= 0 || p.updraft || p.street || p.yard) p.bank = 0;
+  for (const p of S) if (p.pin || p.train >= 0 || p.updraft || p.street || p.yard || p.court || p.pc) p.bank = 0;
+  for (const p of S) if (p.wallTop) p.bank *= .3;
   for (const p of S) if (p.ledge || p.tunnel === 3) p.bank *= .3;   // level crossings, tables and gorges are dead flat
   for (const p of S) if (p.updraft) p.gap = true;
 
@@ -332,7 +337,7 @@ function buildTrack(def) {
   // the nearest bit of road's own height (for aiming at empty air)
   T.baseY = (x, z) => { const i = T.info(x, z); return i ? i.p.y : T.midY; };
   T.sampleAt = s => S[Math.max(0, Math.min(N - 1, Math.round(s / 2)))];
-  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK * Math.sqrt(j.k) - 8 && s < j.s + j.gap + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).street || T.sampleAt(s).yard || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
+  T.noBuildS = s => s < 45 || s > L - 18 || jumps.some(j => s > j.s - KICK * Math.sqrt(j.k) - 8 && s < j.s + j.gap + 14) || T.sampleAt(s).spin >= 0 || T.sampleAt(s).roller >= 0 || T.sampleAt(s).pipe > 0 || T.sampleAt(s).db >= 0 || T.sampleAt(s).train >= 0 || T.sampleAt(s).street || T.sampleAt(s).yard || T.sampleAt(s).pc || T.sampleAt(s).updraft > 0 || (T.pinGaps || []).some(g => s > g.pad0 - 30 && s < S[g.land].s + 12);
 
   T.shortcut = def.shortcut ? [idx(def.shortcut[0]), idx(def.shortcut[1])] : null;
   // pinball launch gaps: the last stretch of each table before a gap is a mega launch bumper that fires you to the next table
@@ -342,6 +347,11 @@ function buildTrack(def) {
     const g = Math.sin(t * .9 + s * .011) * .65 + Math.sin(t * 2.3 + s * .03) * .35, burst = Math.max(0, Math.sin(t * .55 + s * .004));
     return Math.max(-1, Math.min(1, g * (.45 + .75 * burst)));
   };
+  T.fords = S.some(p => p.ford);
+  // the castle: portcullis gates (1 open, 0 shut: open a while, slam, stay shut, wind back up) and catapults on the verges
+  T.portc = portc;
+  T.portAt = (k, t) => { if (t < 0) return 1; const u = (t + portc[k].ph) % 6.5; return u < 4.2 ? 1 : u < 4.42 ? 1 - (u - 4.2) / .22 : u < 5.7 ? 0 : (u - 5.7) / .8; };
+  T.catapults = (def.catapults || []).map(([f, side], k) => ({ i: Math.max(4, Math.min(N - 5, Math.round(f * (N - 1)))), side, per: 5.2, ph: k * 1.9 }));
   T.pinGaps = [];
   for (let i = 1; i < N; i++) if (S[i].pinGap >= 0 && S[i - 1].pinGap < 0) {
     let e = i; while (e + 1 < N && S[e + 1].pinGap >= 0) e++;

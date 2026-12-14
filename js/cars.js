@@ -126,6 +126,7 @@ function stepCar(car, inp, world, dt, now) {
     if (surf.type === 'glue') { drive *= .3; drag = 2.6; }
     if (surf.type === 'lava') { drive *= .55; drag = 1.2; }
     if (surf.type === 'bouncy') { latGrip *= .8; }
+    if (surf.type === 'water') { latGrip *= .72; drive *= .78; drag = 1.4; }   // splashing through the ford
   }
   if (surf && HD.rough && surf.type !== 'ice') { latGrip += (1 - latGrip) * HD.rough * .5; lonGrip += (1 - lonGrip) * HD.rough * .5; drag *= 1 - HD.rough * .6; if (drive < 1) drive += (1 - drive) * HD.rough * .5; }
   drive *= HD.acc; vmax *= HD.top;
