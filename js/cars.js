@@ -468,6 +468,11 @@ function aiDrive(car, world, t, dt) {
     if (inf) { const p = inf.p, sg = -Math.sign(inf.lat) || 1; car.vel = [p.tz * sg * 5 + p.tx * 4, 6, -p.tx * sg * 5 + p.tz * 4]; }
     ai.wedged = 0;
   }
+  // grinding along a rail on the verge without getting anywhere (jammed against a tree or post): same hop back to the road
+  if (here && Math.abs(here.lat) > here.p.w) {
+    if (ai.ps === undefined || here.s > ai.ps + 5 || here.s < ai.ps - 60) { ai.ps = here.s; ai.pt = 0; } else ai.pt += dt;
+    if (ai.pt > 7) { const p = here.p, sg = -Math.sign(here.lat) || 1; car.vel = [p.tz * sg * 6 + p.tx * 3, 6, -p.tx * sg * 6 + p.tz * 3]; ai.pt = 0; ai.ps = undefined; }
+  } else ai.ps = undefined;
   return { throttle, steer: Math.max(-1, Math.min(1, steer)), handbrake: false };
 }
 

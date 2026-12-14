@@ -177,7 +177,7 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
-- **The Big Drop**: corkscrew down the outside of a colossal rock spire, from the clouds to the bottom, with mega kickers and big drops all the way round. Twice the road runs into a giant cannon that fires you across the chasm.
+- **The Big Drop**: two laps of a corkscrew down a colossal rock spire with no ramps: the road ends at sheer drop-offs onto the level below, rockfalls roll down behind you, and the road burrows through the rock halfway down
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: storm the castle over the drawbridge and under a slamming portcullis, through a courtyard where catapults lob boulders at red target circles, up along the narrow battlements, then back out through the second gate and moat
