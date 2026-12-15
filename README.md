@@ -185,15 +185,15 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 
 - **Skyway**: a log roller, a wall ride, the spinning tube, a long icy bobsled and three jumps
 - **Twin Peaks**: two huge climbs, a log roller, an icy bobsled, the spinning tube, a wall ride and a drop
-- **The Big Drop**: an old mine on top of a sheer cliff. Out of the mine yard, through a tunnel in the mountain, along the cliff ledge and into the freight lift, the only way down. Two cages side by side take turns to drop 70 metres like a stone: catch one or wait for the other (gates stop you driving into an empty shaft). Then race along the lake shore in the valley to the town
+- **The Big Drop**: all airtime. Start way up high and throw yourself off eight giant kickers and some enormous drops all the way down
 - **Ice Caves**: three icy bobsled runs with slalom gates, a log roller between the first two and the spinning tube after the second
 - **Canyon Rush**: a narrow bridge, a log roller, a wall ride, the spinning tube, an icy bobsled and a drop
 - **Castle Rampage**: storm the castle over the drawbridge and under a slamming portcullis, through a courtyard where catapults lob boulders at red target circles, up along the narrow battlements, then back out through the second gate and moat
 - **Rolling Hills**: a rollercoaster of crests that throw you into the air, giant hay bales rolling down the hills at you, and a splashy river ford
 - **Express Junction**: the station street with the express coming head-on, then the freight yard's shunting trains, a drop and a level crossing
 - **Pinball Palace**: midnight inside a giant pinball machine. Four glossy, glowing tables tilt downhill under a starry sky. At the bottom of each, a pair of giant flippers fires you up through the air, along a glowing dotted arc, onto the next table. Each table has pop bumpers in neon rings, glowing arrow inserts, rollover lanes, slingshots that kick you back into play, a bank of drop targets that clack down as you drive over them, a chrome wire ramp overhead, and a backbox showing the Totally Legal Racing League. Piling into someone as you land off a launch doesn't count as a crash.
-- **Rush Hour**: an elevated city motorway at night, and you're on the wrong side of it. On both long straights lorries, buses, vans and cars come straight at you in three lanes. Pick a gap
-- **Pirate Cove**: a pirate island. Along the beach road, where the kraken lurks offshore and slams its tentacles across the road (bubbles warn you), straight into the mouth of Skull Rock and through the cave inside the mountain, over the cliff top and down to the harbour and the pier. The pirate ship in the bay fires cannonballs at you all the way round
+- **Rush Hour**: an elevated city motorway at dusk, and you're on the wrong side of it. On both long straights lorries, buses, vans and cars come straight at you in three lanes. Pick a gap
+- **Pirate Cove**: a pirate island. Along the beach road the kraken lurks offshore: its tentacles writhe in the water, then one rears up and slams across the road (bubbles warn you; it's solid while it's down). Over the headland and cliff top, down to the harbour and the pier, while the pirate ship in the bay runs out its guns and fires cannonballs at you, with a flash, a recoil and a cloud of smoke
 - **Moon Base**: racing on the Moon. Gravity is less than half of normal, so every crest throws you into a long floaty jump, and meteors keep slamming into the track. Earth hangs in the sky
 - **Turbine Ridge**: a windy ridge road through a wind farm, with six giant turbines sweeping across the road, two exposed stretches with strong gusts that shove you sideways and two jumps
 

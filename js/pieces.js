@@ -447,6 +447,9 @@ class World {
         return { nx: -sg * inf.p.tz, nz: sg * inf.p.tx, pen: inf.al - inf.p.E + .05 };
       }
     }
+    for (let k = 0; k < (this.krakens || []).length; k++) { const kr = this.krakens[k], K = this.track.krakenAt(k, this.track.time);   // the kraken's tentacle across the road is solid
+      if (K.st === 3 || (K.st === 2 && K.v > .6) || (K.st === 4 && K.v > .4)) { const al = (x - kr.x) * kr.tx + (z - kr.z) * kr.tz, lt = (x - kr.x) * kr.tz - (z - kr.z) * kr.tx;
+        if (Math.abs(al) < 2.4 && Math.abs(lt) < kr.E + 2 && y - kr.y < 3.2 && y > kr.y - 2) { const sg = Math.sign(al) || -1; return { nx: kr.tx * sg, nz: kr.tz * sg, pen: 2.4 - Math.abs(al) }; } } }
     { const Lt = this.track.lift; // the freight lift: gates at both ends of each cage, and walls down the sides and the middle
       if (Lt) { const rx = x - Lt.x, rz = z - Lt.z, al = rx * Lt.tx + rz * Lt.tz, lt = rx * Lt.tz - rz * Lt.tx, hl = Lt.len / 2;
         if (Math.abs(lt) < Lt.w + 9 && Math.abs(al) < hl + 1.5) { const k = lt > 0 ? 1 : 0, c = this.track.cage(k, this.track.time);
@@ -2137,7 +2140,7 @@ class World {
         sh('box', M4.TRS(0, 4.7, 0, 0, 9, .25, 29), '#8a6a44');   // the deck
         sh('box', M4.TRS(0, 6.4, -11.5, 0, 9.2, 3.4, 7.5), '#4a2e1a'); sh('box', M4.TRS(0, 8.25, -11.5, 0, 9.6, .3, 8), '#3a2414');   // the stern castle
         for (let k = -2; k <= 2; k++) addTo(glow, 'box', M4.mul(Sh, M4.TRS(k * 1.6, 6.6, -15.3, 0, .9, 1, .1)), '#ffc85a');   // its lit windows
-        for (const sg of [-1, 1]) { sh('box', M4.TRS(sg * 4.6, 5.3, 2, 0, .2, 1, 26), '#3a2414'); for (let k = 0; k < 7; k++) { sh('cyl', M4.chain(M4.T(sg * 4.95, 2.6, -8 + k * 3.6), M4.RZ(Math.PI / 2), M4.S(.75, 1.4, .75)), '#1d1f24'); sh('box', M4.TRS(sg * 4.82, 2.6, -8 + k * 3.6, 0, .12, 1.3, 1.3), '#1a100a'); } }
+        for (const sg of [-1, 1]) { sh('box', M4.TRS(sg * 4.6, 5.3, 2, 0, .2, 1, 26), '#3a2414'); for (let k = 0; k < 7; k++) sh('box', M4.TRS(sg * 4.82, 2.6, -8 + k * 3.6, 0, .12, 1.5, 1.5), '#1a100a'); }   // gun ports (the guns are drawn live: they fire)
         sh('cyl', M4.chain(M4.T(0, 5.6, 20.5), M4.RX(1.15), M4.S(.5, 11, .5)), '#4a2e1a');   // the bowsprit
         for (const [mz, mh] of [[-5, 25], [5, 29], [13, 21]]) { sh('cyl', M4.TRS(0, 4.8 + mh / 2, mz, 0, .8, mh, .8), '#4a2e1a');
           for (const [sy, sw, sh2] of [[.32, 14, .3], [.58, 11.5, .24], [.8, 8.5, .17]]) { const yy = 4.8 + mh * sy;
@@ -2148,7 +2151,7 @@ class World {
         for (const [mz, mh] of [[-5, 25], [5, 29], [13, 21]]) for (const sg of [-1, 1]) { const A = M4.mul(Sh, M4.T(0, 4.8 + mh * .95, mz)), B = M4.mul(Sh, M4.T(sg * 4.6, 5.3, mz - 3));   // rigging down to the rails
           span(d, [A[12], A[13], A[14]], [B[12], B[13], B[14]], 0, .1, .1, '#2a1e14'); }
         sh('box', M4.TRS(2.2, 4.8 + 29 + 1.4, 5, 0, 4.2, 2.6, .1), '#15161a'); sh('sphere', M4.TRS(2.2, 4.8 + 29 + 1.6, 5.08, 0, 1, 1, .1), '#f4f4f4');   // the Jolly Roger
-        this.shipPos = { x: X, y: Y, z: Z, a: .6 };
+        this.shipPos = { x: X, y: Y, z: Z, a: .6, M: Sh };
       }
     }
     // ---- the pier: wooden planks over the water on stilts
@@ -2735,24 +2738,40 @@ class World {
         if (c.openTop && c.u > 2.6) GL.draw('sphere', M4.TRS(...P(-hl - 1, cx, Lt.top + 4.5), 0, .6, .6, .6), '#ffd23a', 1, (t * 6 | 0) % 2 ? 1 : .2, 0, false);   // about to go
       }
     }
-    for (let k = 0; k < (this.krakens || []).length; k++) { // the kraken: a huge tentacle that rears out of the sea and slams across the road
-      const kr = this.krakens[k], K = this.track.krakenAt(k, t), sd = kr.side, E = kr.E, base = sd * (E + 9), N2 = 18;
-      if (K.st === 0) { const u = ((t + this.track.krakens[k].ph) % 7.5) / 3.4; if (u > .55) for (let j = 0; j < 5; j++) { const lat = base - sd * j * 2.5, P = [kr.x + kr.tz * lat + kr.tx * Math.sin(t * 3 + j) * 2, kr.sea + .3 + ((t * 2 + j * .3) % 1) * .6, kr.z - kr.tx * lat + kr.tz * Math.sin(t * 3 + j) * 2];
-        GL.draw('sphere', M4.TRS(P[0], P[1], P[2], 0, .6 + j * .1, .3, .6 + j * .1), '#eaf6ff', .7, .2, 0, false); } continue; }   // bubbles: something's coming
-      const up = K.st === 1 ? K.v : K.st === 4 ? K.v : 1, slam = K.st === 2 ? K.v * K.v : K.st === 3 ? 1 : K.st === 4 ? 1 : 0; let prev = null, prevR = 0;
+    for (let k = 0; k < (this.krakens || []).length; k++) { // the kraken: a huge tentacle that rears out of the sea, curls and writhes, then slams across the road
+      const kr = this.krakens[k], K = this.track.krakenAt(k, t), sd = kr.side, E = kr.E, base = sd * (E + 9), N2 = 22, ph = this.track.krakens[k].ph;
+      const tube = (pts, col, under) => { let prev = null, pr = 0;   // a smooth tapering tube through the points: joints and segments, pale suckers underneath
+        for (const [P2, r] of pts) { GL.draw('sphere', M4.TRS(P2[0], P2[1], P2[2], 0, r * 2, r * 2, r * 2), col, 1, .04, GL.MAT.GLOSS);
+          if (prev) { const d2 = v3.sub(P2, prev), L2 = v3.len(d2), m2 = v3.mul(v3.add(P2, prev), .5), r2 = (r + pr) / 2, R = M4.chain(M4.T(...m2), M4.RY(Math.atan2(d2[0], d2[2])), M4.RX(-Math.atan2(d2[1], Math.hypot(d2[0], d2[2]))), M4.RX(Math.PI / 2));
+            GL.draw('cyl', M4.mul(R, M4.S(r2 * 2, L2 + .1, r2 * 2)), col, 1, .04, GL.MAT.GLOSS);
+            if (under) GL.draw('cyl', M4.mul(M4.chain(M4.T(m2[0], m2[1] - r2 * .7, m2[2]), M4.RY(Math.atan2(d2[0], d2[2])), M4.RX(-Math.atan2(d2[1], Math.hypot(d2[0], d2[2]))), M4.RX(Math.PI / 2)), M4.S(r2 * 1.3, L2 * .92, r2 * 1.05)), '#e7a2bc', 1, 0, 0); }
+          prev = P2; pr = r; } };
+      // two smaller tentacles always waving in the water beside the road, so it's clearly alive
+      for (const [o, sz, spd] of [[-9, .55, 1.3], [8, .45, 1.7]]) { const pts = []; for (let j = 0; j < 12; j++) { const f = j / 11, w = Math.sin(t * spd * 2 - f * 5 + o) * f, lat = base + sd * (6 + f * 2) + sd * w * 2.5;
+          pts.push([[kr.x + kr.tz * lat + kr.tx * (o + w * 3), kr.sea - 1.5 + f * 9 * sz * (1.2 + Math.sin(t * spd + o) * .3), kr.z - kr.tx * lat + kr.tz * (o + w * 3)], 1.5 * sz * (1 - f * .8) + .15]); }
+        tube(pts, '#7a2452', false); }
+      const u0 = ((t + ph) % 7.5);
+      if (K.st === 0) { if (u0 > 1.9) for (let j = 0; j < 6; j++) { const lat = base - sd * j * 2.5, P = [kr.x + kr.tz * lat + kr.tx * Math.sin(t * 3 + j) * 2, kr.sea + .3 + ((t * 2 + j * .3) % 1) * .8, kr.z - kr.tx * lat + kr.tz * Math.sin(t * 3 + j) * 2];
+        GL.draw('sphere', M4.TRS(P[0], P[1], P[2], 0, .7 + j * .1, .35, .7 + j * .1), '#eaf6ff', .75, .2, 0, false); } continue; }   // bubbles: something's coming
+      const up = K.st === 1 ? K.v : K.st === 4 ? K.v : 1, slam = K.st === 2 ? K.v * K.v : K.st === 3 ? 1 : K.st === 4 ? 1 : 0, pts = [];
       for (let j = 0; j < N2; j++) { const f = j / (N2 - 1), r = 2.8 * (1 - f * .82);
-        const rl = base - sd * (E + 9) * .6 * f - sd * Math.sin(f * 3) * 2, ry = kr.sea - 4 + (24 * Math.sin(f * Math.PI * .85) + 6 * f) * up;   // reared up, curling over
-        const sl = base - sd * (E * 2 + 11) * f, sy = Math.abs(sl) < E + 1 ? kr.y + r * .8 : kr.sea + (kr.y + r * .8 - kr.sea) * Math.min(1, (E + 9 - Math.abs(sl)) / 8);   // slammed flat across the road
-        const lat = rl + (sl - rl) * slam, y = ry + (sy - ry) * slam, wob = Math.sin(t * 4 + f * 6) * (1 - slam) * 1.5;
-        const x = kr.x + kr.tz * lat + kr.tx * wob, z = kr.z - kr.tx * lat + kr.tz * wob, P2 = [x, y, z];
-        GL.draw('sphere', M4.TRS(x, y, z, 0, r * 2, r * 2, r * 2), '#82285a', 1, .04, GL.MAT.GLOSS);
-        if (prev) { const d2 = v3.sub(P2, prev), L2 = v3.len(d2), m2 = v3.mul(v3.add(P2, prev), .5), r2 = (r + prevR) / 2;   // the tube between joints
-          GL.draw('cyl', M4.chain(M4.T(...m2), M4.RY(Math.atan2(d2[0], d2[2])), M4.RX(-Math.atan2(d2[1], Math.hypot(d2[0], d2[2]))), M4.RX(Math.PI / 2), M4.S(r2 * 2, L2 + .1, r2 * 2)), '#82285a', 1, .04, GL.MAT.GLOSS);
-          GL.draw('cyl', M4.chain(M4.T(m2[0], m2[1] - r2 * .78, m2[2]), M4.RY(Math.atan2(d2[0], d2[2])), M4.RX(-Math.atan2(d2[1], Math.hypot(d2[0], d2[2]))), M4.RX(Math.PI / 2), M4.S(r2 * 1.2, L2 * .9, r2 * .9)), '#e7a2bc', 1, 0, 0);   // the pale underside
-          if (j % 2) GL.draw('cyl', M4.TRS(m2[0], m2[1] - r2 * .95, m2[2], 0, r2 * .8, .18, r2 * .8), '#f4c4d4', 1, 0, 0); }   // suckers
-        prev = P2; prevR = r;
-      }
-      if (K.st === 2 && K.v > .8) for (let j = 0; j < 8; j++) { const lat = sd * (E - j * E / 4), P = [kr.x + kr.tz * lat, kr.y + 1, kr.z - kr.tx * lat]; GL.draw('lowsphere', M4.TRS(P[0], P[1] + j % 2, P[2], j, 3, 1.5, 3), '#eaf6ff', .6, .1, 0, false); }   // spray as it hits
+        const writhe = Math.sin(t * 5 - f * 6) * (1 - slam * .85), curl = (1 - slam) * Math.max(0, f - .6) * 2.5;   // a wave running up it, the tip curling over
+        const rl = base - sd * (E + 9) * .55 * f - sd * Math.sin(f * 3 + curl) * 3 + sd * writhe * 1.2 * f, ry = kr.sea - 4 + (24 * Math.sin(f * Math.PI * .85) + 6 * f - curl * 4) * up;
+        const sl = base - sd * (E * 2 + 11) * f, sy = Math.abs(sl) < E + 1 ? kr.y + r * .8 + Math.abs(Math.sin(t * 7 + f * 9)) * .25 * slam : kr.sea + (kr.y + r * .8 - kr.sea) * Math.min(1, (E + 9 - Math.abs(sl)) / 8);
+        const lat = rl + (sl - rl) * slam, y = ry + (sy - ry) * slam, wob = writhe * 2.2 * f + Math.sin(t * 3 + f * 4) * .6 * slam;
+        pts.push([[kr.x + kr.tz * lat + kr.tx * wob, y, kr.z - kr.tx * lat + kr.tz * wob], r]); }
+      tube(pts, '#82285a', true);
+      if (K.st === 2 && K.v > .8 || K.st === 3 && u0 < 5.6) for (let j = 0; j < 10; j++) { const lat = sd * (E - j * E / 5), P = [kr.x + kr.tz * lat + kr.tx * (j % 2 ? 2 : -2), kr.y + 1 + (j % 3) * .6, kr.z - kr.tx * lat + kr.tz * (j % 2 ? 2 : -2)]; GL.draw('lowsphere', M4.TRS(P[0], P[1], P[2], j, 3.4, 1.6, 3.4), '#eaf6ff', .55, .1, 0, false); }   // spray as it hits
+    }
+    if (this.shipPos && this.shipPos.M) { const sp = this.shipPos, ships = (this.cats || []).map((c, k) => [c, k]).filter(([c]) => c.kind === 'ship');
+      const fired = {};   // each shot comes out of a real gun: the one on the side facing its target
+      for (const [c, k] of ships) { const sh2 = this.catShot(k, t), tg = sh2.tg, lx = (tg[0] - sp.x) * Math.cos(sp.a) - (tg[2] - sp.z) * Math.sin(sp.a), sg = lx > 0 ? 1 : -1, gi = (k * 3 + sh2.n) % 7; fired[sg + ':' + gi] = sh2.u; }
+      for (const sg of [-1, 1]) for (let gi = 0; gi < 7; gi++) { const u = fired[sg + ':' + gi] ?? 99, rec = u < .5 ? -1.1 * (1 - u / .5) : 0, out = 0;   // the gun jumps back when it fires and is run out again
+        const G2 = M4.mul(sp.M, M4.chain(M4.T(sg * (4.95 + rec * .8 + out), 2.6, -8 + gi * 3.6), M4.RZ(Math.PI / 2)));
+        GL.draw('cyl', M4.mul(G2, M4.S(.8, 1.7, .8)), '#1d1f24', 1, 0, 4); GL.draw('cyl', M4.mul(G2, M4.TRS(0, -.9 * sg, 0, 0, .95, .2, .95)), '#2a2d33', 1, 0, 4);
+        if (u < 1.6) { const Mz = M4.mul(sp.M, M4.T(sg * 6.2, 2.6, -8 + gi * 3.6)), mx = Mz[12], my = Mz[13], mz = Mz[14], ox = Math.cos(sp.a) * sg, oz = -Math.sin(sp.a) * sg;
+          if (u < .16) GL.draw('sphere', M4.TRS(mx + ox * 1.5, my, mz + oz * 1.5, 0, 3.4 - u * 8, 2.4, 3.4 - u * 8), '#ffcf5a', 1, 1, 0, false);   // the muzzle flash
+          for (let j = 0; j < 4; j++) { const v = u / 1.6, r = 1.5 + v * 6 + j; GL.draw('lowsphere', M4.TRS(mx + ox * (2 + v * 8 + j * 1.5), my + v * 4 + j * .5, mz + oz * (2 + v * 8 + j * 1.5), j, r, r * .8, r), '#d8d4cc', .65 * (1 - v), .05, 0, false); } } }   // and a big cloud of smoke
     }
     if (this.sluice) { // the spillway surge: the gates lift, a wall of whitewater races down the chute
       const T2 = this.track, sg = T2.surge(t), sl = this.sluice, lift = sg ? Math.max(0, Math.min(1, sg.u < 1 ? sg.u / .4 : sg.u < 2.6 ? 1 : 1 - (sg.u - 2.6) / .8)) : 0;
@@ -2768,16 +2787,17 @@ class World {
         GL.draw('box', M4.TRS(q.x, q.y + .5 + f * .5, q.z, q.ang, q.w * 2, .9 + f, 4.4), '#5fb4e0', .85, 0, GL.MAT.WATER, false);
         if (sg.front - ss2 < 5) for (let j = -4; j <= 4; j++) { const P = [q.x + q.tz * j * q.w / 4.5, q.y + 1.5 + Math.abs(Math.sin(t * 9 + j)) * .9, q.z - q.tx * j * q.w / 4.5]; GL.draw('lowsphere', M4.TRS(P[0], P[1], P[2], j, 3, 2, 3), '#ffffff', .9, .2, 0, false); } }
     }
-    if (this.track.traffic && this.track.traffic.length) for (const v of this.trafficNow(t)) { // the oncoming traffic
-      const q = this.track.sampleAt(v.s), lat = v.lane * q.w * .62, x = q.x + q.tz * lat, z = q.z - q.tx * lat, y = q.y, ya = q.ang + Math.PI, B = M4.chain(M4.T(x, y, z), M4.RY(ya)), V = (m, col, e = 0, mat = 4) => GL.draw('box', M4.mul(B, m), col, 1, e, mat);
-      const L2 = v.len / 2, body = v.kind === 'bus' ? '#ffcf2a' : v.kind === 'lorry' ? '#c83a2a' : v.kind === 'van' ? '#e8edf5' : ['#2f8cff', '#3ddc84', '#a14bff', '#f4f4f4'][v.id % 4];
-      if (v.kind === 'lorry') { V(M4.TRS(0, 2.3, L2 - 1.4, 0, 2.5, 2.6, 2.6), body); V(M4.TRS(0, 2.6, -1.2, 0, 2.6, 3.4, v.len - 3), '#e8edf5'); V(M4.TRS(0, 2.8, L2 - .05, 0, 2.2, 1.1, .1), '#1a2230', 0, GL.MAT.GLOSS); }
-      else if (v.kind === 'bus') { V(M4.TRS(0, 2.1, 0, 0, 2.6, 3.4, v.len), body); for (const sd of [-1, 1]) V(M4.TRS(sd * 1.31, 2.6, 0, 0, .05, 1.1, v.len - 1.5), '#1a2230', 0, GL.MAT.GLOSS); V(M4.TRS(0, 3.6, L2 + .02, 0, 1.6, .4, .05), '#ff8a1f', 1); }
-      else { V(M4.TRS(0, .95, 0, 0, 1.9, .9, v.len), body, 0, GL.MAT.CAR); V(M4.TRS(0, 1.7, v.kind === 'van' ? -.4 : -.2, 0, 1.7, .8, v.len * (v.kind === 'van' ? .8 : .5)), v.kind === 'van' ? body : '#1a2230', 0, v.kind === 'van' ? GL.MAT.CAR : GL.MAT.GLOSS); }
-      for (const sd of [-1, 1]) { V(M4.TRS(sd * .75, v.kind === 'car' || v.kind === 'van' ? .95 : 1.1, L2 + .02, 0, .5, .25, .05), '#fff6dc', 1); V(M4.TRS(sd * .8, 1, -L2 - .02, 0, .4, .2, .05), '#ff2a2a', .6);
-        for (const wz of [L2 - 1.3, -L2 + 1.3]) GL.draw('cyl', M4.mul(B, M4.chain(M4.T(sd * (v.kind === 'car' ? .95 : 1.25), .45, wz), M4.RZ(Math.PI / 2), M4.S(.9, .4, .9))), '#15171c', 1, 0, 0); }
-      GL.draw('cyl', M4.mul(B, M4.chain(M4.T(0, .2, L2 + 6), M4.S(2.6, .02, 10))), '#fff2c8', .12, .6, 0, false);   // headlight glow on the road ahead of it
-    }
+    if (this.track.traffic && this.track.traffic.length) { const eye = (typeof G !== 'undefined' && G.eye) || null;
+      for (const v of this.trafficNow(t)) { // the oncoming traffic: a handful of boxes each, and nothing out of sight
+        const q = this.track.sampleAt(v.s), lat = v.lane * q.w * .62, x = q.x + q.tz * lat, z = q.z - q.tx * lat, y = q.y;
+        if (eye && (x - eye[0]) ** 2 + (z - eye[2]) ** 2 > 260 * 260) continue;
+        const B = M4.chain(M4.T(x, y, z), M4.RY(q.ang + Math.PI)), V = (m, col, e = 0, mat = 4) => GL.draw('box', M4.mul(B, m), col, 1, e, mat);
+        const L2 = v.len / 2, big = v.kind === 'lorry' || v.kind === 'bus', body = v.kind === 'bus' ? '#ffcf2a' : v.kind === 'lorry' ? '#c83a2a' : v.kind === 'van' ? '#e8edf5' : ['#2f8cff', '#3ddc84', '#a14bff', '#f4f4f4'][v.id % 4];
+        if (v.kind === 'lorry') { V(M4.TRS(0, 2.3, L2 - 1.4, 0, 2.5, 2.6, 2.6), body); V(M4.TRS(0, 2.6, -1.2, 0, 2.6, 3.4, v.len - 3), '#e8edf5'); }
+        else if (v.kind === 'bus') V(M4.TRS(0, 2.1, 0, 0, 2.6, 3.4, v.len), body);
+        else { V(M4.TRS(0, .95, 0, 0, 1.9, .9, v.len), body, 0, GL.MAT.CAR); V(M4.TRS(0, 1.7, -.3, 0, 1.7, .8, v.len * .6), v.kind === 'van' ? body : '#1a2230', 0, GL.MAT.GLOSS); }
+        V(M4.TRS(0, big ? 1.1 : .95, L2 + .02, 0, 2, .25, .05), '#fff6dc', 1); V(M4.TRS(0, 1, -L2 - .02, 0, 1.9, .2, .05), '#ff2a2a', .6);
+        for (const wz of [L2 - 1.3, -L2 + 1.3]) GL.draw('cyl', M4.mul(B, M4.chain(M4.T(0, .45, wz), M4.RZ(Math.PI / 2), M4.S(.9, big ? 2.6 : 2, .9))), '#15171c', 1, 0, 0); } }
     for (let k = 0; k < (this.flows || []).length; k++) { // the lava rivers: always moving in their channels, surging across the road now and then
       const fl = this.flows[k], T2 = this.track, c = T2.flowAt(k, t), warn = T2.flowWarn(k, t), sd = fl.side, E = fl.E;
       if (fl.wave) { // a wave rolling in off the sea and across the road, then draining back

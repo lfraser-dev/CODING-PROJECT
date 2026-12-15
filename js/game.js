@@ -776,7 +776,7 @@ function sendStates(dt) {
     if (!c.local || !c.alive) continue;
     const f = (c.pop ? c.pop.reduce((m, v, i) => m | (v ? 1 << i : 0), 0) : 0) | (c.aiming ? 16 : 0) | (c.fireT > 0 ? 32 : 0) | (c.koT > 0 ? 64 : 0) | (c.cokoT > 0 ? 128 : 0) | (c.flashT > 0 ? 256 : 0) | (c.stunT > 0 ? 512 : 0) | (c.netT > 0 ? 1024 : 0) | (c.splatT > 0 ? 2048 : 0) | (c.frzT > 0 ? 4096 : 0);
     a.push({ id: c.id, ts: Math.round(performance.now()), p: c.pos.map(r), q: c.q.map(v => Math.round(v * 1e4) / 1e4), v: c.vel.map(r), st: r(c.steer), th: c.throttle, c: c.comp.map(r), b: c.boostT > 0 ? 1 : 0,
-      h: Math.round(c.hp), f, ap: c.aiming && c.aimPt ? c.aimPt.map(r) : 0, am: c.gun ? c.gun.ammo : 0, pt: c.parts, dm: c.dmg || 0, wo: c.wOff ?? -1 });
+      h: Math.round(c.hp), f, ap: c.aiming && c.aimPt ? c.aimPt.map(r) : 0, am: c.gun ? c.gun.ammo : 0, pt: c.parts, dm: c.dmg || 0, wo: c.wOff ?? -1, ds: Math.round(G.world.distAt(c.x, c.z) * 10) / 10 });
   }
   if (a.length) Net.share({ t: 'sts', a });
 }
@@ -814,18 +814,26 @@ function netSample(car) {
 }
 function followNet(car, dt) {
   const n = car.net; if (!n) return;
-  const smp = netSample(car);
+  // dead reckoning: show other players where they are NOW on their own screens (their newest snapshot, carried forward by
+  // its velocity for however old it is, network delay included), not where they were a moment ago. Everyone then sees the
+  // same race order, and you bump into the car you can see rather than a ghost of where it used to be
+  const B = car.netBuf, L = B && B.length ? B[B.length - 1] : null, oneWay = Math.min(.25, (G.rtt || 120) / 2000);
   let target, q, k;
-  if (smp) { target = smp.p; q = smp.q; k = 1 - Math.exp(-dt * 30); }      // buffered playback: follow it closely
-  else { const age = Math.min(.25, performance.now() / 1000 - n.at); target = [n.p[0] + n.v[0] * age, n.p[1] + n.v[1] * age, n.p[2] + n.v[2] * age]; q = n.q; k = 1 - Math.exp(-dt * 14); }
-  if (v3.len(v3.sub(target, car.pos)) > 12) car.pos = target.slice();
+  if (L && car.netOff != null) { const age = Math.max(0, Math.min(.45, performance.now() / 1000 - car.netOff - L.t + oneWay));
+    target = [L.p[0] + L.v[0] * age, L.p[1] + L.v[1] * age - 6 * age * age * (car.comp && car.comp.some(c => c > .05) ? 0 : 1), L.p[2] + L.v[2] * age]; q = L.q; }
+  else { const age = Math.min(.45, performance.now() / 1000 - n.at + oneWay); target = [n.p[0] + n.v[0] * age, n.p[1] + n.v[1] * age, n.p[2] + n.v[2] * age]; q = n.q; }
+  car.pos = car.pos.map((v, i) => v + n.v[i] * dt);   // keep it moving between packets...
+  k = 1 - Math.exp(-dt * 9);                          // ...and ease out the error, so corrections don't jerk
+  if (v3.len(v3.sub(target, car.pos)) > 9) car.pos = target.slice();
   else car.pos = car.pos.map((v, i) => v + (target[i] - v) * k);
+  k = 1 - Math.exp(-dt * 16);
   if (q[0] * car.q[0] + q[1] * car.q[1] + q[2] * car.q[2] + q[3] * car.q[3] < 0) q = q.map(v => -v);
   const nq = car.q.map((v, i) => v + (q[i] - v) * k), l = Math.hypot(...nq);
   car.q = nq.map(v => v / l);
   car.vel = n.v.slice(); car.steer = n.st; car.throttle = n.th; car.comp = n.c.slice(); car.boostT = n.b ? .1 : 0;
   car.contact = car.comp.map(c => c > .05); car.slip = [0, 0, 0, 0];
   if (typeof n.h === 'number') car.hp = n.h;
+  if (typeof n.ds === 'number') car.netDist = n.ds - speedOf(car) * Math.min(.45, performance.now() / 1000 - n.at + oneWay);   // how far they had to go on their own screen, carried forward
   if (typeof n.f === 'number') {
     car.pop = [0, 1, 2, 3].map(i => (n.f >> i) & 1); car.aiming = !!(n.f & 16); car.fireT = n.f & 32 ? .2 : 0;
     car.koT = n.f & 64 ? .3 : 0; car.cokoT = n.f & 128 ? .3 : 0; if (n.f & 256) car.flashT = .12;
@@ -948,13 +956,14 @@ function earn(n, why) { n = Math.round(n); if (n <= 0) return; G.stats.coins = (
 function finish(car, time) {
   car.finished = true; car.finishT = time;
   G.finishers.push(car);
+  G.finishers.sort((a, b) => a.finishT - b.finishT);   // ordered by race time, not by when the message got here: every screen agrees on who won
   if (car.human) { SFX.cheer(); big(`FINISHED!<small>${ordinal(G.finishers.length)} place · ${time.toFixed(1)}s</small>`); G.msgT = 2.5; SFX.finish(); earn(25 + [20, 10, 5, 0][G.finishers.length - 1], 'finished'); }
   else SFX.tick();
 }
 function ordinal(n) { return n + (['th', 'st', 'nd', 'rd'][n] || 'th'); }
 
 function renderStandings() {
-  const key = c => c.finished ? -1e4 + G.finishers.indexOf(c) : c.alive ? G.world.distAt(c.x, c.z) : 1e6;
+  const key = c => c.finished ? -1e4 + G.finishers.indexOf(c) : c.alive ? (c.remote && c.netDist != null ? c.netDist : G.world.distAt(c.x, c.z)) : 1e6;   // other players: where they are on their own screens
   const rank = G.cars.slice().sort((a, b) => key(a) - key(b));
   $('standings').innerHTML = rank.map(c => `<div class="r ${!c.alive ? 'out' : ''}">${dot(c.color)}${esc(c.name)}<span class="st">${
     c.finished ? '🏁 ' + ordinal(G.finishers.indexOf(c) + 1) : !c.alive ? (c.dead === 'OUT OF TIME' ? '⏱' : '💀') : c.score + ' pts'}</span></div>`).join('');
