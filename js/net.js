@@ -52,39 +52,54 @@ const Net = (() => {
   // is there a room with this code on this server? (the host keeps a retained message on .../room)
   function roomThere(cl, base) {
     return new Promise(resolve => {
-      const t = setTimeout(() => { cl.removeListener('message', on); resolve(null); }, 2500);
+      const t = setTimeout(() => { cl.removeListener('message', on); resolve(null); }, 4500);   // (slow connections take a while to hand over the retained message)
       const on = (topic, msg) => { if (topic !== base + 'room') return; const b = text(msg); if (!b) return; try { clearTimeout(t); cl.removeListener('message', on); resolve(JSON.parse(b)); } catch (e) { /* ignore */ } };
       cl.on('message', on);
       sub(cl, base + 'room').catch(() => resolve(null));
     });
   }
 
+  // the host opens the room on EVERY server it can reach (not just the first), so a friend whose network blocks one of the
+  // servers still finds the room on another. Each player talks to the host through the server they joined on; car positions
+  // are passed on between servers by the host
   async function mqttHost(code) {
     await loadScript('mqtt', MQTT_LIBS, () => window.mqtt && window.mqtt.connect);
-    const id = 'h' + rid(), base = 'roadworks/v2/' + code + '/';
-    let cl = null;
-    for (const url of BROKERS) { try { cl = await mqttConnect(url, id, { topic: base + 'room', payload: '', retain: true, qos: 1 }); break; } catch (e) { /* next */ } }
-    if (!cl) throw new Error("Couldn't reach the online server. Your network might be blocking it: try another wifi.");
-    const known = new Set();
-    cl.on('message', (topic, msg) => {
-      let o; try { o = JSON.parse(text(msg)); } catch (e) { return; }
-      if (!o || o.from === id) return;
-      if (topic === base + 'h') {
-        if (o.m && o.m.t === 'bye') { known.delete(o.from); H.onLeave && H.onLeave(o.from); return; }
-        known.add(o.from); H.onMsg(o.from, o.m);
-      } else if (topic === base + 'st') H.onMsg(o.from, o.m);
-    });
-    cl.on('connect', () => cl.publish(base + 'room', JSON.stringify({ host: id, t: Date.now() }), { retain: true, qos: 1 }));
-    await sub(cl, base + 'h'); await sub(cl, base + 'st');
-    await new Promise(res => cl.publish(base + 'room', JSON.stringify({ host: id, t: Date.now() }), { retain: true, qos: 1 }, res));
-    const pub = (topic, o, qos = 1) => { if (cl.connected) cl.publish(topic, JSON.stringify(o), { qos }); };
+    const id = 'h' + rid(), base = 'roadworks/v2/' + code + '/', cls = [], via = new Map(), known = new Set();
+    const roomMsg = () => JSON.stringify({ host: id, t: Date.now() });
+    const attach = async cl => {
+      const j = cls.length; cls.push(cl);
+      cl.on('message', (topic, msg) => {
+        let o; try { o = JSON.parse(text(msg)); } catch (e) { return; }
+        if (!o || o.from === id || o.r) return;   // (o.r: our own relay of someone else's message)
+        if (topic === base + 'h') {
+          via.set(o.from, cl);
+          if (o.m && o.m.t === 'bye') { known.delete(o.from); via.delete(o.from); H.onLeave && H.onLeave(o.from); return; }
+          known.add(o.from); H.onMsg(o.from, o.m);
+        } else if (topic === base + 'st') {
+          H.onMsg(o.from, o.m);
+          for (const c2 of cls) if (c2 !== cl && c2.connected) c2.publish(base + 'st', JSON.stringify({ from: o.from, m: o.m, r: 1 }), { qos: 0 });   // pass it on to players on the other servers
+        }
+      });
+      cl.on('connect', () => cl.publish(base + 'room', roomMsg(), { retain: true, qos: 1 }));
+      await sub(cl, base + 'h'); await sub(cl, base + 'st');
+      await new Promise(res => cl.publish(base + 'room', roomMsg(), { retain: true, qos: 1 }, res));
+    };
+    let closed = false;
+    const will = { topic: base + 'room', payload: '', retain: true, qos: 1 };
+    const tries = BROKERS.map((url, i) => mqttConnect(url, id + '_' + i, will));
+    // carry on as soon as one server is up; the others join in the background as they connect
+    const first = await new Promise(resolve => { let left = tries.length; tries.forEach(p => p.then(c => resolve(c)).catch(() => { if (--left === 0) resolve(null); })); });
+    if (!first) throw new Error("Couldn't reach the online server. Your network might be blocking it: try another wifi.");
+    await attach(first);
+    tries.forEach(p => p.then(c => { if (c !== first && !closed) attach(c).catch(() => {}); else if (closed) try { c.end(true); } catch (e) { /* ignore */ } }).catch(() => {}));
+    const pubAll = (topic, o, qos = 1) => { for (const c of cls) if (c.connected) c.publish(topic, JSON.stringify(o), { qos }); };
     T = {
       kind: 'mqtt', role: 'host', myId: id,
       send() {},
-      sendTo(to, m) { pub(base + 'c/' + to, { from: id, m }); },
-      broadcast(m, except) { pub(base + 'all', { from: id, m, except }); },
-      share(m) { pub(base + 'st', { from: id, m }, 0); },
-      close() { try { cl.publish(base + 'room', '', { retain: true, qos: 1 }); pub(base + 'all', { from: id, m: { t: 'hostgone' } }); } catch (e) { /* ignore */ } setTimeout(() => { try { cl.end(true); } catch (e) { /* ignore */ } }, 400); },
+      sendTo(to, m) { const c = via.get(to); if (c && c.connected) c.publish(base + 'c/' + to, JSON.stringify({ from: id, m }), { qos: 1 }); else pubAll(base + 'c/' + to, { from: id, m }); },
+      broadcast(m, except) { pubAll(base + 'all', { from: id, m, except }); },
+      share(m) { pubAll(base + 'st', { from: id, m }, 0); },
+      close() { closed = true; try { for (const c of cls) c.publish(base + 'room', '', { retain: true, qos: 1 }); pubAll(base + 'all', { from: id, m: { t: 'hostgone' } }); } catch (e) { /* ignore */ } setTimeout(() => { for (const c of cls) try { c.end(true); } catch (e) { /* ignore */ } }, 400); },
       peers: () => [...known],
     };
     return id;
@@ -111,7 +126,9 @@ const Net = (() => {
         if (--left === 0) resolve(chosen);
       }));
     });
-    if (!cl) throw new Error(reached ? 'No room with that code. Check the code, and that the host is still on the room screen.' : "Couldn't reach the online server. Your network might be blocking it: try another wifi.");
+    if (!cl) throw new Error(!reached ? "Couldn't reach the online server. Your network might be blocking it: try another wifi or a phone hotspot."
+      : reached < BROKERS.length ? `Couldn't find room ${code}. Check the code, and that the host is on the room screen. If it's right, your network is blocking some of the game's servers: try another wifi or a phone hotspot.`
+      : `No room with code ${code}. Check the code, and that the host is still on the room screen.`);
     let hostGone = false;
     cl.on('message', (topic, msg) => {
       const b = text(msg);
