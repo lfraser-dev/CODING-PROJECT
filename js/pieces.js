@@ -749,9 +749,9 @@ class World {
     for (let j = 0; j < (this.logs || []).length; j++) { // a swinging log smashing into you
       const lg = this.logPos(j, t), rx = car.x - lg.cx, rz = car.z - lg.cz, al = rx * lg.tx + rz * lg.tz, lt = rx * lg.tz - rz * lg.tx, dy = car.y + .5 - lg.cy;
       if (Math.abs(al) > lg.len / 2 + 1.2 || Math.abs(lt) > 2.6 || Math.abs(dy) > 2.4 || t < (car.cd['lg' + j] || 0)) continue;
-      const kb = car.kb || 1, sw = lg.vl, dir = Math.sign(sw) || Math.sign(lt) || 1, sp = Math.min(26, 10 + Math.abs(sw));
-      car.vel = [car.vel[0] * .35 + lg.tz * dir * sp * kb, Math.max(car.vel[1], 6 * kb), car.vel[2] * .35 - lg.tx * dir * sp * kb];
-      car.w = [(Math.random() - .5) * 3, (Math.random() - .5) * 5, (Math.random() - .5) * 3];
+      const kb = car.kb || 1, sw = lg.vl, dir = Math.sign(sw) || Math.sign(lt) || 1, sp = Math.min(13, 6 + Math.abs(sw) * .45);
+      car.vel = [car.vel[0] * .55 + lg.tz * dir * sp * kb, Math.max(car.vel[1], 3.5 * kb), car.vel[2] * .55 - lg.tx * dir * sp * kb];
+      car.w = [(Math.random() - .5) * 1.5, dir * (2 + Math.random() * 2), (Math.random() - .5) * 1.5];
       car.cd['lg' + j] = t + 1.1; fx && fx('log', null, car);
     }
     for (let j = 0; j < (this.turbines || []).length; j++) { // a turbine blade sweeping through you
@@ -1204,6 +1204,7 @@ class World {
     const yel = H('#f0b429'), blk = H('#2a2d33'), dash = H('#d9dde2');
     const ice1 = H('#bfe6ff'), ice2 = H('#d8f1ff'), snow = H('#f2f7fb'), sand1 = H('#dcb877'), sand2 = H('#cfa964'), sandG = H('#c79a55');
     const blue = H('#2f8cff'), tube1 = H('#ffd23a'), tube2 = H('#2a2d33');
+    const jung = th.key === 'jungle', je1 = H('#5e4a36'), je2 = H('#6c5640'), je3 = H('#4e3d2c'), jk1 = H('#8f8a76'), jk2 = H('#5e7f3e'), jl1 = H('#c58a2e'), jl2 = H('#4f7a2e');
     for (let i = 0; i < N - 1; i++) {
       const a = S[i], b = S[i + 1];
       if (a.gap || b.gap || (a.roller >= 0 && b.roller >= 0) || (a.db >= 0 && b.db >= 0)) continue;
@@ -1225,6 +1226,10 @@ class World {
         if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : mixc(g1, g2, nz, .06);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
         else if (al > w - 1.4 && a.pin) col = (Math.floor(s / 3) % 2) ? H('#c9d0db') : H('#6b7280');   // chrome kerbs on the tables
+        else if (jung && al > w - 1.4) col = (Math.floor(s / 3) + (hk < .3 ? 1 : 0)) % 2 ? mixc(jk1, jk1, 0, .12) : mixc(jk2, jk2, 0, .12);   // old mossy kerb stones
+        else if (jung) { // a packed-earth jungle road: patchy, with darker wheel ruts and fallen leaves
+          const rut = Math.abs(al - w * .42) < 1.2 || Math.abs(al - w * .1) < .7;
+          col = rut ? mixc(je3, je1, .3 + nz * .4, .06) : mixc(je1, je2, nz, .08); }
         else if (al > w - 1.4) col = sp >= 0 ? ((Math.floor(s / 4) % 2) ? tube1 : tube2) : a.bankMul > 1 ? ((Math.floor(s / 4) % 2) ? blue : white) : (Math.floor(s / 4) % 2) ? red : white;
         else if (a.pin) { // lacquered playfield: deep navy in long panels, with cyan inlane lines
           if (Math.abs(al - w * .56) < .22) col = H('#33e6ff');
@@ -1510,12 +1515,12 @@ class World {
         }
         if (!a.tunnel && !a.pipe && !a.bouncy && !a.pin && !a.street && !a.yard && !a.court && !a.wallTop && !a.pc && !a.chute && !a.pier && !a.traffic && a.train < 0 && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && a.s > 20) { // trees, bushes, flowers and rocks on the verges
           const r = hash2(i * 1.7, sg), kinds = th.trees || ['pine'];
-          if (r < .12) {
+          if (r < (TK === 'jungle' ? .2 : .12)) {
             const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .75 + hash2(sg, i) * .65;
             tree(d, x, y, z, s, kinds[Math.floor(hash2(i, sg * 5) * kinds.length)], i);
             this.trees.set(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096, [x, z]);
             this.addStatic(x, z, .75 * s, y - 2, y + 8);
-          } else if (r < .22 && TK !== 'desert') { // a bush
+          } else if (r < (TK === 'jungle' ? .42 : .22) && TK !== 'desert') { // a bush
             const [x, y, z] = edge(a, sg * (a.w + 2.2 + hash2(i, 31) * 2.6)), s = .6 + hash2(i, 32) * .6, c = TK === 'snow' ? '#f4f8fc' : th.tree[i % 3];
             const cT = hexRGB(c).map(v => Math.min(1, v * 1.12)), cB = hexRGB(c).map(v => v * .45);
             Nature.blob(d, x, y + .7 * s, z, 1.5 * s, 1.05 * s, 1.4 * s, i * 1.7, cT, cB, .32);
@@ -1546,7 +1551,12 @@ class World {
             for (let k = 0; k < 8; k++) { const a2 = hash2(k, i) * 6.28, h = .5 + hash2(i, k) * .55, lean = .15 + hash2(k + 3, i) * .45;   // a clump of fine blades, splayed out
               add('blade', M4.chain(M4.T(x + Math.cos(a2) * .18, y + h * .45, z + Math.sin(a2) * .18), M4.RY(-a2), M4.RZ(lean), M4.S(.07, h, .07)), k % 3 ? c : shade(c, 1.25)); }
           }
-          if (plain && i % 30 === (sg > 0 ? 0 : 15) && i > 10 && i < N - 10 && Math.abs(a.bank) < .12) { // a lamp post, its arm reaching over the road
+          if (TK === 'jungle' && plain && i % 18 === (sg > 0 ? 0 : 9) && i > 10 && i < N - 10) { // bamboo torches lining the road
+            const [x, y, z] = edge(a, sg * (a.E - .7));
+            add('cyl', M4.TRS(x, y + 1.5, z, 0, .22, 3, .22), '#b59a5a'); for (let j = 0; j < 3; j++) add('cyl', M4.TRS(x, y + .6 + j * .9, z, 0, .27, .08, .27), '#6e5a32');
+            add('cone', M4.TRS(x, y + 3.05, z, Math.PI, .55, .35, .55), '#4a3a2a');
+            addTo(glow, 'cone', M4.TRS(x, y + 3.5, z, i, .45, .9, .45), '#ff8a1f'); addTo(glow, 'cone', M4.TRS(x, y + 3.45, z, i, .25, .55, .25), '#ffd23a');
+          } else if (plain && i % 30 === (sg > 0 ? 0 : 15) && i > 10 && i < N - 10 && Math.abs(a.bank) < .12) { // a lamp post, its arm reaching over the road
             const [x, y, z] = edge(a, sg * (a.E - .9)), ox = -a.tz * sg, oz = a.tx * sg, neon = TK === 'neon';
             add('cyl', M4.TRS(x, y + 4, z, 0, .28, 8, .28), neon ? '#2a1f4a' : '#3a3f4a'); add('cyl', M4.TRS(x, y + .3, z, 0, .55, .6, .55), '#2a2d33');
             add('box', M4.chain(M4.T(x + ox * 1.4, y + 8, z + oz * 1.4), M4.RY(Math.atan2(ox, oz)), M4.S(.18, .18, 2.8)), neon ? '#2a1f4a' : '#3a3f4a');
@@ -1656,7 +1666,7 @@ class World {
             addTo(glow, 'box', M4.TRS(x - q.tx * .81, y + 7.75, z - q.tz * .81, q.ang, .9, .22, .05), '#ffb02a');   // glowing eyes
             add('box', M4.TRS(x, y - 12, z, q.ang, 2.6, 26, 2.6), '#6e6a5a');
             this.addStatic(x, z, 1.4, y - 2, y + 8); }
-          add('box', M4.TRS(q.x, db.y - 7, q.z, q.ang, q.E * 2 + 5, 14, 2.4), '#7d7864');   // the abutment going down into the gorge
+
         }
         this.water.push({ x: m.x, z: m.z, y: db.y - 48, ang: m.ang, w: m.E * 2 + 60, l: len + 30 });
         for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) { const [x, , z] = edge(m, sg * (m.E + 14 + j * 9)); add('box', M4.TRS(x + m.tx * (j - 1) * 10, db.y - 30 - j * 4, z + m.tz * (j - 1) * 10, m.ang + j, 10, 34, 12), ['#6b5d4c', '#5c544e', '#7b6a5a'][j]); }   // rocks in the gorge
@@ -2269,6 +2279,23 @@ class World {
     }
     // ---- wind turbines straddling the road: the tower on the verge, the blades sweeping down across the near half of the road
     this.turbines = [];
+    // the jungle: giant trees on the verge leaning right out over the road, lianas dangling down (well above the cars)
+    if (TK === 'jungle') {
+      const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+      const leaves = th.tree.map(rgb), dk = leaves[0].map(v => v * .55);
+      for (let i = 14; i < N - 14; i += 9) {
+        const a = S[i]; if (a.gap || a.db >= 0 || a.tunnel || T.noBuildS(a.s) || (T.logs || []).some(l => Math.abs(l.i - i) < 8)) continue;
+        const sg = hash2(i, 77) < .5 ? 1 : -1, [bx, by, bz] = edge(a, sg * (a.E + 3 + hash2(i, 78) * 3)), inx = -a.tz * sg, inz = a.tx * sg;
+        const H = 13 + hash2(i, 79) * 5, reach = 6 + hash2(i, 80) * 5, P = f => [bx + inx * reach * f * f, by + H * f, bz + inz * reach * f * f];
+        for (let j = 0; j < 6; j++) { const A = P(j / 6), B = P((j + 1) / 6), r = 1.3 - j * .13; addTo(d, 'cyl', M4.chain(M4.T((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2), M4.RY(Math.atan2(B[0] - A[0], B[2] - A[2])), M4.RX(Math.PI / 2 - Math.atan2(B[1] - A[1], Math.hypot(B[0] - A[0], B[2] - A[2]))), M4.S(r, Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) + .2, r)), shade(th.trunk, 1.15 - j * .03)); }
+        const C = P(1);
+        Nature.blob(d, C[0], C[1] + 1, C[2], 5.5, 2.6, 5.5, i * 1.3, leaves[i % 3], dk, .3);
+        for (let j = 0; j < 4; j++) { const an = j * 1.57 + i; Nature.blob(d, C[0] + Math.cos(an) * 3.6, C[1] + .3 + hash2(i, j) * 1.2, C[2] + Math.sin(an) * 3.6, 3, 2, 3, i + j * 7, leaves[(i + j) % 3], dk, .3); }
+        for (let j = 0; j < 9; j++) { const an = hash2(i, j + 20) * 6.28, rr = 1 + hash2(j, i + 20) * 4.5, x = C[0] + Math.cos(an) * rr, z = C[2] + Math.sin(an) * rr, top = C[1] - .5, bot = Math.max(by + 7.5, top - 3 - hash2(i, j + 40) * 8);
+          addTo(d, 'cyl', M4.TRS(x, (top + bot) / 2, z, 0, .1, top - bot, .1), '#3b5f2a'); addTo(d, 'sphere', M4.TRS(x, bot, z, j, .5, .7, .5), th.tree[j % 3]); }
+        this.addStatic(bx, bz, 1.3, by - 2, by + 8);
+      }
+    }
     // swinging logs: a stone arch over the road (two pillars, a lintel), and the log hangs from it on two ropes
     this.logs = [];
     for (const lg of T.logs || []) {
@@ -2971,7 +2998,7 @@ class World {
         GL.draw('lowsphere', M4.TRS(c.x + c.tx * (4 + u * 10) + c.tz * Math.cos(a) * r, c.y + Math.sin(a) * r, c.z + c.tz * (4 + u * 10) - c.tx * Math.cos(a) * r, 0, 3 + u * 4, 3 + u * 4, 3 + u * 4), '#c9ccd2', .55 * (1 - u / 1.2), .1, 0, false); }
     }
     for (let k = 0; k < (this.logs || []).length; k++) { // the swinging logs: two ropes up to the lintel, a big rough log, iron spikes
-      const L = this.logs[k], lg = this.logPos(k, t), H = M4.chain(M4.T(L.x, L.py, L.z), M4.RY(L.ang), M4.RZ(-lg.a));
+      const L = this.logs[k], lg = this.logPos(k, t), H = M4.chain(M4.T(L.x, L.py, L.z), M4.RY(L.ang), M4.RZ(lg.a));   // (+a: so it's drawn exactly where it hits)
       for (const o of [-2.2, 2.2]) GL.draw('box', M4.mul(H, M4.TRS(0, -L.R / 2, o, 0, .16, L.R, .16)), '#8a7350', 1, 0, 0);
       const C = M4.mul(H, M4.T(0, -L.R, 0));
       GL.draw('cyl', M4.mul(C, M4.chain(M4.RX(Math.PI / 2), M4.S(2.5, L.len, 2.5))), '#6a4a30', 1, 0, 0);
@@ -3075,6 +3102,8 @@ class World {
     T.dbs.forEach((db, k) => { // two wooden leaves hinged at the ends, lifted on chains
       if (db.clp) { // the stone slabs: shake, crack, drop away tumbling, then grind back up
         const SL = (db.s1 - db.s0) / db.n;
+        if ((T.clpRisk(k, t) || T.clpRisk(k, t + 1.8)) && (t * 4 | 0) % 2) for (const q of [T.S[db.i0], T.S[db.i1]]) for (const sg of [-1, 1]) {   // the gateposts' eyes flash red: it's going to go
+          const lat = sg * (q.E + 1.6); GL.draw('sphere', M4.TRS(q.x + q.tz * lat, db.y + 9, q.z - q.tx * lat, 0, 1.1, 1.1, 1.1), '#ff2a1a', 1, 1, 0, false); }
         for (let j = 0; j < db.n; j++) {
           const q = T.slab(k, j, t), p = T.sampleAt(db.s0 + SL * (j + .5)), W = p.E * 2;
           let dy = 0, rx = 0, rz = 0, sx = 0;
@@ -3083,11 +3112,11 @@ class World {
           else if (q.st === 3) continue;
           else if (q.st === 4) dy = -(1 - q.v) * 9;
           const H = M4.chain(M4.T(p.x + p.tz * sx, db.y + dy, p.z - p.tx * sx), M4.RY(p.ang), M4.RX(rx), M4.RZ(rz));
-          GL.draw('box', M4.mul(H, M4.TRS(0, -.9, 0, 0, W, 1.8, SL - .12)), j % 2 ? '#7f7968' : '#736d5d', 1, 0, 4);
+          GL.draw('box', M4.mul(H, M4.TRS(0, -.9, 0, 0, W, 1.8, SL - .12)), j % 2 ? '#4f4b40' : '#48443a', 1, 0, 0);
           for (let c = 1; c < 4; c++) GL.draw('box', M4.mul(H, M4.TRS((c / 4 - .5) * W, .005, 0, 0, .12, .02, SL - .14)), '#4f4a3e', 1, 0, 0, false);   // the joints between the stones
           if (j % 3 === 1) GL.draw('box', M4.mul(H, M4.TRS(W * .3, .01, SL * .2, .4, 2.2, .02, 1.4)), '#5e7a42', 1, 0, 0, false);   // moss
-          GL.draw('box', M4.mul(H, M4.TRS(0, -2.3, 0, 0, W * .8, 1.2, SL * .7)), '#7d7864', 1, 0, 4);
-          for (const sg of [-1, 1]) GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .3), .35, 0, 0, .6, .7, SL - .2)), '#8a8470', 1, 0, 4);   // a low kerb
+          GL.draw('box', M4.mul(H, M4.TRS(0, -2.3, 0, 0, W * .8, 1.2, SL * .7)), '#48443a', 1, 0, 0);
+          for (const sg of [-1, 1]) { GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .3), .35, 0, 0, .6, .7, SL - .2)), '#5a5547', 1, 0, 0); GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .3), .72, 0, 0, .66, .08, SL - .2)), '#4f7a2e', 1, 0, 0); }   // a low mossy parapet
           if (q.st === 1 || (q.st === 0 && ((t + k * 3.7) % 12 + 12) % 12 > 5.2)) for (let c = 0; c < 3; c++) GL.draw('box', M4.mul(H, M4.chain(M4.T((c - 1) * W * .25, .02, 0), M4.RY(.6 + c), M4.S(.08, .04, SL * .7))), '#3a3428', 1, 0, 0, false);   // cracks open up just before
           if (q.st === 2 && q.v < .5) for (let c = 0; c < 2; c++) GL.draw('lowsphere', M4.TRS(p.x + (Math.random() - .5) * W, db.y - 1 - q.v * 6, p.z + (Math.random() - .5) * SL, 0, 1.6, 1.2, 1.6), '#b9b2a2', .5, 0, 0, false);   // dust
         }
