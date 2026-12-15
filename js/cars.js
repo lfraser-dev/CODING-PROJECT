@@ -389,6 +389,12 @@ function aiDrive(car, world, t, dt) {
   { // the station street: keep well to one side of the rails in the middle, the express comes straight down them
     const tin = world.track.info(tx, tz);
     if (!onLog && tin && tin.p.ledge && !tin.p.gap) { const p = tin.p, lat = p.ledge * p.w * .5; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }   // ledges: hug the cliff, away from the drop
+    if (!onLog && world.track.lift && ai.cage != null) { const Lt = world.track.lift, rx = car.x - Lt.x, rz = car.z - Lt.z, al = rx * Lt.tx + rz * Lt.tz;
+      const lt2 = rx * Lt.tz - rz * Lt.tx, hs = world.track.info(car.x, car.z), shaft = Math.abs(al) < Lt.len / 2 + 2 && Math.abs(lt2) < Lt.w + 1 && car.y < Lt.top + 4 && car.y > Lt.bot - 3;
+      if (shaft || Math.abs(lt2) < Lt.w + 20 && hs && hs.s > Lt.s0 - 70 && hs.s < Lt.s1 + 4 && al > -Lt.len / 2 - 60 && al < Lt.len / 2 + 6 && Math.abs(car.y - Lt.top) < 8) {
+        const lat = (ai.cage ? 1 : -1) * Lt.w / 2, ahead2 = Math.min(Lt.len / 2 + 14, al + 14); tx = Lt.x + Lt.tx * ahead2 + Lt.tz * lat; tz = Lt.z + Lt.tz * ahead2 - Lt.tx * lat; }
+      if (al > Lt.len / 2 + 30) ai.cage = null;
+    }
     if (!onLog && tin && tin.p.traffic && world.trafficNow) { // the motorway: steer for the lane with the most room before the next oncoming vehicle
       const T = world.track, hi = T.info(car.x, car.z), cs = hi ? hi.s : 0, best = [0, 0, 0];
       for (let j = 0; j < 3; j++) best[j] = 99;
@@ -460,6 +466,22 @@ function aiDrive(car, world, t, dt) {
       let wet = false; for (let q = tIn; q <= tOut + .35; q += .1) if (T.flowAt(k, T.time + q) > 0) wet = true;
       if (ahead < 4) { if (wet) throttle = 1; }                        // already on it: floor it
       else if (wet) throttle = ahead < 24 ? (sp > 3 ? -1 : 0) : Math.min(throttle, sp > 14 ? -.5 : 0);
+    }
+  }
+  // the freight lift: pick the cage that'll be waiting soonest, stop at its gate if it isn't there, ride it down still, then go
+  const Lt = world.track.lift;
+  if (Lt) { const T = world.track, rx = car.x - Lt.x, rz = car.z - Lt.z, al = rx * Lt.tx + rz * Lt.tz, lt = rx * Lt.tz - rz * Lt.tx, hl = Lt.len / 2;
+    const inShaft = Math.abs(al) < hl + .5 && Math.abs(lt) < Lt.w + .5 && car.y < Lt.top + 4 && car.y > Lt.bot - 3, ds = -hl - al;   // ds: how far to the shaft edge
+    if (inShaft) { const k = lt > 0 ? 1 : 0, c = T.cage(k, T.time); ai.cage = k; const fwd = car.vel[0] * Math.sin(h) + car.vel[2] * Math.cos(h); if (c.inBot) throttle = 1; else if (c.inTop && al < 1) throttle = fwd > 6 ? 0 : .7; else throttle = fwd > .5 ? -1 : fwd < -.5 ? .6 : 0;   // drive right on, hold still on the way down; at the bottom, go
+      const lat = (k ? 1 : -1) * Lt.w / 2, ah = al + 12, px = Lt.x + Lt.tx * ah + Lt.tz * lat, pz = Lt.z + Lt.tz * ah - Lt.tx * lat;   // straight out along the cage, back to its middle
+      steer = -Math.max(-1, Math.min(1, wrapA(Math.atan2(px - car.x, pz - car.z) - h) * 2.4)); }
+    else if (here && ds > -1 && ds < 80 && Math.abs(car.y - Lt.top) < 6 && Math.abs(lt) < Lt.w + 20 && here.s > Lt.s0 - 100 && here.s < Lt.s0 + 5) {
+      const v = Math.max(sp, 12), tArr = Math.max(0, ds - 2) / v, wait = [0, 0];
+      for (let k = 0; k < 2; k++) { let w2 = 99; for (let q = 0; q < 12; q += .1) { const a2 = T.cage(k, T.time + tArr + q), b2 = T.cage(k, T.time + tArr + q + .8); if (a2.openTop && b2.openTop) { w2 = q; break; } } wait[k] = w2; }
+      const k = ai.cage != null && ds < 25 ? ai.cage : (wait[0] <= wait[1] ? 0 : 1); ai.cage = k;
+      const here2 = T.cage(k, T.time);
+      if (ds < 3.5 && here2.inTop) throttle = 1;   // right at the edge and the cage is still here: get on
+      else if (wait[k] > .05) { if (ds < 3.5) throttle = -1; else if (ds < 16) throttle = sp > .6 ? -1 : 0; else if (ds < 40) throttle = Math.min(throttle, sp > 10 ? -.7 : .4); }
     }
   }
   ai.think -= dt; ai.brakeT -= dt; ai.goT -= dt;

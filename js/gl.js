@@ -75,7 +75,7 @@ function hexRGB(h) {
 }
 
 // material ids
-const MAT = { PLAIN: 0, ROAD: 1, GROUND: 2, SKY: 3, GLOSS: 4, CAR: 5 };
+const MAT = { PLAIN: 0, ROAD: 1, GROUND: 2, SKY: 3, GLOSS: 4, CAR: 5, WATER: 6, SEA: 7 };
 
 const GL = (() => {
   let gl, prog, dprog, U = {}, DU = {}, canvas, shadowFB, shadowTex;
@@ -85,16 +85,28 @@ const GL = (() => {
   let lightVP = M4.ident(), skyMesh;
   const LIGHT = (() => { const l = [0.42, 0.8, 0.43], n = Math.hypot(...l); return l.map(v => v / n); })();
 
+  // the swell on open water: a few long rolling waves in different directions. Returns height, and its slope in x and z
+  const SWELL = `
+  vec3 swell(vec2 p, float T){
+    vec2 d1 = vec2(.8,.6), d2 = vec2(-.45,.89), d3 = vec2(.2,-.98), d4 = vec2(-.95,-.3);
+    float a1 = dot(p,d1)*.055 + T*.75, a2 = dot(p,d2)*.09 + T*1.05, a3 = dot(p,d3)*.16 + T*1.5, a4 = dot(p,d4)*.27 + T*2.1;
+    float h = .55*sin(a1) + .32*sin(a2) + .16*sin(a3) + .08*sin(a4);
+    vec2 g = d1*.55*.055*cos(a1) + d2*.32*.09*cos(a2) + d3*.16*.16*cos(a3) + d4*.08*.27*cos(a4);
+    return vec3(h, g);
+  }`;
   const VS = `#version 300 es
   in vec3 aPos; in vec3 aNor; in vec3 aCol;
-  uniform mat4 uVP, uM, uLVP;
-  out vec3 vN; out vec3 vW; out vec3 vC; out vec4 vL;
-  void main(){ vec4 w = uM*vec4(aPos,1.); vW=w.xyz; vN=mat3(uM)*aNor; vC=aCol; vL=uLVP*w; gl_Position=uVP*w; }`;
+  uniform mat4 uVP, uM, uLVP; uniform float uWave, uTimeV;
+  out vec3 vN; out vec3 vW; out vec3 vC; out vec4 vL; out float vH;
+  ${SWELL}
+  void main(){ vec4 w = uM*vec4(aPos,1.); vN=mat3(uM)*aNor; vH = 0.;
+    if(uWave > 0. && vN.y > .5){ vec3 sw = swell(w.xz, uTimeV); w.y += sw.x*uWave; vN = vec3(-sw.y*uWave, 1., -sw.z*uWave); vH = sw.x; }   // open water rolls
+    vW=w.xyz; vC=aCol; vL=uLVP*w; gl_Position=uVP*w; }`;
   const FS = `#version 300 es
   precision highp float;
-  in vec3 vN; in vec3 vW; in vec3 vC; in vec4 vL;
+  in vec3 vN; in vec3 vW; in vec3 vC; in vec4 vL; in float vH;
   uniform vec3 uColor, uLight, uCam, uSkyTop, uSkyHor, uSun;
-  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY, uNight; uniform int uMat, uPcf; uniform bool uShadowOn;
+  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY, uNight, uTime; uniform int uMat, uPcf; uniform bool uShadowOn;
   uniform highp sampler2D uShadow;
   out vec4 o;
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -173,6 +185,29 @@ const GL = (() => {
       env = mix(env, vec3(.95), smoothstep(.012, 0., abs(r.y))*.35);   // a bright horizon line sliding over the curves
       c = mix(c, env, clamp(fr*.75 + .06, 0., 1.));
     }
+    float wa = 1.;
+    if(uMat==6 || uMat==7){ // water: rolling waves in several directions, fine ripples close up, the sky mirrored by Fresnel, sun glitter, drifting foam
+      vec2 p = vW.xz; float T = uTime; vec2 g = vec2(0.);
+      g += vec2(.8,.6)*cos(dot(p, vec2(.8,.6))*.21 + T*1.1)*.30;
+      g += vec2(-.5,.86)*cos(dot(p, vec2(-.5,.86))*.47 + T*1.7)*.20;
+      g += vec2(.3,-.95)*cos(dot(p, vec2(.3,-.95))*1.1 + T*2.5)*.12;
+      g += vec2(-.9,-.4)*cos(dot(p, vec2(-.9,-.4))*2.6 + T*3.6)*.08*near;
+      g += (vec2(vnoise(p*1.9 + T*.7), vnoise(p*1.9 - T*.6 + 5.)) - .5)*.5*near;
+      float flow = clamp(1. - n.y, 0., 1.);                        // on a slope (a chute) the ripples stream downhill
+      vec3 wn = normalize(n + vec3(-g.x, 0., -g.y)*(.22 + flow*.4));
+      float ndv = max(dot(wn, -V), 0.), fr = .02 + .98*pow(1. - ndv, 5.);
+      vec3 deep = base*.55, shallow = base*vec3(.85, 1.15, 1.1) + vec3(.02, .06, .05);
+      vec3 body = mix(shallow, deep, smoothstep(.15, .9, ndv*.6 + .3))*(amb*.8 + uSun*d*.45);
+      vec3 rv = reflect(V, wn); vec3 env = sky(vec3(rv.x, abs(rv.y), rv.z));
+      body += shallow*uSun*smoothstep(.1, .9, vH)*.35*(1. - fr);   // light through the crests: turquoise where the swell is thin
+      c = mix(body, env, clamp(fr*.9 + .04, 0., 1.));
+      vec3 hv = normalize(uLight - V); float nh = max(dot(wn, hv), 0.);
+      c += uSun*(pow(nh, 420.)*5. + pow(nh, 60.)*.25)*sh;            // the sun glinting off the wave tops
+      float fo = vnoise(p*.35 + vec2(T*.15, -T*.1))*.55 + vnoise(p*1.6 - T*.35)*.45;
+      fo = smoothstep(.66, .86, fo + flow*.25 + smoothstep(.55, 1.05, vH)*.35);   // (and foam on the crests of the swell)
+      c = mix(c, vec3(.92, .96, 1.)*(amb + uSun*d*.6), fo*(.25 + flow*.5));   // foam, thicker where it's rushing
+      wa = mix(.72, 1., clamp(fr + fo*.5, 0., 1.));                   // see a little way in when looking straight down
+    }
     if(uMat!=3){ float rim = pow(1. - max(dot(n, -V), 0.), 4.); c += uSkyHor*rim*.10*(.4 + .6*max(n.y, 0.))*sh; }   // a soft sky rim on every edge
     c = mix(c, base*(1.25 + 2.2*smoothstep(.6, 1., uEmis)), uEmis);   // really bright things go over 1, so they bloom
     c = c*(1.06) / (1. + c*.06);                       // gentle highlight roll-off
@@ -182,7 +217,7 @@ const GL = (() => {
     vec3 fogc = sky(normalize(vec3(V.x, max(V.y, .02), V.z)));
     fogc = mix(fogc, mix(vec3(.93,.96,1.), uSkyHor*1.3, uNight), smoothstep(uHazeY+20., uHazeY-90., vW.y)*.6);   // the depths glow a soft cloud white
     c = mix(c, fogc, f);
-    o = vec4(c, uAlpha);
+    o = vec4(c, uAlpha*wa);
   }`;
   // ---- post-processing: a full-screen triangle, a bright pass, blurs, and the final composite
   const PVS = `#version 300 es
@@ -437,7 +472,7 @@ const GL = (() => {
     sprog = program(SVS, SFS);
     ['uVP', 'uM', 'uUV', 'uTex', 'uMode', 'uAlpha', 'uFogN', 'uFogF', 'uLight', 'uSun', 'uCam', 'uSkyHor'].forEach(n => SU[n] = gl.getUniformLocation(sprog, n));
     quadMesh = upload({ p: [-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0], n: Array(18).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), c: Array(18).fill(1) });
-    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf','uTime','uWave','uTimeV'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     ['uLVP','uM'].forEach(n => DU[n] = gl.getUniformLocation(dprog, n));
     for (const k in prims) meshes[k] = upload(prims[k]);
     skyMesh = meshes.sphere;
@@ -540,7 +575,7 @@ const GL = (() => {
     gl.uniformMatrix4fv(U.uLVP, false, lightVP);
     gl.uniform3f(U.uCam, ...cam); gl.uniform3f(U.uLight, ...L); gl.uniform1f(U.uHazeY, f.hazeY ?? -60);
     gl.uniform3f(U.uSkyTop, ...f.skyTop); gl.uniform3f(U.uSkyHor, ...f.skyHor); gl.uniform3f(U.uSun, ...f.sun);
-    gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF); gl.uniform1f(U.uNight, f.night || 0); gl.uniform1i(U.uPcf, QUAL[Q].pcf);
+    gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF); gl.uniform1f(U.uNight, f.night || 0); gl.uniform1i(U.uPcf, QUAL[Q].pcf); gl.uniform1f(U.uTime, (performance.now() / 1000) % 3600); gl.uniform1f(U.uTimeV, (performance.now() / 1000) % 3600); gl.uniform1f(U.uWave, 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U.uShadow, 0);
     gl.uniform1i(U.uShadowOn, 1);
     // sky dome
@@ -564,7 +599,7 @@ const GL = (() => {
   function rawDraw(mesh, m, col, alpha, emis, mat) {
     gl.uniformMatrix4fv(U.uM, false, m);
     gl.uniform3f(U.uColor, col[0], col[1], col[2]);
-    gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uEmis, emis); gl.uniform1i(U.uMat, mat);
+    gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uEmis, emis); gl.uniform1i(U.uMat, mat); gl.uniform1f(U.uWave, mat === 7 ? 1 : 0);
     gl.bindVertexArray(mesh.vao);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
   }
