@@ -431,7 +431,7 @@ function buildTrack(def) {
   T.krakens = krakens;
   T.mountains = []; for (let i = 0; i < N; i++) if (S[i].tunnel === 4 && !(S[i - 1] && S[i - 1].tunnel === 4)) { let e = i; while (e + 1 < N && S[e + 1].tunnel === 4) e++; T.mountains.push({ i0: i, i1: e, skull: S[i].mtn === 2 }); }
   T.krakenAt = (k, t) => { const u = ((Math.max(0, t) + krakens[k].ph) % 7.5);   // 0 under the sea .. 1 rearing up .. 2 slammed across the road
-    return u < 3.4 ? { st: 0, v: 0 } : u < 5 ? { st: 1, v: (u - 3.4) / 1.6 } : u < 5.35 ? { st: 2, v: (u - 5) / .35 } : u < 6.6 ? { st: 3, v: 1 } : { st: 4, v: 1 - (u - 6.6) / .9 }; };
+    return u < 3 ? { st: 0, v: 0 } : u < 4.6 ? { st: 1, v: (u - 3) / 1.6 } : u < 4.95 ? { st: 2, v: (u - 4.6) / .35 } : u < 6 ? { st: 3, v: 1 } : { st: 4, v: (u - 6) / 1.5 }; };   // st 4: pulling back into the sea, v 0..1
   T.flowAt = (k, t) => { if (t < 0) return 0; if (flows[k].wave) { const u = (t + flows[k].ph) % 6; return u < 3.6 ? 0 : u < 4.4 ? (u - 3.6) / .8 : u < 4.9 ? 1 : 1 - (u - 4.9) / 1.1; } const u = (t + flows[k].ph) % 7.5; return u < 4.3 ? 0 : u < 5 ? (u - 4.3) / .7 : u < 6.7 ? 1 : 1 - (u - 6.7) / .8; };
   // the volcano (where its crater is) and the lava bombs it throws at the road
   T.volcano = def.volcano ? { x: def.volcano[0] * MAP_SCALE + M - minX, z: def.volcano[1] * MAP_SCALE + M - minZ, y: S[0].y + 135, base: S[0].y - 75 } : null;

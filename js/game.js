@@ -29,12 +29,12 @@ const authority = () => G.mode !== 'client';
 
 // ---------------- setup ----------------
 function init() {
-  try { GL.init($('game')); Ads.init(); }
+  try { if ((window.__loadFail || []).length) throw new Error('missing ' + window.__loadFail.join(', ')); GL.init($('game')); Ads.init(); }
   catch (e) {
     // part of the game didn't load (usually: opened just while a new version was being published): quietly try again
-    if (typeof GL === 'undefined' || typeof Ads === 'undefined') { let n = 0; try { n = +sessionStorage.getItem('rw-retry') || 0; sessionStorage.setItem('rw-retry', n + 1); } catch (x) { /* no storage */ }
+    if (typeof GL === 'undefined' || typeof Ads === 'undefined' || (window.__loadFail || []).length) { let n = 0; try { n = +sessionStorage.getItem('rw-retry') || 0; sessionStorage.setItem('rw-retry', n + 1); } catch (x) { /* no storage */ }
       if (n < 2) { const d = document.createElement('div'); d.id = 'err'; d.textContent = 'Loading…'; document.body.appendChild(d); setTimeout(() => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.toString()); }, 2500); return; } }
-    const d = document.createElement('div'); d.id = 'err'; d.textContent = typeof GL === 'undefined' ? "Part of the game didn't load. Refresh the page in a minute." : 'This game needs WebGL2. ' + e.message; document.body.appendChild(d); return; }
+    const d = document.createElement('div'); d.id = 'err'; d.textContent = typeof GL === 'undefined' || (window.__loadFail || []).length ? "Part of the game didn't load. Refresh the page in a minute." : 'This game needs WebGL2. ' + e.message; document.body.appendChild(d); return; }
   try { sessionStorage.removeItem('rw-retry'); } catch (e) { /* no storage */ }
   try { G.name = localStorage.getItem('rw-name') || ''; } catch (e) { /* no storage */ }
   $('nameIn').value = G.name;
@@ -159,7 +159,7 @@ function buildMenu() {
 }
 function stepTrack(d) { G.mapIdx = (G.mapIdx + d + TRACKS.length) % TRACKS.length; loadMap(G.mapIdx); SFX.init(); SFX.pick(); buildMenu(); hostLobbyChanged(); }
 
-function loadMap(i) { G.world = new World(buildTrack(TRACKS[i])); G.skids = []; }
+function loadMap(i) { const old = G.world; G.world = new World(buildTrack(TRACKS[i])); G.skids = []; if (old && old !== G.world && old.dispose) old.dispose(); }
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function show(id, on) { $(id).classList.toggle('hide', !on); }
@@ -1184,7 +1184,7 @@ function updateCamera(dt, aspect) {
   const T = G.world.track, cx = T.w * CELL / 2, cz = T.h * CELL / 2, midY = T.midY;
   let want, focus, radius;
   if (G.phase === 'garage' && G.preview) {
-    const c = G.preview, a = G.clock * .22, R = 9.5, rx = Math.cos(a), rz = -Math.sin(a), off = innerWidth > 700 ? 3.4 : 0;
+    const c = G.preview, a = G.clock * .22, R = 9.5 * carScale(c.style || 0) * (MODELS[c.style || 0].wz ? 1.3 : 1), rx = Math.cos(a), rz = -Math.sin(a), off = innerWidth > 700 ? 3.4 : 0;
     want = { eye: [c.x + Math.sin(a) * R, c.y + 3.4, c.z + Math.cos(a) * R], look: [c.x - rx * off, c.y + .9, c.z - rz * off], fov: 45 };
     focus = [c.x, c.y, c.z]; radius = 30;
   } else if (G.phase === 'menu' || G.phase === 'win' || G.phase === 'draft' || G.phase === 'results') {

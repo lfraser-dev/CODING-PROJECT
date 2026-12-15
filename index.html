@@ -521,7 +521,7 @@
     // When you update the game, change BUILD here AND in version.json.
     window.BUILD = '2026-12-15-d';
     for (const f of ['gl', 'ads', 'track', 'nature', 'pieces', 'cars', 'carmodel', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
-      document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '"><\/script>');
+      document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '" onerror="(window.__loadFail = window.__loadFail || []).push(\'' + f + '\')"><\/script>');
   </script>
 </body>
 </html>

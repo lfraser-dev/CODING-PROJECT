@@ -496,7 +496,7 @@ const GL = (() => {
 
   let frame = null;
   // focus = point the shadow map is centred on, radius = how much ground it covers
-  function begin(vp, cam, opts) { frame = { vp, cam, ...opts }; queue.length = 0; trans.length = 0; sprites.length = 0; blobs.length = 0; }
+  function begin(vp, cam, opts) { freeNow(); frame = { vp, cam, ...opts }; queue.length = 0; trans.length = 0; sprites.length = 0; blobs.length = 0; }
 
   function draw(name, m, col, alpha = 1, emis = 0, mat = 0, cast = true) {
     const mesh = typeof name === 'string' ? meshes[name] : name;
@@ -653,5 +653,9 @@ const GL = (() => {
     return upload(d);
   }
 
-  return { init, resize, begin, draw, end, upload, addPrim, loft, prims, MAT, LIGHT, sprite, setAtlas, frameTime, setQuality, get quality() { return Q; }, get culled() { return culled; }, get post() { return P.on; }, get canvas() { return canvas; } };
+  // give a mesh's buffers back to the graphics card (an old map's scenery, when a new map loads)
+  const toFree = [];
+  function free(m) { if (m && m.vao) toFree.push(m); }   // (done after the next frame, in case it's still queued to draw)
+  function freeNow() { for (const m of toFree.splice(0)) { if (!m.vao) continue; gl.deleteVertexArray(m.vao); m.bufs.forEach(b => gl.deleteBuffer(b)); m.vao = null; m.count = 0; } }
+  return { init, resize, begin, draw, end, upload, free, addPrim, loft, prims, MAT, LIGHT, sprite, setAtlas, frameTime, setQuality, get quality() { return Q; }, get culled() { return culled; }, get post() { return P.on; }, get canvas() { return canvas; } };
 })();
