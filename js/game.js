@@ -30,7 +30,12 @@ const authority = () => G.mode !== 'client';
 // ---------------- setup ----------------
 function init() {
   try { GL.init($('game')); Ads.init(); }
-  catch (e) { const d = document.createElement('div'); d.id = 'err'; d.textContent = 'This game needs WebGL2. ' + e.message; document.body.appendChild(d); return; }
+  catch (e) {
+    // part of the game didn't load (usually: opened just while a new version was being published): quietly try again
+    if (typeof GL === 'undefined' || typeof Ads === 'undefined') { let n = 0; try { n = +sessionStorage.getItem('rw-retry') || 0; sessionStorage.setItem('rw-retry', n + 1); } catch (x) { /* no storage */ }
+      if (n < 2) { const d = document.createElement('div'); d.id = 'err'; d.textContent = 'Loading…'; document.body.appendChild(d); setTimeout(() => { const u = new URL(location.href); u.searchParams.set('r', Date.now()); location.replace(u.toString()); }, 2500); return; } }
+    const d = document.createElement('div'); d.id = 'err'; d.textContent = typeof GL === 'undefined' ? "Part of the game didn't load. Refresh the page in a minute." : 'This game needs WebGL2. ' + e.message; document.body.appendChild(d); return; }
+  try { sessionStorage.removeItem('rw-retry'); } catch (e) { /* no storage */ }
   try { G.name = localStorage.getItem('rw-name') || ''; } catch (e) { /* no storage */ }
   $('nameIn').value = G.name;
   buildMenu();
