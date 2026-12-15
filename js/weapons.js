@@ -151,7 +151,8 @@ const Weap = (() => {
   }
   // a wheel comes clean off and bounces away; that corner drags on the ground
   function loseWheel(car, i) {
-    if (i === undefined) i = Math.random() * 4 | 0;
+    if (i === undefined) i = car.looseW ?? (Math.random() * 4 | 0);
+    car.looseW = undefined;
     car.wOff = i; car.pop[i] = 1;
     const wh = (car.wh || WHEELS)[i], P = v3.add(car.pos, qrot(car.q, [wh[0] * 1.1, wh[1] - .1, wh[2]])), side = qrot(car.q, [Math.sign(wh[0]), 0, 0]);
     W.debris.push({ p: P, v: v3.add(car.vel, [side[0] * 6, 5, side[2] * 6]), r: [0, 0, Math.PI / 2], w: [rnd(-2, 2), 0, rnd(8, 14)], s: [.9, .45, .9], col: '#15171c', life: 8, prim: 'cyl', wheel: true });
@@ -161,7 +162,7 @@ const Weap = (() => {
   // h = { d: damage, v: [dv], pop: [wheels], fire, daze, ko, coko, why, by, spin }
   function applyHit(car, h) {
     if (!car.alive || car.finished) return;
-    if (Array.isArray(h.v)) car.vel = v3.add(car.vel, v3.mul(h.v.map(Number), car.kb || 1));
+    if (Array.isArray(h.v)) car.hitDir = h.v.map(Number), car.vel = v3.add(car.vel, v3.mul(h.v.map(Number), car.kb || 1));
     if (h.spin) car.w = v3.add(car.w, [rnd(-1, 1) * h.spin, rnd(-1, 1) * h.spin, rnd(-1, 1) * h.spin]);
     if (Array.isArray(h.pop)) for (const i of h.pop) if (i >= 0 && i < 4 && !car.pop[i]) { car.pop[i] = 1; if (car === G.follow) SFX.pop(); popFx(car, i); }
     if (h.fire) car.fireT = Math.max(car.fireT, Math.min(6, +h.fire));
@@ -178,6 +179,7 @@ const Weap = (() => {
     if (!target || !target.alive) return;
     const by = h.by !== undefined ? G.cars[h.by] : null;
     if (by && by.human) { G.stats.dmg += h.d || 0; hitMarker(h); }
+    if (by && by.st) by.st.dmg += +h.d || 0;
     if (target.local) applyHit(target, h);
     else send({ k: 'hit', car: target.id, h });
   }
@@ -543,9 +545,23 @@ const Weap = (() => {
     for (const c of G.cars) {
       if (!c.alive) continue;
       const r = c.hp / (c.maxHp || 100);
+      // knocks leave dents (for every car, ours or from the network: worked out from the health dropping)
+      if (c.lastHp !== undefined && c.lastHp - c.hp >= 5) {
+        const D = c.dents || (c.dents = []), hd = c.hitDir; c.hitDir = null;
+        let side = Math.random() < .5 ? 1 : -1, end = 0;
+        if (hd) { const l = qrot(qconj(c.q), hd); if (Math.abs(l[2]) > Math.abs(l[0]) * 1.2) { end = l[2] < 0 ? 1 : -1; side = 0; } else side = l[0] < 0 ? 1 : -1; }
+        else if (Math.random() < .35) { end = Math.random() < .6 ? 1 : -1; side = 0; }
+        D.push({ side, end, u: Math.random(), v: Math.random(), r: rnd(-.5, .5), s: Math.min(1.5, .7 + (c.lastHp - c.hp) / 30) });
+        if (D.length > 7) D.shift();
+      }
+      c.lastHp = c.hp;
+      if (c.hp >= (c.maxHp || 100) * .99) c.dents = null;
+      // a wheel starts working loose before it comes off
+      if (r < .4 && c.wOff < 0 && c.looseW === undefined) c.looseW = Math.random() * 4 | 0;
+      if (r > .5) c.looseW = undefined;
       if ((r < .5 || c.fireT > 0) && Math.random() < dt * (r < .25 || c.fireT > 0 ? 30 : 12)) {
         const p = v3.add(c.pos, qrot(c.q, [rnd(-.4, .4), .6, 1.2]));
-        G.particles.push({ x: p[0], y: p[1], z: p[2], vx: rnd(-1, 1), vy: rnd(2, 4), vz: rnd(-1, 1), life: 1.2, max: 1.2, col: r < .25 ? '#33363d' : '#8a8f98', s: .6, g: -2, grow: 2.2 });
+        G.particles.push({ x: p[0], y: p[1], z: p[2], vx: rnd(-1, 1) - c.vel[0] * .15, vy: rnd(2, 4), vz: rnd(-1, 1) - c.vel[2] * .15, life: r < .25 ? 1.8 : 1.2, max: r < .25 ? 1.8 : 1.2, col: r < .25 ? '#2a2c31' : r < .38 ? '#6f747c' : '#d9dde2', s: r < .25 ? .8 : .6, g: -2, grow: r < .25 ? 3 : 2.2 });
       }
       if ((c.fireT > 0 || r < .2) && Math.random() < dt * 40) {
         const p = v3.add(c.pos, qrot(c.q, [rnd(-.8, .8), .5, rnd(-1.5, 1.8)]));

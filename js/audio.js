@@ -98,6 +98,9 @@ const SFX = (() => {
     { pitch: 1.16, growl: .38, bright: 1.3, lope: .28, gears: [0, 11, 20, 29, 38, 47, 99], pops: .7, turbo: .6 },      // Supercar: twin-turbo V8, crackly
     { pitch: 1.07, growl: .42, bright: 1.18, lope: .48, gears: [0, 10, 18, 26, 34, 43, 99], pops: 1, turbo: 1 },       // Rally: anti-lag bangs and turbo whoosh
     { pitch: 1.06, growl: .26, bright: 1.12, lope: .3, gears: [0, 11, 20, 29, 38, 47, 99], pops: .25, turbo: .15 },    // Touring: a high-revving four
+    { pitch: .58, growl: 1, bright: .55, lope: .9, gears: [0, 9, 18, 28, 40, 99], pops: .6, turbo: .3 },                // Monster Truck: a huge rumbling big-block
+    { pitch: .86, growl: .1, bright: .7, lope: .1, gears: [0, 13, 25, 37, 49, 99], pops: 0, turbo: .1 },               // Stretch Limo: a silky, hushed V12
+    { pitch: .64, growl: .9, bright: .6, lope: .6, gears: [0, 8, 16, 25, 35, 46, 99], pops: .5, turbo: .9 },           // Battle Wagon: a clattery turbo diesel
   ];
   let VO = VOICES[0], lastTh = 0, lastRpm = 0;
   // a bang or two out of the exhaust: short bursts of filtered noise with a low thump
@@ -264,8 +267,11 @@ const SFX = (() => {
     if (!mus.timer) { mus.next = now() + .05; mus.timer = setInterval(schedule, 30); }
   }
 
+  // a sound out in the world: quieter (and duller) the further away it is, and arriving a touch late over long distances
+  function far(d, fn) { if (!ac || d > 260) return; const k = Math.max(0, 1 - d / 260), delay = Math.min(.5, d / 340); fn(k * k, delay); }
+  const HORN_RATE = [1, .86, 1.12, .95, 1.18, 1.08, 1.14, 1.04, .7, .92, .76];
   return {
-    init, engine, crowd, music, others, scrape,
+    init, engine, far, crowd, music, others, scrape,
     tap() { if (!ac) return null; const d = ac.createMediaStreamDestination(); master.connect(d); return d.stream; },   // for recording a demo
     toggleMusic() { musicOn = !musicOn; save(); if (ac) musicBus.gain.setTargetAtTime(musicOn ? .5 : 0, now(), .1); return musicOn; },
     toggleAll() { allOn = !allOn; save(); if (ac) master.gain.setTargetAtTime(allOn ? .8 : 0, now(), .05); return allOn; },
@@ -323,7 +329,19 @@ const SFX = (() => {
     trainHorn(k = 1) { if (!play('horn_long', .9 * k, .62)) { tone(220, 1.2, 'sawtooth', .06 * k); tone(277, 1.2, 'sawtooth', .05 * k); } else play('horn_long', .6 * k, .5, .02); },
     cheer() { if (!ac) return; noise(1.6, .25, 1400, 0, 'bandpass', .8, crowdBus, 900); whistle(1); },
     horn(style) {
-      if (!play('horn', .8)) { tone(392, .35, 'square', .07); tone(494, .35, 'square', .06); }
+      const r = style >= 0 ? HORN_RATE[style] || 1 : 1;
+      if (!play('horn', .8, r)) { tone(392 * r, .35, 'square', .07); tone(494 * r, .35, 'square', .06); }
     },
+    splash(k = .5) { noise(.35 + k * .4, .18 + k * .3, 1800, 0, 'lowpass', .7, sfxBus, 250); noise(.25, .1 * k, 5000, .04, 'highpass', .6, sfxBus, 2500); for (let i = 0; i < 4; i++) tone(500 + Math.random() * 900, .06, 'sine', .03 * k, 200 + Math.random() * 200, .08 + i * .05); },
+    // a ship's cannon out at sea: a deep boom, delayed and dulled by the distance
+    shipBoom(d) { far(d, (k, dl) => { tone(70, 1.1, 'sine', .55 * k, 28, dl); noise(1.2, .5 * k, 900 * (.4 + k * .6), dl, 'lowpass', 1, sfxBus, 50); noise(.15, .3 * k * k, 3000, dl, 'bandpass', 1, sfxBus, 800); }); },
+    whizz(d) { far(d, (k, dl) => tone(1400, .5, 'sine', .05 * k, 500, dl)); },
+    impact(d) { far(d, (k, dl) => { thump(1.1 * k, dl); noise(.6, .4 * k, 1200, dl, 'lowpass', 1, sfxBus, 70); rattle(.6 * k, 4); }); },
+    // the kraken's tentacle slapping down on the road, and sliding back into the sea
+    slap(d) { far(d, (k, dl) => { thump(1.3 * k, dl); noise(.25, .55 * k, 1400, dl, 'lowpass', 2, sfxBus, 120); tone(90, .5, 'sawtooth', .07 * k, 40, dl + .05); }); },
+    slurp(d) { far(d, (k, dl) => { noise(1.1, .2 * k, 600, dl, 'bandpass', 3, sfxBus, 180); tone(160, .9, 'sine', .08 * k, 60, dl + .2); noise(.6, .2 * k, 1600, dl + .7, 'lowpass', .7, sfxBus, 200); }); },
+    whoosh(d, big) { far(d * 3, (k, dl) => { noise(.7, (big ? .32 : .2) * k, big ? 500 : 900, dl, 'bandpass', 1.2, sfxBus, big ? 150 : 300); if (big) tone(55, .6, 'sine', .15 * k, 40, dl); }); },
+    lorryHorn(d) { far(d, (k, dl) => { if (!play('horn_long', .7 * k, .45, dl)) { tone(150, .8, 'sawtooth', .07 * k, null, dl); tone(190, .8, 'sawtooth', .06 * k, null, dl); } }); },
+    emote(n) { [[523, 784], [659, 523], [392, 494, 587, 784], [880, 660, 440]][n % 4].forEach((f, i) => tone(f, .14, 'triangle', .1, null, i * .09)); },
   };
 })();

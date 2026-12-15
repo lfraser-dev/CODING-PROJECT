@@ -68,7 +68,7 @@ async function checkForUpdate() {
 // what each kind of section is called on the menu, its icon and its colour on the mini map
 const FEATS = { ice: ['🧊', 'Icy bobsled', '#9fe6ff'], roller: ['🪵', 'Log roller', '#d39a5a'], spin: ['🌀', 'Spinning tube', '#b388ff'], wallride: ['🧱', 'Wall ride', '#ff8a1f'],
   drawbridge: ['🌉', 'Drawbridge', '#c9a46a'], bouncy: ['🏰', 'Bouncy castle', '#ff5fa2'], boulder: ['🪨', 'Boulder run', '#b9c1cc'], train: ['🚂', 'Railway crossing', '#ff4d5e'],
-  pinball: ['🎰', 'Pinball table', '#ff3ccf'], pingap: ['💥', 'Bumper bridge', '#ffd23a'], updraft: ['🌪️', 'Updraft gorge', '#7fe3c4'] };
+  pinball: ['🎰', 'Pinball table', '#ff3ccf'], pingap: ['💥', 'Bumper bridge', '#ffd23a'], updraft: ['🌪️', 'Updraft gorge', '#7fe3c4'], idol: ['🗿', 'Temple ball', '#c9b98a'], collapse: ['🧱', 'Crumbling bridge', '#ff8a1f'] };
 // a little map of the track: the road as a smooth line, its special sections picked out in colour, start and finish marked
 function trackSVG(def) {
   const P = def.pts, pts = [];
@@ -204,7 +204,8 @@ function startMatch(spec, map, target, skill) {
     setLocality(car);
     return car;
   });
-  G.round = 1; G.finishers = []; G.dry = 0; G.stats = { dmg: 0, kills: 0, coins: 0 };
+  G.round = 1; G.finishers = []; G.dry = 0; G.stats = { dmg: 0, kills: 0, coins: 0 }; G.nemesis = null;
+  for (const c of G.cars) c.st = { kills: 0, deaths: 0, air: 0, dmg: 0, traps: 0, top: 0, revenge: 0 };
   $('feed').innerHTML = '';
   ['menu', 'win', 'online'].forEach(id => show(id, false));
   feed('🏁 Round 1 is a clean run. Finish to earn a card!');
@@ -259,7 +260,7 @@ function apply(c) {
     case 'place': {
       const pl = G.placers.find(p => p.car === car);
       if (G.phase !== 'place' || !pl || pl.done) return;
-      pl.done = true;
+      pl.done = true; if (car && car.st) car.st.traps++;
       const res = G.world.place(pl.type, c.x, c.z, c.yaw, car, { id: c.id, ph: c.ph, spin: c.spin });
       if (res.bomb) { boom(res.x, res.y + 2, res.z, '#ff8a1f', 70); SFX.boom(); G.shake = .5; }
       else SFX.place();
@@ -643,6 +644,12 @@ function updateRace(dt) {
     if (w && !G.hornT[k] && Math.hypot(f.x - tr.x, f.z - tr.z) < 160) SFX.trainHorn(Math.max(.2, 1 - Math.hypot(f.x - tr.x, f.z - tr.z) / 160));
     G.hornT[k] = w;
   });
+  if (f) worldSounds(f);
+  if (G.phase === 'race') for (const c of G.cars) if (c.st && c.alive && !c.finished) {
+    const sp = speedOf(c); if (sp > c.st.top && sp < 90) c.st.top = sp;
+    const air = c.local ? !c.contacts : !(c.comp && c.comp.some(x => x > .05));
+    c.airT = air ? (c.airT || 0) + dt : 0; if (c.airT > c.st.air && c.airT < 12) c.st.air = c.airT;
+  }
   // the crowd: louder near a grandstand, and cheering when cars go past it
   if (f && G.world.stands && G.world.stands.length) {
     let near = 0, hype = 0;
@@ -797,8 +804,24 @@ function onState(m) {
     const st = m.ts / 1000, off = now - st;
     car.netOff = car.netOff == null ? off : Math.min(car.netOff + .002, off);   // the quickest delivery we've seen (drifting up slowly, in case the clocks drift)
     const B = car.netBuf || (car.netBuf = []);
-    if (!B.length || st > B[B.length - 1].t) { B.push({ t: st, p: m.p, q: m.q, v: m.v }); if (B.length > 20) B.shift(); }
+    if (!B.length || st > B[B.length - 1].t) {
+      const P = B[B.length - 1], e = { t: st, p: m.p, q: m.q, v: m.v, w: [0, 0, 0] };
+      if (P && st - P.t < .5) { e.w = angVel(P.q, m.q, st - P.t); if (P.w) e.w = e.w.map((v, i) => (v + P.w[i]) / 2); }   // how fast it's turning, so we can turn it on in the gaps
+      B.push(e); if (B.length > 20) B.shift(); }
   }
+}
+// quaternion helpers for turning remote cars smoothly between snapshots ([x, y, z, w])
+const qMul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+function angVel(qa, qb, dt) {   // world-space spin (rad/s) that takes qa to qb in dt
+  let d = qMul(qb, [-qa[0], -qa[1], -qa[2], qa[3]]); if (d[3] < 0) d = d.map(v => -v);
+  const s = Math.hypot(d[0], d[1], d[2]); if (s < 1e-6 || dt <= 0) return [0, 0, 0];
+  const ang = 2 * Math.atan2(s, d[3]) / dt, lim = Math.min(ang, 9);
+  return [d[0] / s * lim, d[1] / s * lim, d[2] / s * lim];
+}
+function qSpin(q, w, t) {   // q turned on by spin w for t seconds
+  const a = Math.hypot(w[0], w[1], w[2]) * t; if (a < 1e-6) return q;
+  const s = Math.sin(a / 2) / (a / t), r = qMul([w[0] * s, w[1] * s, w[2] * s, Math.cos(a / 2)], q), l = Math.hypot(...r);
+  return r.map(v => v / l);
 }
 const NET_DELAY = .11;   // how far behind the newest snapshot we show other players (smoothness vs. a tiny delay)
 function netSample(car) {
@@ -825,13 +848,17 @@ function followNet(car, dt) {
   const B = car.netBuf, L = B && B.length ? B[B.length - 1] : null, oneWay = Math.min(.25, (G.rtt || 120) / 2000);
   let target, q, k;
   if (L && car.netOff != null) { const age = Math.max(0, Math.min(.45, performance.now() / 1000 - car.netOff - L.t + oneWay));
-    target = [L.p[0] + L.v[0] * age, L.p[1] + L.v[1] * age - 6 * age * age * (car.comp && car.comp.some(c => c > .05) ? 0 : 1), L.p[2] + L.v[2] * age]; q = L.q; }
+    target = [L.p[0] + L.v[0] * age, L.p[1] + L.v[1] * age - 6 * age * age * (car.comp && car.comp.some(c => c > .05) ? 0 : 1), L.p[2] + L.v[2] * age]; q = L.w ? qSpin(L.q, L.w, Math.min(age, .3)) : L.q; }
   else { const age = Math.min(.45, performance.now() / 1000 - n.at + oneWay); target = [n.p[0] + n.v[0] * age, n.p[1] + n.v[1] * age, n.p[2] + n.v[2] * age]; q = n.q; }
-  car.pos = car.pos.map((v, i) => v + n.v[i] * dt);   // keep it moving between packets...
-  k = 1 - Math.exp(-dt * 9);                          // ...and ease out the error, so corrections don't jerk
-  if (v3.len(v3.sub(target, car.pos)) > 9) car.pos = target.slice();
-  else car.pos = car.pos.map((v, i) => v + (target[i] - v) * k);
-  k = 1 - Math.exp(-dt * 16);
+  // keep it moving between packets with a velocity that itself eases toward the newest one (no sudden lurches when a
+  // packet says they braked or turned)...
+  car.nvel = car.nvel ? car.nvel.map((v, i) => v + (n.v[i] - v) * (1 - Math.exp(-dt * 12))) : n.v.slice();
+  car.pos = car.pos.map((v, i) => v + car.nvel[i] * dt);
+  // ...and ease out the error: gently for small wobbles (so jitter doesn't show), firmly for big misses
+  const err = v3.len(v3.sub(target, car.pos));
+  if (err > 12) car.pos = target.slice();
+  else { k = 1 - Math.exp(-dt * Math.min(12, 2.5 + err * 4)); car.pos = car.pos.map((v, i) => v + (target[i] - v) * k); }
+  k = 1 - Math.exp(-dt * 12);
   if (q[0] * car.q[0] + q[1] * car.q[1] + q[2] * car.q[2] + q[3] * car.q[3] < 0) q = q.map(v => -v);
   const nq = car.q.map((v, i) => v + (q[i] - v) * k), l = Math.hypot(...nq);
   car.q = nq.map(v => v / l);
@@ -854,6 +881,39 @@ function followNet(car, dt) {
   car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
 }
 
+// sounds from the world around the car you're following: ship cannons, impacts, the kraken, the motorway traffic
+function worldSounds(f) {
+  const W = G.world, t = G.hz, A = G.aud || (G.aud = { cat: [], hit: [], kr: [], tr: new Map() });
+  const dist = (x, z) => Math.hypot(f.x - x, f.z - z);
+  (W.cats || []).forEach((c, k) => {
+    const sh = W.catShot(k, t), key = sh.n;
+    if (A.cat[k] !== undefined && A.cat[k] !== key && c.kind === 'ship' && W.track.ship) SFX.shipBoom(dist(W.track.ship.x, W.track.ship.z));
+    A.cat[k] = key;
+    const hitNow = sh.u >= sh.F;
+    if (hitNow && A.hit[k] === false && sh.tg && c.kind !== 'lava') SFX.impact(dist(sh.tg[0], sh.tg[2]));
+    A.hit[k] = hitNow;
+  });
+  (W.krakens || []).forEach((kr, k) => {
+    const st = W.track.krakenAt(k, t).st, was = A.kr[k];
+    if (was !== undefined && st !== was) { if (st === 2) SFX.slap(dist(kr.x, kr.z)); else if (st === 4) SFX.slurp(dist(kr.x, kr.z)); }
+    A.kr[k] = st;
+  });
+  if (W.track.traffic && W.track.traffic.length) {
+    const fw = qrot(f.q, [0, 0, 1]);
+    for (const v of W.trafficNow(t)) {
+      if (v.x === undefined) continue;
+      const d = dist(v.x, v.z), id = v.id ?? (v.s | 0) + ':' + v.lane, s = A.tr.get(id) || {};
+      if (d < 14 && !s.w) { s.w = 1; SFX.whoosh(d, v.kind !== 'car'); }
+      if (d > 30) s.w = 0; if (d > 90) s.h = 0;
+      // a lorry or bus bearing down on you in its lane: it leans on the horn
+      const ahead = (v.x - f.x) * fw[0] + (v.z - f.z) * fw[2];
+      if (v.kind !== 'car' && v.kind !== 'van' && d < 55 && ahead > 8 && !s.h) { s.h = 1; SFX.lorryHorn(d); }
+      A.tr.set(id, s);
+    }
+    if (A.tr.size > 200) A.tr.clear();
+  }
+}
+
 function onFx(kind, p, car, at) {
   if (kind === 'cannon') { SFX.cannon(); puff(...at); }
   else if (kind === 'knock') { SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
@@ -861,7 +921,7 @@ function onFx(kind, p, car, at) {
   else if (kind === 'warp') { SFX.emp(); if (car === G.follow) { big('WARPED!<small>back you go</small>'); G.msgT = 1; } }
   else if (kind === 'drop') SFX.bump();
   else if (kind === 'crash') { if (car === G.follow || (G.eye && Math.hypot(car.x - G.eye[0], car.z - G.eye[2]) < 60)) SFX.crash(1); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
-  else if (kind === 'splash') { for (let i = 0; i < 6; i++) G.particles.push({ x: car.x + (Math.random() - .5) * 2.4, y: car.y - .5, z: car.z + (Math.random() - .5) * 2.4, vx: (Math.random() - .5) * 6 + car.vel[0] * .2, vy: 3 + Math.random() * 4, vz: (Math.random() - .5) * 6 + car.vel[2] * .2, life: .7, max: .7, col: '#cfeaff', s: .35, emis: .3 }); }   // a drop target clacking down
+  else if (kind === 'splash') { if (car === G.follow && !(car.splashS > G.hz)) { car.splashS = G.hz + .5; SFX.splash(Math.min(1, speedOf(car) / 25)); } for (let i = 0; i < 6; i++) G.particles.push({ x: car.x + (Math.random() - .5) * 2.4, y: car.y - .5, z: car.z + (Math.random() - .5) * 2.4, vx: (Math.random() - .5) * 6 + car.vel[0] * .2, vy: 3 + Math.random() * 4, vz: (Math.random() - .5) * 6 + car.vel[2] * .2, life: .7, max: .7, col: '#cfeaff', s: .35, emis: .3 }); }   // a drop target clacking down
   else if (kind === 'zap') { SFX.zap(); if (car.local) Weap.applyHit(car, { d: 10, stun: 1.6, why: 'ZAPPED' }); if (car === G.follow) G.shake = Math.max(G.shake, .3); }
   else if (kind === 'ram') { SFX.crash(1); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
   else if (kind === 'barrel') { SFX.crash(.8); if (car === G.follow) G.shake = Math.max(G.shake, .4); }
@@ -879,6 +939,7 @@ function onFx(kind, p, car, at) {
   else if (kind === 'flipper') { SFX.bump(); SFX.spring(); if (car === G.follow) G.shake = Math.max(G.shake, .4); }
   else if (kind === 'bumper') { SFX.boing(); SFX.spring(); if (SFX.ding) SFX.ding(); if (car === G.follow) G.shake = Math.max(G.shake, .45); }
   else if (kind === 'ball') { SFX.crash ? SFX.crash(.7) : SFX.bump(); SFX.bump(); if (car === G.follow) G.shake = Math.max(G.shake, .8); }
+  else if (kind === 'log') { SFX.crash(1.1); SFX.thud && SFX.thud(); if (car.local) Weap.applyHit(car, { d: 9, daze: .7, why: 'LOGGED' }); if (car === G.follow) G.shake = Math.max(G.shake, .7); }
   else if (kind === 'dozer') { SFX.crash(.8); if (car.local) Weap.applyHit(car, { d: 7, why: 'BULLDOZED' }); if (car === G.follow) G.shake = Math.max(G.shake, .5); }
   else if (kind === 'twister') { SFX.launch(); if (car.local) Weap.applyHit(car, { d: 8, daze: 1.2, why: 'TWISTED' }); }
   else if (kind === 'grab') { SFX.claw(); if (car === G.follow) { G.shake = Math.max(G.shake, .35); feed('🦾 The claw has got you!'); } }
@@ -951,9 +1012,16 @@ function kill(car, why, by) {
   const killer = by !== undefined && by >= 0 && by !== car.id ? G.cars[by] : null;
   if (why === 'FELL OFF') SFX.fall();
   else if (why !== 'OUT OF TIME') { boom(car.x, car.y + 1, car.z, car.color, 50); SFX.boom(); G.shake = Math.max(G.shake, car === G.follow ? .8 : .25); throwCrew(car); }
+  if (car.st) car.st.deaths++;
   if (killer) {
-    feed(`${dot(killer.color)} ${esc(killer.name)} 💥 wrecked ${dot(car.color)} ${esc(car.name)}`);
+    if (killer.st) killer.st.kills++;
+    const me = human(), rev = killer === me && G.nemesis === car.id;
+    feed(`${dot(killer.color)} ${esc(killer.name)} 💥 wrecked ${dot(car.color)} ${esc(car.name)}${rev ? ' 😤 REVENGE!' : ''}`);
     if (killer.human) { G.stats.kills++; earn(20, 'wreck'); }
+    if (rev) { G.nemesis = null; if (killer.st) killer.st.revenge++; earn(25, 'for revenge!'); big('😤 REVENGE!'); G.msgT = 1.4; }
+    if (me && car === me) { G.nemesis = killer.id; feed(`😈 ${dot(killer.color)} ${esc(killer.name)} is your nemesis now. Get them back!`); }
+    if (!killer.human && Math.random() < .5) emote(killer, 0, true);   // the bots gloat...
+    if (!car.human && Math.random() < .4) emote(car, 1, true);         // ...and sulk
   }
   if (car.human) { big(`WRECKED<small>${killer ? 'by ' + esc(killer.name) + ' · ' : ''}${why}</small>`); G.msgT = 2.2; }
 }
@@ -1028,10 +1096,48 @@ function goWin(car) {
   $('winName').style.color = car.color;
   $('winRows').innerHTML = G.cars.slice().sort((a, b) => b.score - a.score).map(c =>
     `<div class="sr"><div>${dot(c.color)} ${esc(c.name)}</div><div class="bar"><i style="width:${Math.min(100, c.score / G.target * 100)}%;background:${c.color}"></i></div><div class="pts">${c.score}</div></div>`).join('');
+  $('winAwards').innerHTML = awards();
   show('againBtn', G.mode === 'solo');
   show('win', true);
   SFX.finish();
   if (car.human) earn(100, 'for winning the match!'); else if (human()) earn(15, 'for taking part');
+}
+// the fun stats at the end of a match: who wrecked the most, who got wrecked the most, the biggest air...
+function awards() {
+  const cs = G.cars.filter(c => c.st), A = [];
+  const best = (f, min) => { let b = null; for (const c of cs) if (f(c) >= min && (!b || f(c) > f(b))) b = c; return b; };
+  const add = (ic, title, c, val) => { if (c) A.push(`<div class="award"><span class="aic">${ic}</span><b>${title}</b><span>${dot(c.color)} ${esc(c.name)}</span><em>${val}</em></div>`); };
+  let c;
+  c = best(x => x.st.kills, 1); add('💥', 'Demolition Expert', c, c && c.st.kills + ' wrecks');
+  c = best(x => x.st.deaths, 1); add('💀', 'Professional Crash Dummy', c, c && c.st.deaths + ' times wrecked');
+  c = best(x => x.st.air, 1.2); add('🦅', 'Biggest Air', c, c && c.st.air.toFixed(1) + ' s off the ground');
+  c = best(x => x.st.top, 10); add('🚀', 'Speed Demon', c, c && Math.round(c.st.top * 3.6) + ' km/h');
+  c = best(x => x.st.dmg, 30); add('🔫', 'Trigger Happy', c, c && Math.round(c.st.dmg) + ' damage dealt');
+  c = best(x => x.st.traps, 2); add('🪤', 'Trap Master', c, c && c.st.traps + ' traps placed');
+  c = best(x => x.st.revenge, 1); add('😤', 'Served Cold', c, c && c.st.revenge + ' revenge wrecks');
+  return A.length ? '<div class="awards">' + A.join('') + '</div>' : '';
+}
+// emotes: a big emoji over your car for everyone to see (keys 1-4), plus the horn (H) heard by everyone nearby
+const EMOJI = ['😂', '😡', '👋', '🔥', '😱', '🤡'];
+function emote(car, e, quiet) {
+  if (!car || !car.alive) return;
+  car.emo = { e: EMOJI[e % EMOJI.length], t: performance.now() / 1000 };
+  if (!quiet || car === G.follow) SFX.emote(e);
+  else if (G.eye) SFX.far(Math.hypot(car.x - G.eye[0], car.z - G.eye[2]), () => {});
+}
+function sendEmote(e) {
+  const me = human(); if (!me || !me.alive) return;
+  if ((me.emoT || 0) > performance.now() / 1000) return; me.emoT = performance.now() / 1000 + .8;
+  emote(me, e); if (G.mode !== 'solo') Net.share({ t: 'emo', id: me.id, e });
+}
+function sendHorn() {
+  const me = human(); if (!me) return;
+  SFX.horn(me.style); if (G.mode !== 'solo') Net.share({ t: 'emo', id: me.id, h: 1 });
+}
+function onEmote(m) {
+  const car = G.cars[m.id]; if (!car || car.local) return;
+  if (m.h) { const d = G.eye ? Math.hypot(car.x - G.eye[0], car.z - G.eye[2]) : 0; if (d < 160) SFX.horn(car.style); return; }
+  if (Number.isInteger(m.e)) emote(car, m.e, true);
 }
 function toMenu() {
   if (G.mode !== 'solo') { Net.close(); G.mode = 'solo'; G.myId = 'me'; }
@@ -1108,6 +1214,7 @@ function hostOnMsg(from, m) {
   if (m.t === 'ping') { Net.sendTo(from, { t: 'pong', c: m.c, h: performance.now() }); return; }
   if (m.t === 'ready') { if (G.readyWait) G.readyWait.delete(from); return; }
   if (m.t === 'sts') { onStates(m); if (Net.kind === 'peer') Net.broadcast(m, from); return; }
+  if (m.t === 'emo') { onEmote(m); if (Net.kind === 'peer') Net.broadcast(m, from); return; }
   if (m.t === 'w') { if (Array.isArray(m.e)) m.e.forEach(Weap.onEvent); if (Net.kind === 'peer') Net.broadcast(m, from); return; }
   if (m.t === 'req' && m.cmd) {
     const c = m.cmd, car = G.cars[c.car];
@@ -1151,6 +1258,7 @@ function clientOnMsg(from, m) {
   if (m.t === 'start') { startMatch(m.cars, m.map, m.target, m.skill); Net.send({ t: 'ready' }); return; }   // the map's built: tell the host we're good to go
   if (m.t === 'cmd') { apply(m.cmd); return; }
   if (m.t === 'own' && Array.isArray(m.o)) { syncOwners(m.o); return; }
+  if (m.t === 'emo') { onEmote(m); return; }
   if (m.t === 'sts') onStates(m);
   if (m.t === 'w' && Array.isArray(m.e)) m.e.forEach(Weap.onEvent);
 }
@@ -1363,12 +1471,14 @@ function drawTags() {
   const box = $('tags'), on = G.phase === 'race' || G.phase === 'countdown';
   let n = 0;
   if (on) for (const c of G.cars) {
-    if (!c.alive || (c === G.follow && c.human)) continue;
+    const emo = c.emo && performance.now() / 1000 - c.emo.t < 2.6 ? c.emo.e : '';
+    if (!c.alive || (c === G.follow && c.human && !emo)) continue;
     const p = M4.xform(G.VP, c.x, c.y + 2.6, c.z);
     if (p[3] <= 0 || Math.abs(p[0]) > 1.1 || Math.abs(p[1]) > 1.1) continue;
     const sx = (p[0] + 1) / 2 * innerWidth, sy = (1 - p[1]) / 2 * innerHeight;
     let el = TAGS[n]; if (!el) { el = document.createElement('div'); el.className = 'tag3d'; el.style.left = '0'; el.style.top = '0'; box.appendChild(el); TAGS[n] = el; }
-    if (el._t !== c.name) { el.textContent = c.name; el._t = c.name; }
+    const nem = G.nemesis === c.id, nm = c === G.follow && c.human ? '' : (nem ? '😈 ' : '') + c.name, label = emo && nm ? emo + ' ' + nm : emo || nm;
+    if (el._t !== label) { el.textContent = label; el._t = label; el.classList.toggle('emo', !!emo); el.classList.toggle('nem', nem); }
     if (el._c !== c.color) { el.style.background = c.color; el._c = c.color; }
     el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`; el.style.display = '';
     n++;
@@ -1475,7 +1585,8 @@ function bindInput() {
     if (e.code === 'KeyN' && !e.repeat) { SFX.init(); feed(SFX.toggleMusic() ? '🎵 Music on' : '🎵 Music off'); soundBtns(); }
     if (e.code === 'KeyB' && !e.repeat) { SFX.init(); feed(SFX.toggleAll() ? '🔊 Sound on' : '🔇 Sound off'); soundBtns(); }
     if ((e.code === 'Space' && G.phase === 'results') || e.code === 'Enter') continueFromResults();
-    if (e.code === 'KeyH' && !e.repeat && (G.phase === 'race' || G.phase === 'countdown')) { const me = human(); if (me) SFX.horn(me.style); }
+    if (e.code === 'KeyH' && !e.repeat && (G.phase === 'race' || G.phase === 'countdown')) sendHorn();
+    if (/^Digit[1-6]$/.test(e.code) && !e.repeat && (G.phase === 'race' || G.phase === 'countdown')) sendEmote(+e.code[5] - 1);
     if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && G.phase === 'menu' && !$('menu').classList.contains('hide') && document.activeElement.tagName !== 'INPUT') stepTrack(e.code === 'ArrowLeft' ? -1 : 1);
     if (e.code === 'Escape' && G.phase === 'garage') Shop.close();
     else if (e.code === 'Escape' && G.phase !== 'menu') toMenu();

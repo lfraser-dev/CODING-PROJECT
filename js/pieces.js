@@ -498,10 +498,11 @@ class World {
 
   // what kills a car whose centre is at (x, y, z) at race time t; '' if nothing
   deadlyAt(x, z, y, t, ahead = 0) {
-    if (!ahead && this.track.dbs.length) { const inf = this.track.info(x, z); if (inf && inf.p.db >= 0 && y < this.track.dbs[inf.p.db].y - 8) return 'FELL IN THE MOAT'; }
+    if (!ahead && this.track.dbs.length) { const inf = this.track.info(x, z); if (inf && inf.p.db >= 0 && y < this.track.dbs[inf.p.db].y - 8) return this.track.dbs[inf.p.db].clp ? 'FELL INTO THE GORGE' : 'FELL IN THE MOAT'; }
     if (ahead && this.track.rail && this.trainNear(x, z, y, t)) return 'HIT BY A TRAIN';
     if (ahead && this.shunters && this.shunters.length && this.shuntNear(x, z, y, t)) return 'HIT BY A TRAIN';   // where the trains will really be then, not just whether the barriers are down
     if (ahead) for (let k = 0; k < this.track.boulders.length; k++) {
+      if (this.track.boulders[k].rev) continue;   // the temple ball comes at you: you dodge round it, braking doesn't help
       const b = this.boulderAt(k, t + ahead);
       if (b && Math.hypot(b.x - x, b.z - z) < b.r + 2.5) return 'SQUASHED';
     }
@@ -510,6 +511,8 @@ class World {
       const lt = ((x - fl.x) * fl.tz - (z - fl.z) * fl.tx) * fl.side, c = this.track.flowAt(k, t + ahead), front = -fl.E - 1 + c * (fl.E * 2 + 2);
       if (c > .05 && -lt < front + (ahead ? 1.5 : 0) && Math.abs(y - fl.y) < 4) return 'MELTED';   // lt measured from the side it pours in from
     }
+    if (ahead) for (let k = 0; k < (this.logs || []).length; k++) { const lg = this.logPos(k, t + ahead), al = (x - lg.x) * lg.tx + (z - lg.z) * lg.tz;   // a swinging log will be here
+      if (Math.abs(al) < 4 && Math.hypot(x - lg.cx, z - lg.cz) < 3.4 && Math.abs(y + .5 - lg.cy) < 2.6) return 'LOGGED'; }
     for (let k = 0; k < (this.krakens || []).length; k++) { const kr = this.krakens[k], al = (x - kr.x) * kr.tx + (z - kr.z) * kr.tz;   // the kraken's tentacle across the road
       if (!ahead || Math.abs(al) > 6) continue; const st = this.track.krakenAt(k, t + ahead).st; /* only a warning for the AI: getting slammed hurts, it doesn't kill */ if ((st === 2 || st === 3 || (ahead && st === 1 && this.track.krakenAt(k, t + ahead).v > .7)) && Math.abs(y - kr.y) < 6) return 'KRAKENED'; }
     if (ahead) {
@@ -685,13 +688,18 @@ class World {
   }
 
   // the boulder rolls down its stretch of road every 11 seconds, weaving side to side
+  // where swinging log k is: its centre, which way it hangs, and how fast it's sweeping sideways
+  logPos(k, t) {
+    const L = this.logs[k], a = this.track.logAng(k, t), a2 = this.track.logAng(k, t + .02), lat = Math.sin(a) * L.R;
+    return { cx: L.x + L.nx * lat, cz: L.z + L.nz * lat, cy: L.py - Math.cos(a) * L.R, a, x: L.x, z: L.z, tx: L.tx, tz: L.tz, len: L.len, vl: (Math.sin(a2) - Math.sin(a)) * L.R / .02 };
+  }
   boulderAt(k, t) {
     const T = this.track, B = T.boulders[k], per = B.per || 11, u = ((t + (B.hay ? B.ph : k * 4.3)) % per) / (per - 2.5), r = B.r || BOULDER_R;
     if (u > 1 || u < 0) return null;
-    const s = B.hay ? B.s1 - u * (B.s1 - B.s0) : B.s0 + u * (B.s1 - B.s0), p = T.sampleAt(s);   // hay bales roll back down the road towards you
-    const lat = B.hay ? B.lat * p.w + Math.sin(u * 5 + k) * 1.2 : Math.sin(u * 7 + k) * p.w * .45;
-    const x = p.x + p.tz * lat, z = p.z - p.tx * lat, drop = Math.max(0, 1 - u * 25) * (B.hay ? 14 : 30);
-    return { x, z, y: T.height(x, z) + r + drop, roll: Math.abs(s - B.s0) / r, ang: p.ang, u, r, hay: B.hay };
+    const back = B.hay || B.rev, s = back ? B.s1 - u * (B.s1 - B.s0) : B.s0 + u * (B.s1 - B.s0), p = T.sampleAt(s);   // hay bales (and the temple ball) roll back down the road towards you
+    const lat = B.hay ? B.lat * p.w + Math.sin(u * 5 + k) * 1.2 : B.rev ? Math.sin(u * 4.3 + k) * p.w * .5 : Math.sin(u * 7 + k) * p.w * .45;
+    const x = p.x + p.tz * lat, z = p.z - p.tx * lat, drop = B.rev ? 0 : Math.max(0, 1 - u * 25) * (B.hay ? 14 : 30);
+    return { x, z, y: T.height(x, z) + r + drop, roll: (B.rev ? -1 : 1) * Math.abs(s - B.s0) / r, ang: p.ang, u, r, hay: B.hay, idol: B.rev };
   }
   trafficNow(t) { if (this._trT !== t) { this._trT = t; this._tr = this.track.trafficAt(t);
       for (const v of this._tr) { const q = this.track.sampleAt(v.s), lat = v.lane * q.w * .62; v.x = q.x + q.tz * lat; v.z = q.z - q.tx * lat; v.y = q.y; v.tx = q.tx; v.tz = q.tz; } }   // where each vehicle actually is, for bumping into
@@ -737,6 +745,14 @@ class World {
         }
         return;
       }
+    }
+    for (let j = 0; j < (this.logs || []).length; j++) { // a swinging log smashing into you
+      const lg = this.logPos(j, t), rx = car.x - lg.cx, rz = car.z - lg.cz, al = rx * lg.tx + rz * lg.tz, lt = rx * lg.tz - rz * lg.tx, dy = car.y + .5 - lg.cy;
+      if (Math.abs(al) > lg.len / 2 + 1.2 || Math.abs(lt) > 2.6 || Math.abs(dy) > 2.4 || t < (car.cd['lg' + j] || 0)) continue;
+      const kb = car.kb || 1, sw = lg.vl, dir = Math.sign(sw) || Math.sign(lt) || 1, sp = Math.min(26, 10 + Math.abs(sw));
+      car.vel = [car.vel[0] * .35 + lg.tz * dir * sp * kb, Math.max(car.vel[1], 6 * kb), car.vel[2] * .35 - lg.tx * dir * sp * kb];
+      car.w = [(Math.random() - .5) * 3, (Math.random() - .5) * 5, (Math.random() - .5) * 3];
+      car.cd['lg' + j] = t + 1.1; fx && fx('log', null, car);
     }
     for (let j = 0; j < (this.turbines || []).length; j++) { // a turbine blade sweeping through you
       const tb = this.turbines[j], rx = car.x - tb.x, rz = car.z - tb.z, along = rx * tb.tx + rz * tb.tz;
@@ -1365,6 +1381,26 @@ class World {
         add('cyl', M4.TRS(x, y + 4, z, 0, .25, 8, .25), '#3a3f4a'); add('box', M4.TRS(x - p.tz * sg * 1.2, y + 8, z + p.tx * sg * 1.2, a, .3, .2, 2.6), '#3a3f4a');
         addTo(glow, 'box', M4.TRS(x - p.tz * sg * 2.2, y + 7.8, z + p.tx * sg * 2.2, a, .6, .15, 1.2), '#ffe2a0'); solid(.4, 8);
         if (k % 3 === 0) { const [bx, by, bz] = edge(p, sg * (p.w + 5.5)); add('box', M4.TRS(bx, by + 1.4, bz, a, .3, 2.8, 4), '#9fb8c8'); add('box', M4.TRS(bx, by + 2.9, bz, a, 1.6, .2, 4.4), '#2f6fd8'); addTo(glow, 'box', M4.TRS(bx - p.tz * sg * .2, by + 1.8, bz + p.tx * sg * .2, a, .05, 1.4, 1.6), '#fff4d6'); }
+      } else if (TK === 'jungle') { // temple ruins: mossy broken pillars, giant carved stone heads, tumbled blocks and flaming torches
+        const stone = col(['#8f8a76', '#9a957f', '#857f6a'], k), moss = '#5e7f3e';
+        if (k % 5 === 0) { // a giant stone head half sunk in the ground
+          const [hx, hy, hz] = edge(p, sg * (p.w + 6.5)), H = M4.chain(M4.T(hx, hy, hz), M4.RY(a + (sg > 0 ? -Math.PI / 2 : Math.PI / 2)));
+          add('box', M4.mul(H, M4.TRS(0, 2.6, 0, 0, 4.2, 5.4, 3.8)), stone); add('box', M4.mul(H, M4.TRS(0, 5.5, 0, 0, 4.4, .9, 4)), moss);
+          for (const ex of [-1, 1]) { add('box', M4.mul(H, M4.TRS(ex * 1, 3.6, 1.92, 0, 1.1, .45, .1)), '#5a5646'); addTo(glow, 'box', M4.mul(H, M4.TRS(ex * 1, 3.6, 1.96, 0, .5, .22, .05)), '#ffb02a'); }
+          add('box', M4.mul(H, M4.TRS(0, 2.7, 2.1, 0, .8, 1.2, .5)), shade(stone, .9));   // nose
+          add('box', M4.mul(H, M4.TRS(0, 1.5, 1.95, 0, 2, .35, .1)), '#3a3428');            // mouth
+          this.addStatic(hx, hz, 2.6, hy - 2, hy + 6);
+        } else if (k % 3 === 0) { // a torch on a carved post
+          add('box', M4.TRS(x, y + 1.6, z, a, .7, 3.2, .7), stone); add('cone', M4.TRS(x, y + 3.5, z, 0, 1, .7, 1), '#4a3a2a');
+          addTo(glow, 'cone', M4.TRS(x, y + 4.2, z, k, .7, 1.4, .7), '#ff8a1f'); addTo(glow, 'cone', M4.TRS(x, y + 4.1, z, k, .4, .9, .4), '#ffd23a');
+          solid(.5, 4);
+        } else { // a broken pillar and a tumbled block or two, with moss
+          const hgt = 2.5 + hash2(k, 3) * 4.5;
+          add('cyl', M4.TRS(x, y + hgt / 2, z, 0, 1.6, hgt, 1.6), stone); add('cyl', M4.TRS(x, y + hgt + .15, z, 0, 1.7, .3, 1.7), moss);
+          for (let j = 0; j < 3; j++) add('cyl', M4.TRS(x, y + .9 + j * 1.6, z, 0, 1.72, .18, 1.72), shade(stone, .85));
+          if (hash2(k, 5) < .6) { const [bx, by, bz] = edge(p, sg * (p.w + 5.5)); add('box', M4.TRS(bx + p.tx * 2, by + .7, bz + p.tz * 2, a + k, 2.2, 1.4, 1.6), shade(stone, .95)); add('box', M4.TRS(bx + p.tx * 2, by + 1.45, bz + p.tz * 2, a + k, 2.1, .12, 1.5), moss); }
+          solid(.9, hgt);
+        }
       } else if (TK === 'beach') { // parasols and deck chairs, and a lifeguard tower now and then
         const pc = col(['#ff4d5e', '#ffd23a', '#2f8cff', '#3ddc84', '#ff8a1f'], k);
         add('cyl', M4.TRS(x, y + 1.5, z, 0, .12, 3, .12), '#f4f4f4'); add('cone', M4.TRS(x, y + 3.1, z, 0, 4, 1.2, 4), pc); add('cone', M4.TRS(x, y + 3.12, z, .4, 3.8, 1.1, 3.8), '#ffffff');
@@ -1612,6 +1648,20 @@ class World {
     this.water = [];
     T.dbs.forEach(db => {
       const a = S[db.i0], b = S[db.i1], m = S[(db.i0 + db.i1) >> 1], len = db.s1 - db.s0;
+      if (db.clp) { // a crumbling stone bridge over a deep gorge: carved gateposts at each end, a river far below
+        for (const q of [a, b]) {
+          for (const sg of [-1, 1]) { const [x, , z] = edge(q, sg * (q.E + 1.6)), y = db.y;
+            add('box', M4.TRS(x, y + 2.5, z, q.ang, 2.2, 7, 2.2), '#8f8a76'); add('box', M4.TRS(x, y + 6.4, z, q.ang, 2.8, .8, 2.8), '#a29d88');
+            add('box', M4.TRS(x, y + 7.6, z, q.ang, 1.6, 1.6, 1.6), '#7d7864');   // a little carved head on top
+            addTo(glow, 'box', M4.TRS(x - q.tx * .81, y + 7.75, z - q.tz * .81, q.ang, .9, .22, .05), '#ffb02a');   // glowing eyes
+            add('box', M4.TRS(x, y - 12, z, q.ang, 2.6, 26, 2.6), '#6e6a5a');
+            this.addStatic(x, z, 1.4, y - 2, y + 8); }
+          add('box', M4.TRS(q.x, db.y - 7, q.z, q.ang, q.E * 2 + 5, 14, 2.4), '#7d7864');   // the abutment going down into the gorge
+        }
+        this.water.push({ x: m.x, z: m.z, y: db.y - 48, ang: m.ang, w: m.E * 2 + 60, l: len + 30 });
+        for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) { const [x, , z] = edge(m, sg * (m.E + 14 + j * 9)); add('box', M4.TRS(x + m.tx * (j - 1) * 10, db.y - 30 - j * 4, z + m.tz * (j - 1) * 10, m.ang + j, 10, 34, 12), ['#6b5d4c', '#5c544e', '#7b6a5a'][j]); }   // rocks in the gorge
+        return;
+      }
       for (const q of [a, b]) for (const sg of [-1, 1]) {
         const [x, , z] = edge(q, sg * (q.E + 3.2)), y = db.y;
         add('cyl', M4.TRS(x, y + 4, z, 0, 5.4, 16, 5.4), '#b9b2a6');
@@ -2219,6 +2269,20 @@ class World {
     }
     // ---- wind turbines straddling the road: the tower on the verge, the blades sweeping down across the near half of the road
     this.turbines = [];
+    // swinging logs: a stone arch over the road (two pillars, a lintel), and the log hangs from it on two ropes
+    this.logs = [];
+    for (const lg of T.logs || []) {
+      const p = S[lg.i], y0 = p.y, top = y0 + 12, R = 9.6;
+      for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + 1.2));
+        add('box', M4.TRS(x, (top + y - 3) / 2, z, p.ang, 2.4, top - y + 3, 2.4), '#8f8a76');
+        for (let j = 0; j < 4; j++) add('box', M4.TRS(x, y + 1 + j * 2.6, z, p.ang + j * .05, 2.7, .35, 2.7), j % 2 ? '#7d7864' : '#a29d88');   // carved bands
+        add('box', M4.TRS(x, top + 1.6, z, p.ang, 1.8, 1.6, 1.8), '#6e8a4a');   // moss on top
+        this.addStatic(x, z, 1.5, y - 2, top); }
+      add('box', M4.TRS(p.x, top + .9, p.z, p.ang, p.E * 2 + 5, 1.8, 2.6), '#9a957f');   // the lintel
+      for (let j = 0; j < 5; j++) add('box', M4.TRS(p.x + p.tz * (j - 2) * p.E * .45, top - .25, p.z - p.tx * (j - 2) * p.E * .45, p.ang, .9, .5, 2.7), '#7d7864');
+      for (let j = 0; j < 9; j++) { const o = (hash2(lg.i, j) - .5) * p.E * 2, l = 2 + hash2(j, lg.i) * 4; add('box', M4.TRS(p.x + p.tz * o, top - l / 2, p.z - p.tx * o, p.ang, .12, l, .12), '#3f6e2a'); }   // vines hanging off it
+      this.logs.push({ x: p.x, z: p.z, py: top - .2, tx: p.tx, tz: p.tz, nx: p.tz, nz: -p.tx, ang: p.ang, R, len: 6.5 });
+    }
     for (const tb of T.turbines || []) {
       const p = S[tb.i], lat = tb.side * (p.w + 2), [x, y, z] = edge(p, lat), hub = y + 15.5;
       add('cyl', M4.TRS(x, (hub - 1 + deep) / 2, z, 0, 2.2, hub - 1 - deep, 2.2), '#eef1f5');
@@ -2906,6 +2970,15 @@ class World {
       for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = c.R * (.8 + u * 1.2);
         GL.draw('lowsphere', M4.TRS(c.x + c.tx * (4 + u * 10) + c.tz * Math.cos(a) * r, c.y + Math.sin(a) * r, c.z + c.tz * (4 + u * 10) - c.tx * Math.cos(a) * r, 0, 3 + u * 4, 3 + u * 4, 3 + u * 4), '#c9ccd2', .55 * (1 - u / 1.2), .1, 0, false); }
     }
+    for (let k = 0; k < (this.logs || []).length; k++) { // the swinging logs: two ropes up to the lintel, a big rough log, iron spikes
+      const L = this.logs[k], lg = this.logPos(k, t), H = M4.chain(M4.T(L.x, L.py, L.z), M4.RY(L.ang), M4.RZ(-lg.a));
+      for (const o of [-2.2, 2.2]) GL.draw('box', M4.mul(H, M4.TRS(0, -L.R / 2, o, 0, .16, L.R, .16)), '#8a7350', 1, 0, 0);
+      const C = M4.mul(H, M4.T(0, -L.R, 0));
+      GL.draw('cyl', M4.mul(C, M4.chain(M4.RX(Math.PI / 2), M4.S(2.5, L.len, 2.5))), '#6a4a30', 1, 0, 0);
+      for (const e of [-1, 1]) GL.draw('cyl', M4.mul(C, M4.chain(M4.T(0, 0, e * L.len / 2), M4.RX(Math.PI / 2), M4.S(2.25, .08, 2.25))), '#c9a070', 1, 0, 0);   // the cut ends
+      for (let j = 0; j < 6; j++) { const a = j * 1.047; GL.draw('cone', M4.mul(C, M4.chain(M4.T(0, 0, (j - 2.5) * .8), M4.RZ(a), M4.T(0, 1.35, 0), M4.S(.36, .8, .36))), '#4a4d54', 1, 0, GL.MAT.GLOSS); }
+      for (const o of [-2.2, 2.2]) GL.draw('cyl', M4.mul(C, M4.chain(M4.T(0, 0, o), M4.RX(Math.PI / 2), M4.S(2.6, .25, 2.6))), '#5a4a38', 1, 0, 0);   // rope lashings
+    }
     for (const tb of this.turbines || []) { // the rotor: three long blades turning across the road, and the nose cone
       const th0 = t * tb.w + tb.ph, H = M4.chain(M4.T(tb.x, tb.y, tb.z), M4.RY(tb.ang));
       for (let k = 0; k < 3; k++) {
@@ -3000,6 +3073,26 @@ class World {
     const T = this.track;
     for (const w of this.water) GL.draw('box', M4.TRS(w.x, w.y, w.z, w.ang, w.w, .4, w.l), '#2a7aa6', .9, 0, GL.MAT.WATER, false);
     T.dbs.forEach((db, k) => { // two wooden leaves hinged at the ends, lifted on chains
+      if (db.clp) { // the stone slabs: shake, crack, drop away tumbling, then grind back up
+        const SL = (db.s1 - db.s0) / db.n;
+        for (let j = 0; j < db.n; j++) {
+          const q = T.slab(k, j, t), p = T.sampleAt(db.s0 + SL * (j + .5)), W = p.E * 2;
+          let dy = 0, rx = 0, rz = 0, sx = 0;
+          if (q.st === 1) { sx = Math.sin(t * 60 + j) * .07 * q.v; dy = -q.v * .15; }
+          else if (q.st === 2) { dy = -24 * q.v * q.v * 1.8; rx = q.v * (j % 2 ? .7 : -.6); rz = q.v * ((j * 7) % 3 - 1) * .5; }
+          else if (q.st === 3) continue;
+          else if (q.st === 4) dy = -(1 - q.v) * 9;
+          const H = M4.chain(M4.T(p.x + p.tz * sx, db.y + dy, p.z - p.tx * sx), M4.RY(p.ang), M4.RX(rx), M4.RZ(rz));
+          GL.draw('box', M4.mul(H, M4.TRS(0, -.9, 0, 0, W, 1.8, SL - .12)), j % 2 ? '#7f7968' : '#736d5d', 1, 0, 4);
+          for (let c = 1; c < 4; c++) GL.draw('box', M4.mul(H, M4.TRS((c / 4 - .5) * W, .005, 0, 0, .12, .02, SL - .14)), '#4f4a3e', 1, 0, 0, false);   // the joints between the stones
+          if (j % 3 === 1) GL.draw('box', M4.mul(H, M4.TRS(W * .3, .01, SL * .2, .4, 2.2, .02, 1.4)), '#5e7a42', 1, 0, 0, false);   // moss
+          GL.draw('box', M4.mul(H, M4.TRS(0, -2.3, 0, 0, W * .8, 1.2, SL * .7)), '#7d7864', 1, 0, 4);
+          for (const sg of [-1, 1]) GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .3), .35, 0, 0, .6, .7, SL - .2)), '#8a8470', 1, 0, 4);   // a low kerb
+          if (q.st === 1 || (q.st === 0 && ((t + k * 3.7) % 12 + 12) % 12 > 5.2)) for (let c = 0; c < 3; c++) GL.draw('box', M4.mul(H, M4.chain(M4.T((c - 1) * W * .25, .02, 0), M4.RY(.6 + c), M4.S(.08, .04, SL * .7))), '#3a3428', 1, 0, 0, false);   // cracks open up just before
+          if (q.st === 2 && q.v < .5) for (let c = 0; c < 2; c++) GL.draw('lowsphere', M4.TRS(p.x + (Math.random() - .5) * W, db.y - 1 - q.v * 6, p.z + (Math.random() - .5) * SL, 0, 1.6, 1.2, 1.6), '#b9b2a2', .5, 0, 0, false);   // dust
+        }
+        return;
+      }
       const a = T.dbA(k, t), Lf = (db.s1 - db.s0) / 2;
       for (const [q, flip] of [[T.S[db.i0], 0], [T.S[db.i1], Math.PI]]) {
         const W = q.E * 2, H = M4.chain(M4.T(q.x, db.y, q.z), M4.RY(q.ang + flip), M4.RX(-a));
@@ -3022,6 +3115,12 @@ class World {
         GL.draw('cyl', M4.mul(H, M4.S(b.r * 1.7, 2.64, b.r * 1.7)), '#c99a35', 1, 0, 0);
         for (const o of [-.6, .6]) GL.draw('cyl', M4.mul(H, M4.TRS(0, o, 0, 0, b.r * 2.04, .12, b.r * 2.04)), '#8a5a2a', 1, 0, 0);
         for (let j = 0; j < 6; j++) GL.draw('box', M4.mul(H, M4.chain(M4.RY(j * 1.05), M4.T(b.r * .98, 0, 0), M4.S(.14, 2.5, .5))), '#e9c460', 1, 0, 0);   // straw texture round the outside
+        continue;
+      }
+      if (b.idol) { // the temple ball: carved stone with bands of glyphs
+        GL.draw('sphere', M4.mul(R, M4.S(b.r * 2, b.r * 2, b.r * 2)), '#857c66', 1, 0, 4);
+        for (const o of [-.5, 0, .5]) GL.draw('cyl', M4.mul(R, M4.chain(M4.RZ(Math.PI / 2), M4.TRS(o * b.r, 0, 0, 0, b.r * 2 * Math.sqrt(1 - o * o) + .08, .45, b.r * 2 * Math.sqrt(1 - o * o) + .08))), o ? '#6a624e' : '#55703c', 1, 0, 4);
+        for (let j = 0; j < 5; j++) GL.draw('lowsphere', M4.mul(R, M4.TRS(Math.cos(j * 2.3) * b.r * .75, Math.sin(j * 1.7) * b.r * .7, Math.sin(j * 2.3) * b.r * .7, 0, 1.6, 1.1, 1.5)), j % 2 ? '#5e7a42' : '#746b56', 1, 0, 4);   // moss and chips
         continue;
       }
       GL.draw('sphere', M4.mul(R, M4.S(BOULDER_R * 2, BOULDER_R * 2, BOULDER_R * 2)), '#8d877c', 1, 0, 4);

@@ -33,6 +33,7 @@ const THEMES = {
   city: { sky: ['#24306a', '#f09a6a'], sun: [1.02, .8, .66], grass: ['#5a5e66', '#52565e'], lip: '#45484f', dirt: ['#4a4d54', '#35373c'], tree: ['#2f5a3a', '#376642', '#2a5034'], trunk: '#3a2e24', trees: ['round'], prop: 'city', rail: '#ffd23a' },
   beach: { grass: ['#ead6a0', '#e2cc90'], lip: '#d3bc80', dirt: ['#c9a874', '#a8885a'], tree: ['#3f9a3a', '#4aa842', '#358a32'], trunk: '#8a6a44', trees: ['palm'], prop: 'beach', sky: ['#1f8ad6', '#c4ecff'], sun: [1.12, 1.04, .92] },
   moon: { night: 1, sky: ['#000000', '#0a0a16'], sun: [1, 1, 1.02], grass: ['#9c9ca2', '#909096'], lip: '#7c7c82', dirt: ['#6e6e74', '#56565b'], tree: ['#9c9ca2', '#909096', '#88888e'], trunk: '#6e6e74', trees: [], prop: 'moon', rail: '#33e6ff' },
+  jungle: { grass: ['#3d7a33', '#46863a'], lip: '#36682b', dirt: ['#5a4030', '#3e2c20'], tree: ['#1f5a2a', '#2a6b30', '#3a7d36'], trunk: '#6a5040', trees: ['jungle', 'jungle', 'jungle', 'palm', 'round', 'fern'], prop: 'jungle', sky: ['#4f92c4', '#e4f2dc'], sun: [1.08, 1.0, .84], rail: '#d9a441' },
   wind: { grass: ['#86ad58', '#93b862'], lip: '#6f9447', tree: ['#4f8238', '#5c8f3f', '#436f31'], trees: ['poplar', 'round'], prop: 'windmills' },
 };
 const TRACKS = [
@@ -128,6 +129,13 @@ const TRACKS = [
     jumps: [[.18, 0], [.42, 4], [.63, 0], [.83, 3]],
     sections: [],
   },
+  {
+    name: 'Jungle Temple', theme: 'jungle', desc: 'Deep in the jungle. Splash across the river, dodge the giant logs swinging across the road, then charge up the temple steps while a huge stone ball comes rolling down them at you. Two ancient stone bridges over the gorge crumble away under you: time it or fall.',
+    pts: [[0.0,0.0,20.0,15],[-0.6,14.0,20.0,15],[-1.4,28.0,20.0,15],[-2.2,41.9,20.0,15],[-2.7,55.9,20.0,15],[-3.0,69.9,20.0,15],[-2.7,83.9,20.0,15],[-1.8,97.9,20.0,15],[0.4,111.7,20.0,15],[3.6,125.4,20.0,15],[7.5,138.8,19.9,15],[12.2,152.0,18.4,15],[17.8,164.8,16.0,15],[24.2,177.3,14.2,15],[31.6,189.1,14.0,15],[40.2,200.2,14.0,15],[49.8,210.3,14.0,15],[60.4,219.5,14.0,15],[71.7,227.8,14.0,15],[83.6,235.2,14.0,15],[96.0,241.6,14.3,15],[109.0,246.8,16.1,15],[122.5,250.5,18.5,15],[136.4,252.5,20.0,15],[150.3,252.9,20.0,15],[164.3,252.1,20.0,15],[178.2,250.0,20.0,15],[191.8,246.7,20.0,15],[205.0,242.2,20.0,15],[217.6,236.0,20.0,15],[229.2,228.2,20.0,15],[239.7,219.0,20.0,15],[249.3,208.8,20.0,15],[258.1,197.9,20.0,15],[266.0,186.4,20.0,15],[273.0,174.3,20.0,15],[278.1,161.2,20.0,15],[282.0,147.8,20.0,15],[285.2,134.2,20.0,15],[288.5,120.5,20.0,15],[292.4,107.1,20.0,15],[297.7,94.2,20.2,17],[304.9,82.2,20.9,17],[313.0,70.7,22.2,17],[321.8,59.9,23.9,17],[331.5,49.8,25.9,17],[342.2,40.8,28.2,17],[353.9,33.1,30.6,17],[366.6,27.2,33.0,17],[379.9,22.8,35.4,17],[393.5,19.7,37.7,17],[407.4,17.7,39.8,17],[421.4,17.0,41.5,17],[435.4,17.6,42.9,17],[449.2,19.8,43.7,17],[462.6,23.7,44.0,17],[475.6,29.0,44.0,17],[488.1,35.4,44.0,15],[499.9,42.8,44.0,15],[511.2,51.1,44.0,15],[521.6,60.5,44.0,15],[530.8,71.0,44.0,15],[538.6,82.7,44.0,15],[545.0,95.1,44.0,15],[550.3,108.0,44.0,15],[554.5,121.4,44.0,15],[557.6,135.0,43.7,15],[559.5,148.9,43.0,15],[559.9,162.9,42.0,15],[558.6,176.8,40.7,15],[555.6,190.5,39.6,15],[551.5,203.9,38.7,15],[546.4,216.9,37.9,15],[540.6,229.7,36.8,15],[534.3,242.2,35.2,15],[527.5,254.4,33.2,15],[520.1,266.3,31.0,15],[512.0,277.7,28.7,15],[503.3,288.7,26.4,15],[493.9,299.1,24.1,15],[483.8,308.8,22.2,15],[473.0,317.7,20.8,15],[461.5,325.7,20.3,15],[449.4,332.7,20.8,15],[436.8,338.8,21.5,15],[423.9,344.3,22.0,15],[410.9,349.3,22.0,15],[397.7,354.0,22.0,15],[384.4,358.5,22.0,15],[371.1,362.7,22.9,15],[357.4,366.0,24.5,15],[343.7,368.5,26.3,15],[329.9,370.9,27.6,15],[316.1,373.3,28.0,15],[302.4,376.4,28.0,15],[289.0,380.3,28.0,15],[275.7,384.7,28.0,15],[262.4,389.1,28.0,15],[249.2,393.7,28.0,15],[236.2,398.9,28.0,15],[223.5,404.7,28.0,15],[211.3,411.7,28.0,15],[200.0,420.0,28.0,15],[189.8,429.6,28.0,15],[180.5,440.0,28.0,15],[171.9,451.1,28.0,15],[164.2,462.8,27.8,15],[157.7,475.1,27.4,15],[152.6,488.2,26.8,15],[149.8,501.9,26.1,15],[149.8,515.8,25.3,15],[152.1,529.6,24.5,15],[156.2,543.0,23.7,15],[161.9,555.8,23.0,15],[169.3,567.7,22.5,15],[178.3,578.4,22.1,15],[189.6,586.6,22.0,15],[202.3,592.4,22.0,15],[215.6,596.9,22.0,15],[229.1,600.5,22.0,15],[242.7,603.7,22.0,15],[256.4,606.6,22.0,15],[270.0,610.0,22.0,15]],
+    logs: [.22, .255, .29, .775, .81],
+    jumps: [[.6, 3], [.9, 0]],
+    sections: [['ford', .1, .16], ['idol', .345, .44], ['collapse', .48, 0], ['collapse', .705, 0]],
+  },
 ];
 
 function catmull(a, b, c, d, t) {
@@ -176,10 +184,11 @@ function buildTrack(def) {
   // 3. sections
   const boulders = [], trains = [], portc = [], flows = [], traffic = [], krakens = [], lifts = [];
   // stretches of road (ice, wall rides, bouncy castles) go down first, then the rides find a clear spot that doesn't overlap them
-  const PLACED = ['spin', 'roller', 'drawbridge'];
+  const PLACED = ['spin', 'roller', 'drawbridge', 'collapse'];
   const order = (def.sections || []).slice().sort((a, b) => PLACED.includes(a[0]) - PLACED.includes(b[0]));
   T0: for (const [type, f0, f1, side] of order) {
     if (type === 'boulder') { boulders.push({ s0: f0 * L, s1: f1 * L }); continue; }
+    if (type === 'idol') { boulders.push({ s0: f0 * L, s1: f1 * L, rev: 1, r: 3.6, per: 9 }); continue; }   // a giant stone ball rolling down the temple steps at you
     if (type === 'kraken') { const c = idx(f0); krakens.push({ i: c, ph: krakens.length * 2.6 }); for (let k = c - 8; k <= c + 8; k++) if (S[k]) S[k].lf = 1; continue; }
     if (type === 'lift') { lifts.push({ s0: f0 * L }); continue; }
     if (type === 'traffic') { traffic.push({ s0: f0 * L, s1: f1 * L, k: traffic.length }); for (let i = 0; i < N; i++) if (S[i].s >= f0 * L - 4 && S[i].s <= f1 * L + 4) S[i].traffic = 1; continue; }
@@ -193,9 +202,9 @@ function buildTrack(def) {
       if (best >= 0) { trains.push({ i: best }); for (let k = best - 10; k <= best + 10; k++) if (S[k]) S[k].train = trains.length - 1; }
       continue;
     }
-    if (type === 'spin' || type === 'roller' || type === 'drawbridge') {
-      const key = type === 'drawbridge' ? 'db' : type;
-      const c = idx(f0), len = type === 'drawbridge' ? 18 : 34; let best = -1, bt = Infinity;
+    if (type === 'spin' || type === 'roller' || type === 'drawbridge' || type === 'collapse') {
+      const key = type === 'drawbridge' || type === 'collapse' ? 'db' : type;
+      const c = idx(f0), len = type === 'drawbridge' ? 18 : type === 'collapse' ? 24 : 34; let best = -1, bt = Infinity;
       for (let i = Math.max(40, c - 60); i <= Math.min(N - 60, c + 60); i++) {
         if (nearJump(S[i].s, KICK + 50, GAP + 30) || nearJump(S[i + len].s, KICK + 50, GAP + 30)) continue;
         let busy = false;
@@ -204,7 +213,7 @@ function buildTrack(def) {
         const t = turnOver(i, i + len) + Math.abs(i - c) * .001; if (t < bt) { bt = t; best = i; }
       }
       if (best < 0) continue T0;
-      for (let i = best; i <= best + len; i++) S[i][key] = 0;
+      for (let i = best; i <= best + len; i++) { S[i][key] = 0; if (type === 'collapse') S[i].clp = 1; }
       continue;
     }
     for (let i = idx(f0); i <= idx(f1); i++) {
@@ -273,7 +282,7 @@ function buildTrack(def) {
       S[k].y = S[k].y * sm + y * (1 - sm); S[k].bank *= sm;
       if (k >= i && k <= e) { S[k].db = DB.length; S[k].rail = false; }
     }
-    DB.push({ i0: i, i1: e, s0: S[i].s, s1: S[e].s, y });
+    DB.push({ i0: i, i1: e, s0: S[i].s, s1: S[e].s, y, clp: !!S[i].clp, n: 8 });
   }
   // halfpipe walls grow and shrink smoothly at each end
   const raw01 = S.map(p => p.pipe);
@@ -292,7 +301,20 @@ function buildTrack(def) {
   const T = { name: def.name, w: W, h: H, S, L, jumpS, jumps, fixtures: [], time: 0, theme: Object.assign({}, DAY, THEMES[def.theme || 'sky'], { key: def.theme || 'sky' }), tts: [], dbs: DB, boulders, trains, spire };
   for (const tr of trains) { const p = S[tr.i]; Object.assign(tr, { x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, dx: p.tz, dz: -p.tx, R: p.E + 70, E0: p.E }); }
   // how far each drawbridge is lifted (radians): shut, lifts, holds, drops. T.time < 0 means 'all shut'
-  T.dbA = (k, t) => t < 0 ? 0 : .6 * Math.max(0, Math.min(1, (Math.sin(t * .5 + k * 2.1) + .15) * 1.8));
+  T.dbA = (k, t) => DB[k].clp ? (t < 0 ? 0 : T.clpRisk(k, t)) : t < 0 ? 0 : .6 * Math.max(0, Math.min(1, (Math.sin(t * .5 + k * 2.1) + .15) * 1.8));
+  // crumbling stone bridges: every 10 s the slabs shake, then fall away into the gorge from the middle outwards, and later
+  // grind back up into place. st: 0 solid, 1 shaking, 2 falling (v 0..1), 3 gone, 4 rising back (v 0..1)
+  T.slab = (k, j, t) => {
+    if (t < 0) return { st: 0, v: 0 };
+    const d = DB[k], u = ((t + k * 3.7) % 12 + 12) % 12, ord = Math.abs(j - (d.n - 1) / 2), t0 = 6 + ord * .3, tf = t0 + .9;
+    if (u < t0) return { st: 0, v: 0 };
+    if (u < tf) return { st: 1, v: (u - t0) / .9 };
+    if (u < tf + 1.4) return { st: 2, v: (u - tf) / 1.4 };
+    if (u < 10.8) return { st: 3, v: 1 };
+    return { st: 4, v: Math.min(1, (u - 10.8) / 1) };
+  };
+  T.slabGone = (k, j, t) => { const q = T.slab(k, j, t); return (q.st === 2 && q.v > .12) || q.st === 3 || (q.st === 4 && q.v < .9); };
+  T.clpRisk = (k, t) => { const u = ((t + k * 3.7) % 12 + 12) % 12; return u > 5.9 && u < 11.95 ? .3 : 0; };
 
   // spinning tube: a straight-ish piece of road that rocks side to side around its own axis
   T.spins = [];
@@ -357,7 +379,11 @@ function buildTrack(def) {
     const bank = p.spin >= 0 ? T.spinBank(p, T.time) : p.bank + (q.bank - p.bank) * f;
     const ends = (b === 0 && along < -1) || (b === N - 1 && along > 1);
     let gap = p.gap || (q.gap && f > .5), y = yc + T.prof(p, lat, bank);
-    if (p.db >= 0) { // a drawbridge: two leaves hinged at the ends
+    if (p.db >= 0 && T.dbs[p.db].clp) { // a crumbling stone bridge: solid unless the slab here has fallen
+      const d = T.dbs[p.db], u0 = p.s + along - d.s0, j = Math.max(0, Math.min(d.n - 1, Math.floor(u0 / ((d.s1 - d.s0) / d.n))));
+      if (al > p.E - .2) gap = true; else if (u0 >= 0 && u0 <= d.s1 - d.s0 && T.slabGone(p.db, j, T.time)) gap = true;
+      y = d.y;
+    } else if (p.db >= 0) { // a drawbridge: two leaves hinged at the ends
       const d = T.dbs[p.db], ss = p.s + along, a = T.dbA(p.db, T.time), Lf = (d.s1 - d.s0) / 2, reach = Lf * Math.cos(a), ta = Math.tan(a);
       const u0 = ss - d.s0, u1 = d.s1 - ss;
       if (al > p.E - .2) gap = true;
@@ -385,6 +411,9 @@ function buildTrack(def) {
   T.shortcut = def.shortcut ? [idx(def.shortcut[0]), idx(def.shortcut[1])] : null;
   // pinball launch gaps: the last stretch of each table before a gap is a mega launch bumper that fires you to the next table
   // wind turbines standing over the road (turbine ridge), and the gusts across its exposed stretches
+  // swinging logs (jungle temple): a log hung on ropes from a stone arch, swinging across the road
+  T.logs = (def.logs || []).map((f, k) => { const i = Math.max(2, Math.min(N - 3, Math.round(f * (N - 1)))); return { i, ph: k * 1.9, w: 1.35 + (k % 3) * .12 }; });
+  T.logAng = (k, t) => 1.2 * Math.sin(Math.max(0, t) * T.logs[k].w + T.logs[k].ph);
   T.turbines = (def.turbines || []).map((f, k) => { const i = Math.max(2, Math.min(N - 3, Math.round(f * (N - 1)))); return { i, side: k % 2 ? 1 : -1, w: .75 + (k % 3) * .12, ph: k * 1.3 }; });
   T.gustAt = (s, t) => { // -1..1: which way and how hard the wind is shoving across the road right now
     const g = Math.sin(t * .9 + s * .011) * .65 + Math.sin(t * 2.3 + s * .03) * .35, burst = Math.max(0, Math.sin(t * .55 + s * .004));

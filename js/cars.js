@@ -402,6 +402,13 @@ function aiDrive(car, world, t, dt) {
       let j = ai.lane ?? 1; if (best[j] < 2.6) { let bj = j; for (let q = 0; q < 3; q++) if (best[q] > best[bj] + .3 && (Math.abs(q - j) < 2 || best[1] > 1.2)) bj = q; j = bj; }
       ai.lane = j; const p = tin.p, lat = (j - 1) * p.w * .62; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat;
     }
+    if (!onLog && tin && world.track.boulders.length) for (let k = 0; k < world.track.boulders.length; k++) { // the temple ball coming down at us: pass it on the other side
+      const B = world.track.boulders[k]; if (!B.rev) continue;
+      const T = world.track, b = world.boulderAt(k, t), hi = T.info(car.x, car.z); if (!b || !hi) continue;
+      const bi = T.info(b.x, b.z); if (!bi) continue; const ds = bi.s - hi.s; if (ds < -3 || ds > 90) continue;
+      const bs = (B.s1 - B.s0) / ((B.per || 11) - 2.5), b2 = world.boulderAt(k, t + Math.max(0, ds) / (Math.max(sp, 8) + bs)), i2 = b2 ? T.info(b2.x, b2.z) : bi;
+      const side = (i2 ? i2.lat : bi.lat) > 0 ? -1 : 1, p = tin.p, lat = side * p.w * .7; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat;
+    }
     if (!onLog && tin && tin.p.street) { const side = (ai.seed | 0) % 2 ? 1 : -1, p = tin.p, lat = side * p.w * .55; tx = p.x + p.tz * lat; tz = p.z - p.tx * lat; }
   }
   const here1 = world.track.info(car.x, car.z), plainRoad = !onLog && here1 && !here1.p.pipe && !here1.p.ledge && !here1.p.street && !here1.p.gap && here1.p.spin < 0 && here1.p.db < 0;
@@ -447,11 +454,17 @@ function aiDrive(car, world, t, dt) {
   let throttle = sp < target ? 1 : sp > target + 4 ? -.7 : .25;
   if (Math.abs(diff) > 1.2 && sp > 10) throttle = -.4;
   // drawbridges: either hit them fast enough to jump the gap, or wait for them to come down
+  if (here && here.p.db >= 0 && world.track.dbs[here.p.db].clp) throttle = 1;
   if (here && world.track.dbs.length) for (let k = 0; k < world.track.dbs.length; k++) {
     const d = world.track.dbs[k], ahead = d.s0 - here.s;
     if (ahead > 0 && ahead < 45 && here.p.db < 0) {
       const T = world.track, v = Math.max(sp, 22), a = T.dbA(k, T.time), a2 = T.dbA(k, T.time + ahead / v), a3 = T.dbA(k, T.time + (ahead + d.s1 - d.s0) / v);
       const risky = a > .05 || a2 > .05 || a3 > .05;
+      if (d.clp) { // a crumbling bridge can't be jumped: only go if it'll stay whole the whole way over, otherwise wait just short of it
+        const vA = Math.max(sp, 17), tIn = Math.max(0, ahead - 4) / vA, tEnd = (ahead + d.s1 - d.s0 + 6) / vA + .5; let bad = false;
+        for (let q = tIn; q <= tEnd; q += .15) if (T.dbA(k, T.time + q) > .05) { bad = true; break; }
+        if (bad) throttle = ahead < 16 ? (sp > 1.5 ? -1 : 0) : Math.min(throttle, sp > 10 ? -.6 : .4); else throttle = 1;
+        continue; }
       if (risky && sp < 28) throttle = ahead < 20 ? -1 : Math.min(throttle, 0);
       else if (!risky) throttle = 1;
     }

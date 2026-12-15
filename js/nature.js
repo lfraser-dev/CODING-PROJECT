@@ -165,6 +165,21 @@ const Nature = (() => {
       blob(d, cx, cy, cz, 2.5 * s, 2.0 * s, 2.4 * s, k * 3.1, mul(L[2], 1.08), dark);
       for (let j = 0; j < 3; j++) { const a = j / 3 * 6.28 + rot, r = 1.7 * s;
         blob(d, cx + Math.cos(a) * r, cy + (h3(j, k, 6) - .45) * 1.2 * s, cz + Math.sin(a) * r, (1.4 + h3(k, j, 7) * .5) * s, (1.2 + h3(k, j, 8) * .4) * s, (1.4 + h3(k, j, 9) * .5) * s, k * 3.1 + j * 5.3, L[(j + 1) % 3], dark); }
+    } else if (kind === 'jungle') {   // a tall rainforest giant: buttress roots, a pale straight trunk, a broad flat crown in layers, vines hanging down
+      const H = (11 + h3(k, 75, 1) * 6) * s, tc = mixc(rgb(trunk), [.78, .74, .66], .35), tcs = '#' + tc.map(v => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join('');
+      cylinder(d, x, y, z, .62 * s, .4 * s, H, tcs, lean, 8);
+      for (let j = 0; j < 4; j++) { const a = rot + j * 1.57, ox = Math.cos(a), oz = Math.sin(a);   // buttress roots: thin fins flaring out at the foot
+        for (const sd of [1, -1]) tri(d, [x + ox * .3 * s, y + 3.2 * s, z + oz * .3 * s], [x + ox * 2.2 * s, y - .1, z + oz * 2.2 * s], [x + ox * .3 * s, y - .1, z + oz * .3 * s], [-oz * sd, 0, ox * sd], mul(tc, .8), mul(tc, .7), mul(tc, .75)); }
+      const cx = x + lean[0] * H, cy = y + H, cz = z + lean[1] * H;
+      blob(d, cx, cy + .6 * s, cz, 3.2 * s, 2.4 * s, 3.1 * s, k * 3.7, mul(L[2], 1.05), dark, .32);   // a big billowing crown of clumps
+      for (let j = 0; j < 5; j++) { const a = rot + j * 1.26 + h3(k, j, 2) * .5, rr = (2.6 + h3(j, k, 3) * 1.2) * s;
+        blob(d, cx + Math.cos(a) * rr, cy + (h3(k, j, 5) - .3) * 1.6 * s, cz + Math.sin(a) * rr, (1.9 + h3(k, j, 7) * .8) * s, (1.5 + h3(k, j, 8) * .6) * s, (1.9 + h3(k, j, 9) * .8) * s, k * 3.7 + j * 5.3, L[j % 3], dark, .3); }
+      for (let j = 0; j < 7; j++) { const a = rot + j * .9 + h3(k, j, 4), rr = (1.8 + h3(j, k, 5) * 2.6) * s, vl = (4 + h3(k, j, 6) * 7) * s;   // lianas hanging from the crown
+        cylinder(d, cx + Math.cos(a) * rr, cy - vl - .2 * s, cz + Math.sin(a) * rr, .05 * s, .07 * s, vl + .6 * s, '#3b5f2a', [(h3(j, k, 9) - .5) * .06, 0], 3); }
+    } else if (kind === 'fern') {   // a low clump of big leaves (for the forest floor)
+      for (let j = 0; j < 7; j++) { const a = rot + j * .9, len = (1.6 + h3(k, j, 8) * 1.2) * s, tip = [x + Math.cos(a) * len, y + .5 * s, z + Math.sin(a) * len];
+        tri(d, [x, y + .1, z], [x + Math.cos(a + .25) * len * .55, y + .9 * s, z + Math.sin(a + .25) * len * .55], tip, [0, 1, 0], dark, L[1], L[2]);
+        tri(d, [x, y + .1, z], tip, [x + Math.cos(a - .25) * len * .55, y + .9 * s, z + Math.sin(a - .25) * len * .55], [0, 1, 0], dark, L[2], L[1]); }
     } else if (kind === 'poplar') {
       const H = (6 + h3(k, 75, 1) * 2) * s;
       cylinder(d, x, y, z, .35 * s, .2 * s, H * .5, trunk, lean);

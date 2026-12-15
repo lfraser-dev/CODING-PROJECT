@@ -346,7 +346,15 @@
     .wlbl span { font-size: 12px; letter-spacing: 0; text-transform: none; opacity: .8; font-family: Rubik, sans-serif; font-style: italic; }
     .verdict { text-align: center; margin: 4px auto 0; width: max-content; font-family: var(--marker); font-size: 22px; color: var(--gold); transform: rotate(-4deg); text-shadow: 0 2px 6px rgba(0,0,0,.6); }
     #err { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #111; color: #fff; font-size: 18px; padding: 30px; text-align: center; }
-  </style>
+      .tag3d.emo { font-size: 26px; padding: 2px 10px; background: rgba(255,255,255,.92) !important; color: #111; }
+    .tag3d.nem { box-shadow: 0 0 0 3px #ff2a2a, 0 0 14px #ff2a2a; }
+    .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+    .award { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto auto; column-gap: 8px; text-align: left; background: rgba(255,255,255,.07); border-radius: 10px; padding: 7px 10px; font-size: 13px; }
+    .award .aic { grid-row: 1 / 4; font-size: 26px; align-self: center; }
+    .award b { font-family: Bungee, Impact, sans-serif; font-weight: 400; font-size: 12px; letter-spacing: .5px; color: #ffd23a; }
+    .award em { font-style: normal; opacity: .75; font-size: 12px; }
+    @media (max-width: 600px) { .awards { grid-template-columns: 1fr; } }
+</style>
 </head>
 <body>
 <div id="lockscr" style="position:fixed;inset:0;z-index:2147483647;background:#0d1117;color:#c9d1d9;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif">
@@ -410,7 +418,7 @@
       </div>
       <details class="mcard how"><summary>The rules <span>(there are none*)</span></summary>
         <div class="help">
-          Drive <kbd>W A S D</kbd> or a gamepad · <kbd>Shift</kbd> drift · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>M</kbd> mirror · <kbd>H</kbd> horn<br>
+          Drive <kbd>W A S D</kbd> or a gamepad · <kbd>Shift</kbd> drift · <kbd>C</kbd> look back · <kbd>V</kbd> camera · <kbd>M</kbd> mirror · <kbd>H</kbd> horn · <kbd>1</kbd>-<kbd>6</kbd> emotes<br>
           Got a gun? Hold <kbd>Space</kbd> or right-click to lean out and aim (bullet time vs AI), click to fire, <kbd>F</kbd> quick shot. In the cockpit camera you aim first-person<br>
           Flipped? Steer left/right to rock it back over (5 seconds or you're out)<br>
           Build anywhere: <b>mouse</b> to aim, <kbd>R</kbd> / right-click / <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>W A S D</kbd> to move, scroll to zoom<br>
@@ -534,6 +542,7 @@
       <div class="verdict">FAIR AND SQUARE*</div>
       <h1 class="title" id="winName"></h1>
       <div id="winRows"></div>
+      <div id="winAwards"></div>
       <div class="row" style="margin-top:16px">
         <button class="big" id="againBtn">PLAY AGAIN</button>
         <button id="menuBtn">MENU</button>
@@ -544,7 +553,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-15-g';
+    window.BUILD = '2026-12-15-h';
     for (const f of ['gl', 'ads', 'track', 'nature', 'pieces', 'cars', 'carmodel', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '" onerror="(window.__loadFail = window.__loadFail || []).push(\'' + f + '\')"><\/script>');
   </script>

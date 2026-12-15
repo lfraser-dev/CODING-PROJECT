@@ -195,6 +195,7 @@ The **spinning tube** rocks its floor about 31 degrees each way. The tilt builds
 - **Rush Hour**: an elevated city motorway at dusk, and you're on the wrong side of it. On both long straights lorries, buses, vans and cars come straight at you in three lanes. Pick a gap
 - **Pirate Cove**: a pirate island. Along the beach road the kraken lurks offshore: its tentacles writhe in the water, then one rears up and slams across the road (bubbles warn you; it's solid while it's down). Over the headland and cliff top, down to the harbour and the pier, while the pirate ship in the bay runs out its guns and fires cannonballs at you, with a flash, a recoil and a cloud of smoke
 - **Moon Base**: racing on the Moon. Gravity is less than half of normal, so every crest throws you into a long floaty jump, and meteors keep slamming into the track. Earth hangs in the sky
+- **Jungle Temple**: deep in the jungle. Splash across the river, dodge giant spiked logs swinging across the road under stone arches, charge up the temple steps while a huge carved stone ball rolls down them at you, and cross two ancient stone bridges that crumble away into the gorge (the slabs shake and crack first: time it or fall)
 - **Turbine Ridge**: a windy ridge road through a wind farm, with six giant turbines sweeping across the road, two exposed stretches with strong gusts that shove you sideways and two jumps
 
 Every track has its own look: alpine peaks, lush waterfalls, snow with snowmen and ice crystals, a red-rock desert with cacti and mesas, castle banners, a farm with hay bales, sheep and barns, railway signals, neon, and wind turbines. Waterfalls pour off the islands. All water uses a proper water shader: rolling swell on open water, ripples, sky reflections that get stronger at a glancing angle, sun glitter, turquoise light through the wave crests and foam. Wherever a road goes underground it goes through a real mountain, with rock faces at both ends and lanterns inside. The verges have trees, bushes, flowers, grass tufts, rocks and lamp posts, and grass, vines or icicles hang over the islands' edges. The islands have rocky undersides hanging down into a sea of cloud, with floating rocks; distant islands with craggy undersides, dangling roots, cottages, windmills, lighthouses, castle towers, ruins and waterfalls; and flocks of birds overhead. Every track has three hovering grandstands on thrusters beside the road, full of fans who jump and wave their arms as you race past, plus bunting at the start. There are no barriers past the finish line, so finishers fly straight off the end.
@@ -228,3 +229,12 @@ Traps and guns are tuned with a headless simulator that plays hundreds of AI-onl
 ## Sound credits
 
 Recorded sounds from Pixabay (Pixabay Content License): car crash and car honk by Dragon Studio, car horn by Universfield, engine roaring by Dragon Studio, and "auto5" and "crash scene during Le Mans" by freesound_community. They were trimmed, made mono and the engine ones turned into seamless loops.
+
+## Party extras
+- **Emotes**: press 1 to 6 to pop an emoji over your car that everyone sees (😂 😡 👋 🔥 😱 🤡). The bots gloat when they wreck you
+- **Horn**: H, and everyone nearby hears it (each car has its own horn)
+- **Nemesis**: whoever wrecks you gets a red 😈 tag. Wreck them back for a revenge bonus
+- **Awards** at the end of a match: Demolition Expert, Professional Crash Dummy, Biggest Air, Speed Demon, Trigger Happy, Trap Master, Served Cold
+
+## Damage you can see
+Hits leave crumpled dents where you were hit, the windscreen cracks, white steam turns to black smoke and then fire, a wheel starts wobbling on its hub before it comes off, and bumpers, the bonnet, doors and mirrors fly off.

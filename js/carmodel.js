@@ -448,6 +448,40 @@ function wheelMeshes(rim, cap, popped) {
   W = { rubber: GL.upload(R), rim: GL.upload(G2) }; WHEEL_CACHE.set(key, W); return W;
 }
 // ---- a wheel: tyre with tread, sidewall, rim (in the garage style) and a brake caliper. Returns its hub (car space)
+// dents: crumpled, darker patches of paint where the car took its hits, each with a couple of creases across it
+const lighten = (hex, k) => { const n = parseInt((hex || '#888888').slice(1), 16); return '#' + [16, 8, 0].map(sh => Math.round(((n >> sh) & 255) + (255 - ((n >> sh) & 255)) * k).toString(16).padStart(2, '0')).join(''); };
+const darken = (hex, k) => { const n = parseInt((hex || '#888888').slice(1), 16); return '#' + [16, 8, 0].map(sh => Math.round(((n >> sh) & 255) * (1 - k)).toString(16).padStart(2, '0')).join(''); };
+function drawDents(car, M, base) {
+  if (!car.dents || !car.dents.length) return;
+  const paint = car.paint || car.color, [z0, z1] = zEnds(M);
+  const shades = [darken(paint, .42), darken(paint, .25), darken(paint, .58), lighten(paint, .22), darken(paint, .33)];
+  for (const d of car.dents) {
+    let rnd = (d.u * 9301 + d.v * 49297 + 7) % 1; const R = () => (rnd = (rnd * 9301 + .49297) % 1);
+    for (let k = 0; k < 7; k++) {   // a cluster of little bent facets, some in shadow and one or two catching the light
+      const a = R() * Math.PI * 2, rr = R() * .22 * d.s, w = (.1 + R() * .16) * d.s, h = (.06 + R() * .12) * d.s, col = shades[k % shades.length], tilt = (R() - .5) * .9;
+      if (d.side) {
+        const z = Math.max(z0 + .4, Math.min(z1 - .4, z0 + .5 + (z1 - z0 - 1) * d.u + Math.cos(a) * rr)), y = bodyTopC(M, z) - .24 - d.v * .22 + Math.sin(a) * rr * .6;
+        GL.draw('box', M4.chain(base, M4.T(d.side * (sideX(M, y, z) + .004 + k * .0015), y, z), M4.RX(tilt), M4.RY(d.side * (R() - .5) * .5), M4.S(.016, h, w)), col, 1, 0, 4);
+      } else {
+        const y = bodyTopC(M, d.end > 0 ? z1 - .3 : z0 + .3) - .26 + Math.sin(a) * rr * .5, x = (d.u - .5) * 1.0 + Math.cos(a) * rr, z = d.end > 0 ? frontZ(M, x, y) : rearZ(M, x, y);
+        GL.draw('box', M4.chain(base, M4.T(x, y, z + d.end * (.004 + k * .0015)), M4.RZ(tilt), M4.RX(d.end * (R() - .5) * .5), M4.S(w, h, .016)), col, 1, 0, 4);
+      }
+    }
+  }
+}
+// a cracked windscreen: a starburst of thin white lines lying on the glass
+function drawCracks(car, M, base) {
+  const C = M.cabin, za = C[C.length - 1][0], zb = C[C.length - 2][0], seed = (car.id || 0) * 7 + 3;
+  const on = (x, z) => [x, topY(M, x, z) + .012, z];
+  const c0 = on(((seed % 5) - 2) * .12, za + (zb - za) * .45), n = (car.hp < (car.maxHp || 100) * .3) ? 9 : 5;
+  for (let k = 0; k < n; k++) {
+    const a = k / n * Math.PI * 2 + seed, L = .22 + ((seed * (k + 3)) % 7) * .05;
+    const p1 = on(c0[0] + Math.cos(a) * L, Math.min(za - .05, Math.max(zb + .05, c0[2] + Math.sin(a) * L * .6)));
+    const dx = p1[0] - c0[0], dy = p1[1] - c0[1], dz = p1[2] - c0[2], len = Math.hypot(dx, dy, dz);
+    if (len < .05) continue;
+    GL.draw('box', M4.chain(base, M4.T((c0[0] + p1[0]) / 2, (c0[1] + p1[1]) / 2, (c0[2] + p1[2]) / 2), M4.RY(Math.atan2(dx, dz)), M4.RX(-Math.asin(dy / len)), M4.S(.012, .012, len)), '#eef4ff', .85, .25, 4, false);
+  }
+}
 function drawWheel(base, car, i, M) {
   const WH = car.wh || WHEELS, wh = WH[i], ax = wh[2] > 0 ? 0 : 1, sg = Math.sign(wh[0]);
   let r = M.r[ax]; const wide = M.w[ax], x = sg * M.track;
@@ -461,7 +495,9 @@ function drawWheel(base, car, i, M) {
   if (ks !== 1) { y = (y + GROUND_Y * (ks - 1)) / ks; wz /= ks; }
   y = Math.min(y, GROUND_Y + M.r[ax] + .035);
   const steer = wh[3] ? -car.steer * (.36 - .2 * Math.min(1, speedOf(car) / 40)) : 0;
-  const m = M4.chain(base, M4.T(x, y, wz), M4.RY(steer), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
+  // a wheel that's working loose wobbles on its hub, once a turn, before it comes off
+  const wob = car.looseW === i ? Math.sin(car.wspin[i]) * .13 * sg : 0;
+  const m = M4.chain(base, M4.T(x, y, wz), M4.RY(steer + wob * .4), M4.RZ(wob), M4.RX(car.wspin[i]), M4.RZ(Math.PI / 2));
   // the whole wheel is two baked meshes (rubber, and the shiny rim), made once per style: far fewer draw calls than piece by piece
   const rim = car.rim || 'std', cap = car.accent || car.paint || car.color, W = wheelMeshes(rim, cap, !!popped), U = M4.mul(m, M4.S(r, wide, r));
   GL.draw(W.rubber, U, '#ffffff');
@@ -523,6 +559,8 @@ function drawCar(car, world) {
     if (dmg & 4) for (let k = 0; k < 6; k++) { const za = M.bonnet + (M.front - .2 - M.bonnet) * k / 6, zb = M.bonnet + (M.front - .2 - M.bonnet) * (k + 1) / 6, z = (za + zb) / 2, y = topY(M, 0, z), w = sideX(M, y - .08, z) * 1.6;
       B(P(0, y + .006, z, w, .02, zb - za + .01), '#16181d', 0); if (k === 2) { B(P(0, y + .08, z, w * .4, .18, .5), '#5a606b'); B(P(0, y + .2, z + .1, .28, .05, .28), '#e2262f'); } }
     for (const [bit, sg] of [[8, 1], [16, -1]]) if (dmg & bit) { const z = carLook(style).door, y = bodyTopC(M, z) - .3; B(P(sg * (sideX(M, y, z) + .004), y, z, .02, .5, 1.2), '#16181d', 0); }
+    drawDents(car, M, base);
+    if (M.cabin && car.hp < (car.maxHp || 100) * .55) drawCracks(car, M, base);
   }
   const hubs = []; for (let i = 0; i < 4; i++) hubs.push(drawWheel(base, car, i, M));
   if (M.open) for (let i = 0; i < 4; i++) if (hubs[i]) { // open wheels: wishbones and a pushrod out to each hub
