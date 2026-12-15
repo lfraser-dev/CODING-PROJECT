@@ -358,7 +358,7 @@
 </div>
 <script>
 (function () {
-  var H = '2e78eff9710de440bd528990c87d701daf1620c23697473a4776c56f245bcf0b', el = document.getElementById('lockscr');
+  var H = 'd7b8988f8fd2edbd7c5a63ff60009a39f9cc9546f2ca1a5e8eafea8e2f2fa97b', el = document.getElementById('lockscr');
   function open() { el.remove(); document.documentElement.style.overflow = ''; }
   try { if (localStorage.getItem('rw-key') === H) return open(); } catch (e) {}
   document.documentElement.style.overflow = 'hidden';
@@ -544,7 +544,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-15-e';
+    window.BUILD = '2026-12-15-f';
     for (const f of ['gl', 'ads', 'track', 'nature', 'pieces', 'cars', 'carmodel', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '" onerror="(window.__loadFail = window.__loadFail || []).push(\'' + f + '\')"><\/script>');
   </script>
