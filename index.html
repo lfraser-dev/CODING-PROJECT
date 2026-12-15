@@ -349,6 +349,31 @@
   </style>
 </head>
 <body>
+<div id="lockscr" style="position:fixed;inset:0;z-index:2147483647;background:#0d1117;color:#c9d1d9;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif">
+  <form id="lockf" style="text-align:center">
+    <div style="font-size:15px;opacity:.6;margin-bottom:14px">Private</div>
+    <input id="lockp" type="password" autocomplete="off" placeholder="Password" style="padding:10px 14px;font-size:16px;border-radius:8px;border:1px solid #30363d;background:#161b22;color:#c9d1d9;outline:none;width:200px">
+    <div id="locke" style="height:20px;font-size:13px;color:#f85149;margin-top:8px"></div>
+  </form>
+</div>
+<script>
+(function () {
+  var H = '2e78eff9710de440bd528990c87d701daf1620c23697473a4776c56f245bcf0b', el = document.getElementById('lockscr');
+  function open() { el.remove(); document.documentElement.style.overflow = ''; }
+  try { if (localStorage.getItem('rw-key') === H) return open(); } catch (e) {}
+  document.documentElement.style.overflow = 'hidden';
+  document.getElementById('lockf').onsubmit = function (ev) {
+    ev.preventDefault();
+    var v = document.getElementById('lockp').value.trim().toLowerCase();
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)).then(function (b) {
+      var h = Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+      if (h === H) { try { localStorage.setItem('rw-key', H); } catch (e) {} open(); }
+      else { document.getElementById('locke').textContent = 'Nope'; document.getElementById('lockp').value = ''; }
+    });
+  };
+  setTimeout(function () { var i = document.getElementById('lockp'); i && i.focus(); }, 50);
+})();
+</script>
   <canvas id="game"></canvas>
   <canvas id="speedfx" style="position:fixed;inset:0;pointer-events:none;z-index:1"></canvas>
 
@@ -519,7 +544,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-15-d';
+    window.BUILD = '2026-12-15-e';
     for (const f of ['gl', 'ads', 'track', 'nature', 'pieces', 'cars', 'carmodel', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '" onerror="(window.__loadFail = window.__loadFail || []).push(\'' + f + '\')"><\/script>');
   </script>
