@@ -42,7 +42,7 @@ const Net = (() => {
   function mqttConnect(url, id, will) {
     return new Promise((resolve, reject) => {
       let done = false;
-      const cl = window.mqtt.connect(url, { clientId: 'rw_' + id, clean: true, keepalive: 15, connectTimeout: 7000, reconnectPeriod: 2000, protocolVersion: 4, will });
+      const cl = window.mqtt.connect(url, { clientId: 'rw_' + id, clean: true, keepalive: 40, connectTimeout: 7000, reconnectPeriod: 2000, protocolVersion: 4, will });
       const t = setTimeout(() => { if (!done) { done = true; try { cl.end(true); } catch (e) { /* ignore */ } reject(new Error('timeout')); } }, 8000);
       cl.once('connect', () => { if (done) return; done = true; clearTimeout(t); resolve(cl); });
       cl.on('error', e => { if (done) return; done = true; clearTimeout(t); try { cl.end(true); } catch (x) { /* ignore */ } reject(e); });
@@ -73,7 +73,7 @@ const Net = (() => {
         if (!o || o.from === id || o.r) return;   // (o.r: our own relay of someone else's message)
         if (topic === base + 'h') {
           via.set(o.from, cl);
-          if (o.m && o.m.t === 'bye') { known.delete(o.from); via.delete(o.from); H.onLeave && H.onLeave(o.from); return; }
+          if (o.m && o.m.t === 'bye') { known.delete(o.from); via.delete(o.from); H.onLeave && H.onLeave(o.from, !!o.m.drop); return; }   // drop: their connection died (they may well be back in a few seconds)
           known.add(o.from); H.onMsg(o.from, o.m);
         } else if (topic === base + 'st') {
           H.onMsg(o.from, o.m);
@@ -108,7 +108,7 @@ const Net = (() => {
   async function mqttJoin(code) {
     await loadScript('mqtt', MQTT_LIBS, () => window.mqtt && window.mqtt.connect);
     const id = 'c' + rid(), base = 'roadworks/v2/' + code + '/';
-    const will = { topic: base + 'h', payload: JSON.stringify({ from: id, m: { t: 'bye' } }), retain: false, qos: 1 };
+    const will = { topic: base + 'h', payload: JSON.stringify({ from: id, m: { t: 'bye', drop: 1 } }), retain: false, qos: 1 };
     // ask every server at once; use the one that has the room
     let reached = 0;
     const tries = BROKERS.map((url, i) => mqttConnect(url, id + i, will).then(async c => {
@@ -129,17 +129,26 @@ const Net = (() => {
     if (!cl) throw new Error(!reached ? "Couldn't reach the online server. Your network might be blocking it: try another wifi or a phone hotspot."
       : reached < BROKERS.length ? `Couldn't find room ${code}. Check the code, and that the host is on the room screen. If it's right, your network is blocking some of the game's servers: try another wifi or a phone hotspot.`
       : `No room with code ${code}. Check the code, and that the host is still on the room screen.`);
-    let hostGone = false;
+    let hostGone = false, goneT = 0, hostId = null;
+    const alive = () => { if (goneT) { clearTimeout(goneT); goneT = 0; } };
     cl.on('message', (topic, msg) => {
       const b = text(msg);
-      if (topic === base + 'room') { if (!b && !hostGone) { hostGone = true; H.onLeave && H.onLeave('host'); } return; }
+      if (topic === base + 'room') {
+        if (b) { alive(); try { hostId = JSON.parse(b).host || hostId; } catch (e) { /* ignore */ } return; }
+        // the room vanished: either the host left, or their wifi blipped. Give them 15 s to come back before giving up
+        if (!hostGone && !goneT) goneT = setTimeout(() => { goneT = 0; if (!hostGone) { hostGone = true; H.onLeave && H.onLeave('host'); } }, 15000);
+        return;
+      }
       let o; try { o = JSON.parse(b); } catch (e) { return; }
       if (!o || o.from === id) return;
+      if (hostId && o.from === hostId) alive();
       if (topic === base + 'all') { if (o.except === id) return; if (o.m && o.m.t === 'hostgone') { if (!hostGone) { hostGone = true; H.onLeave && H.onLeave('host'); } return; } H.onMsg('host', o.m); }
       else if (topic === base + 'c/' + id) H.onMsg('host', o.m);
       else if (topic === base + 'st') H.onMsg(o.from, o.m);
     });
     await sub(cl, base + 'all'); await sub(cl, base + 'c/' + id); await sub(cl, base + 'st');
+    cl.on('connect', () => H.onBack && H.onBack());   // (already connected, so this only fires when it reconnects after a blip: say hello again)
+    cl.on('offline', () => H.onDrop && H.onDrop()); cl.on('close', () => H.onDrop && H.onDrop());
     const pub = (topic, o, qos = 1) => { if (cl.connected) cl.publish(topic, JSON.stringify(o), { qos }); };
     T = {
       kind: 'mqtt', role: 'client', myId: id,

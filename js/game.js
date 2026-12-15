@@ -275,7 +275,7 @@ function apply(c) {
     case 'remove': G.world.removePieces(G.world.pieces.filter(p => c.ids.includes(p.id))); feed(`🚧 Nobody's finished in a while, so the road crew cleared ${c.ids.length} pieces`); return;
     case 'results': return goResults(c.fin);
     case 'win': return goWin(car);
-    case 'owner': if (car) { car.owner = c.owner; car.ai = null; setLocality(car); feed(`${dot(car.color)} ${esc(car.name)} left, a bot takes over`); } return;
+    case 'owner': if (car) { if (G.mode === 'client' && car.owner === G.myId && c.owner === 'ai') netWarn('📶 Your connection dropped: a bot is driving until you reconnect…'); if (c.owner === G.myId && G.mode === 'client') netWarn(''); car.owner = c.owner; car.ai = null; setLocality(car); feed(c.owner === 'ai' ? `${dot(car.color)} ${esc(car.name)} lost connection, a bot drives until they're back` : `${dot(car.color)} ${esc(car.name)} is back!`); } return;
   }
 }
 
@@ -1035,7 +1035,7 @@ function goWin(car) {
 }
 function toMenu() {
   if (G.mode !== 'solo') { Net.close(); G.mode = 'solo'; G.myId = 'me'; }
-  G.phase = 'menu';
+  G.phase = 'menu'; netWarn('');
   ['draft', 'results', 'win', 'placebar', 'tip', 'online', 'garage'].forEach(id => show(id, false));
   G.ts = 1;
   Weap.reset(); Rags.list = []; updateHud(); Shop.updateCoins();
@@ -1069,7 +1069,9 @@ async function joinRoom() {
   if (code.length !== 4) { onlineStatus('Type the 4-letter room code.', true); return; }
   onlineStatus('Joining…');
   try {
-    const id = await Net.join(code, { onMsg: clientOnMsg, onLeave: () => { if (G.mode === 'client') { toMenu(); feed('The host left the game.'); } } });
+    const id = await Net.join(code, { onMsg: clientOnMsg, onLeave: () => { if (G.mode === 'client') { toMenu(); feed('The host left the game.'); } },
+      onBack: () => { if (G.mode === 'client') { netWarn(''); Net.send({ t: 'hello', name: myName(), cos: Shop.cos(), build: window.BUILD, back: 1 }); } },
+      onDrop: () => { if (G.mode === 'client') netWarn('📶 Connection lost, reconnecting…'); } });
     G.mode = 'client'; G.myId = id; G.code = code; G.pings = []; G.clockOff = null;
     Net.send({ t: 'hello', name: myName(), cos: Shop.cos(), build: window.BUILD });
     const ping = () => { if (G.mode !== 'client') { clearInterval(piv); return; } Net.send({ t: 'ping', c: performance.now() }); };
@@ -1092,7 +1094,9 @@ function renderLobby(info) {
 }
 function hostOnMsg(from, m) {
   if (!m || typeof m !== 'object') return;
+  if (from !== G.myId) seen(from);
   if (m.t === 'hello') {
+    if (G.phase !== 'menu' && G.cars.some(c => c.owner === from || c.was === from)) return;   // someone coming back after a blip, not a newcomer
     if (m.build && window.BUILD && m.build !== window.BUILD) { Net.sendTo(from, { t: 'oldver', build: window.BUILD }); return; }
     if (G.phase !== 'menu' || G.readyWait) { Net.sendTo(from, { t: 'busy' }); return; }
     if (G.lobby.length >= 4) { Net.sendTo(from, { t: 'full' }); return; }
@@ -1118,10 +1122,24 @@ function hostOnMsg(from, m) {
     else if (c.c === 'tnt' || c.c === 'crumble') act(c);
   }
 }
-function hostOnLeave(id) {
-  if (G.phase === 'menu') { G.lobby = G.lobby.filter(p => p.id !== id); renderLobby(); Net.broadcast(lobbyMsg()); return; }
-  const car = G.cars.find(c => c.owner === id);
-  if (car) act({ c: 'owner', car: car.id, owner: 'ai' });
+// a player's connection died (drop) or they left. A drop is usually a wifi blip or a phone/tab going to sleep for a moment,
+// so a drop gets a few seconds' grace, and if they come back their car is handed straight back to them
+const dropT = new Map();
+function hostOnLeave(id, drop) {
+  clearTimeout(dropT.get(id)); dropT.delete(id);
+  const go = () => {
+    dropT.delete(id);
+    if (G.phase === 'menu') { G.lobby = G.lobby.filter(p => p.id !== id); renderLobby(); Net.broadcast(lobbyMsg()); return; }
+    const car = G.cars.find(c => c.owner === id);
+    if (car) { car.was = drop ? id : null; act({ c: 'owner', car: car.id, owner: 'ai' }); }
+  };
+  if (drop) dropT.set(id, setTimeout(go, G.phase === 'menu' ? 20000 : 10000)); else go();
+}
+function seen(id) {
+  if (dropT.has(id)) { clearTimeout(dropT.get(id)); dropT.delete(id); }
+  if (G.phase === 'menu' || G.mode !== 'host') return;
+  const car = G.cars.find(c => c.was === id && c.owner === 'ai');
+  if (car) { car.was = null; act({ c: 'owner', car: car.id, owner: id }); }
 }
 function clientOnMsg(from, m) {
   if (!m || typeof m !== 'object') return;
@@ -1132,8 +1150,26 @@ function clientOnMsg(from, m) {
   if (m.t === 'pong') { onPong(m); return; }
   if (m.t === 'start') { startMatch(m.cars, m.map, m.target, m.skill); Net.send({ t: 'ready' }); return; }   // the map's built: tell the host we're good to go
   if (m.t === 'cmd') { apply(m.cmd); return; }
+  if (m.t === 'own' && Array.isArray(m.o)) { syncOwners(m.o); return; }
   if (m.t === 'sts') onStates(m);
   if (m.t === 'w' && Array.isArray(m.e)) m.e.forEach(Weap.onEvent);
+}
+// the host's list of who drives which car: put right anything we missed
+function syncOwners(o) {
+  if (G.phase === 'menu') return;
+  G.cars.forEach((car, i) => {
+    if (!car || typeof o[i] !== 'string' || car.owner === o[i]) return;
+    const mine = o[i] === G.myId, wasMine = car.owner === G.myId;
+    car.owner = o[i]; car.ai = null; setLocality(car);
+    if (mine) { netWarn(''); feed(`${dot(car.color)} You're back in control!`); }
+    else if (wasMine) netWarn('📶 Your connection is struggling: a bot is driving until it settles…');
+  });
+}
+// a banner across the top while our own connection is in trouble
+function netWarn(txt) {
+  let el = $('netWarn');
+  if (!el) { el = document.createElement('div'); el.id = 'netWarn'; el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:10px;background:rgba(200,40,40,.9);color:#fff;font:700 15px Rubik,sans-serif;pointer-events:none;text-align:center;max-width:90vw'; document.body.appendChild(el); }
+  el.textContent = txt; el.style.display = txt ? 'block' : 'none';
 }
 // the garage was closed while in a room: tell the others what we're driving now
 function onCosChanged() {
@@ -1148,6 +1184,8 @@ function startOnline() {
     return p ? { name: p.name, color: COLORS[i], owner: p.id, ...cleanCos(p.cos) } : { name: names[i] + ' (AI)', color: COLORS[i], owner: 'ai', ...botCos() };
   });
   Net.broadcast({ t: 'start', cars: spec, map: G.mapIdx, target: G.target, skill: G.skill });
+  // every 2 s remind everyone who's driving which car: a message lost in a wifi blip can't leave someone stuck watching a bot drive their car
+  clearInterval(G.ownIv); G.ownIv = setInterval(() => { if (G.mode !== 'host') { clearInterval(G.ownIv); return; } if (G.phase === 'menu') return; Net.broadcast({ t: 'own', o: G.cars.map(c => c.owner) }); }, 2000);
   G.readyWait = new Set(G.lobby.filter(p => p.id !== G.myId).map(p => p.id));
   startMatch(spec, G.mapIdx, G.target, G.skill);
   // don't start the clock until everyone has finished building the map (or 25 s, so one very slow laptop can't hold everyone up for ever)
