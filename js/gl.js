@@ -75,10 +75,10 @@ function hexRGB(h) {
 }
 
 // material ids
-const MAT = { PLAIN: 0, ROAD: 1, GROUND: 2, SKY: 3, GLOSS: 4, CAR: 5, WATER: 6, SEA: 7 };
+const MAT = { PLAIN: 0, ROAD: 1, GROUND: 2, SKY: 3, GLOSS: 4, CAR: 5, WATER: 6, SEA: 7, GLASS: 8 };
 
 const GL = (() => {
-  let gl, prog, dprog, U = {}, DU = {}, canvas, shadowFB, shadowTex;
+  let gl, prog, dprog, pprog, PU = {}, U = {}, DU = {}, canvas, shadowFB, shadowTex;
   const SH = 2048;
   const queue = [], trans = [];
   const meshes = {};
@@ -177,6 +177,7 @@ const GL = (() => {
       vec3 hv = normalize(uLight - V); c += uSun*pow(max(dot(n,hv),0.), 120.)*.8*sh;
     }
     if(uMat==5){ // clear coat: a sharp sun glint, a soft sheen, metallic flake, and the world reflected with a horizon line
+      c *= mix(.48, 1., smoothstep(-.55, .4, n.y));   // the lower body falls into shade, so the car reads as a solid shape, not a flat cut-out
       vec3 hv = normalize(uLight - V); float nh = max(dot(n,hv),0.);
       c += uSun*(pow(nh, 220.)*1.6 + pow(nh, 22.)*.18)*sh;
       c += uSun*pow(nh, 6.)*smoothstep(.72, 1., vnoise(vW.xz*90. + vW.y*57.))*.12*sh;
@@ -184,6 +185,13 @@ const GL = (() => {
       vec3 env = r.y > 0. ? sky(r) : mix(vec3(.16,.18,.17), vec3(.55,.62,.7), smoothstep(-.35, 0., r.y));
       env = mix(env, vec3(.95), smoothstep(.012, 0., abs(r.y))*.35);   // a bright horizon line sliding over the curves
       c = mix(c, env, clamp(fr*.75 + .06, 0., 1.));
+    }
+    if(uMat==8){ // tinted car glass: dark, with the world reflected in it (a horizon line sliding over it) and a tight sun glint, never a white slab
+      vec3 hv = normalize(uLight - V); float nh = max(dot(n,hv),0.);
+      vec3 r = reflect(V,n); float fr = .08 + .92*pow(1.-max(dot(n,-V),0.), 4.);
+      vec3 env = r.y > 0. ? sky(r)*.75 : mix(vec3(.08,.09,.1), vec3(.35,.4,.46), smoothstep(-.4, 0., r.y));
+      env = mix(env, vec3(.9), smoothstep(.015, 0., abs(r.y))*.3);
+      c = mix(base*.35, env, clamp(fr*.7 + .12, 0., .85)) + uSun*pow(nh, 400.)*1.2*sh;
     }
     float wa = 1.;
     if(uMat==6 || uMat==7){ // water: rolling waves in several directions, fine ripples close up, the sky mirrored by Fresnel, sun glitter, drifting foam
@@ -268,6 +276,32 @@ const GL = (() => {
     o = vec4(mix(c, uSkyHor, f*.92), 1.);
   }`;
 
+  // ---- particles: soft camera-facing puffs (smoke, dust, steam, spray) and glowing additive flecks (fire, sparks, flashes)
+  const PTV = `#version 300 es
+  in vec3 aPos; uniform mat4 uVP; uniform vec3 uC, uR, uU; uniform vec3 uSz; out vec2 q; out vec3 vW;
+  void main(){ float cr = cos(uSz.z), sr = sin(uSz.z); vec2 p = vec2(aPos.x*cr - aPos.y*sr, aPos.x*sr + aPos.y*cr);
+    vec3 w = uC + uR*p.x*uSz.x*2. + uU*p.y*uSz.y*2.; q = aPos.xy*2.; vW = w; gl_Position = uVP*vec4(w, 1.); }`;
+  const PTF = `#version 300 es
+  precision highp float; in vec2 q; in vec3 vW; uniform vec4 uCol; uniform int uKind; uniform float uSeed, uFogN, uFogF, uLit;
+  uniform vec3 uCam, uSun, uSkyHor, uLightS; out vec4 o;
+  float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+  float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
+  void main(){
+    float r = length(q); if (r > 1.) discard;
+    float fog = smoothstep(uFogN, uFogF, length(vW - uCam));
+    if (uKind == 1) { // glow: a hot core fading out, added on top
+      float a = pow(1. - r, 2.4); vec3 c = uCol.rgb*(.8 + 1.1*pow(1. - r, 5.));
+      o = vec4(c*a*uCol.a*.75*(1. - fog), 1.); return; }
+    // a puff: lumpy round edges, lit from the sun's side, darker underneath
+    vec2 s = q*1.6 + uSeed*7.3;
+    float n = vn(s)*.6 + vn(s*2.3 + 3.)*.4;
+    float e = r + (n - .5)*.45;                                   // a wobbly edge
+    float a = exp(-e*e*3.5) * (1. - smoothstep(.75, 1., r)) * (.8 + .4*n) * uCol.a;
+    float lit = .72 + .38*clamp(dot(normalize(q + vec2(0., .001)), uLightS.xy)*.5 + .5 - r*.3, 0., 1.) + (n - .5)*.18;
+    vec3 c = uCol.rgb*mix(1., lit*(.75 + .35*uSun.r), uLit);
+    c = mix(c, uSkyHor, fog*.9);
+    o = vec4(c, a*(1. - fog*.6));
+  }`;
   const DVS = `#version 300 es
   in vec3 aPos; uniform mat4 uLVP, uM;
   void main(){ gl_Position = uLVP*uM*vec4(aPos,1.); }`;
@@ -367,24 +401,37 @@ const GL = (() => {
   }
 
   // quality levels, best first. The game steps down by itself when the frame rate drops (and ?lowfx starts at the bottom)
-  const QUAL = [{ dpr: 2, ms: 4, pcf: 2, post: true }, { dpr: 1.5, ms: 2, pcf: 2, post: true }, { dpr: 1.25, ms: 0, pcf: 1, post: true }, { dpr: 1, ms: 0, pcf: 1, post: false }];
-  let Q = /lowfx/.test(location.search) ? 3 : 0;
+  // quality levels, best first. dpr: resolution scale; ms: anti-aliasing samples; pcf: shadow softness; post: glow/colour pass;
+  // shEvery: redraw the shadows every n frames; tiny: how far (in object sizes) small things are drawn; mirror: far limit for the mirror
+  const QUAL = [
+    { dpr: 2, ms: 4, pcf: 2, post: true, shEvery: 1, tiny: 600, mirror: 500, puffs: 900 },
+    { dpr: 1.5, ms: 2, pcf: 2, post: true, shEvery: 1, tiny: 500, mirror: 380, puffs: 700 },
+    { dpr: 1.25, ms: 0, pcf: 1, post: true, shEvery: 1, tiny: 420, mirror: 300, puffs: 500 },
+    { dpr: 1, ms: 0, pcf: 1, post: false, shEvery: 2, tiny: 340, mirror: 220, puffs: 350 },
+    { dpr: .85, ms: 0, pcf: 0, post: false, shEvery: 2, tiny: 260, mirror: 0, puffs: 250 },
+    { dpr: .7, ms: 0, pcf: 0, post: false, shEvery: 3, tiny: 200, mirror: 0, puffs: 160 }];
+  // start sensibly: phones, tablets and small laptops start lower; the game then tunes itself every second
+  const weak = /Android|iPhone|iPad|Mobile|CrOS/.test(navigator.userAgent) || (navigator.hardwareConcurrency || 4) <= 4;
+  let Q = /lowfx/.test(location.search) ? 4 : /hq/.test(location.search) ? 0 : weak ? 3 : 1;
   const perf = { acc: 0, n: 0, slow: 0, good: 0, lastDown: -1e9, ups: 0 };
   function setQuality(q) { q = Math.max(0, Math.min(QUAL.length - 1, q)); if (q === Q) return; Q = q; P.w = 0; P.on = false; if (!QUAL[Q].post) P.on = false; console.log('quality', Q); }
   // the game reports each frame's real duration; every 2 seconds we decide whether to step down (or, carefully, back up)
   function frameTime(dt, now) {
     if (/hq/.test(location.search)) return;   // pinned to full quality (for screenshots)
+    if (dt > .25) return;   // (a stall from switching tabs or loading a map isn't the game being slow)
     perf.acc += dt; perf.n++;
-    if (perf.acc < 2) return;
+    if (perf.acc < 1) return;
     const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
-    if (avg > 1 / 45) { perf.good = 0; if (++perf.slow >= 1 && Q < QUAL.length - 1) { setQuality(Q + 1); perf.lastDown = now; perf.slow = 0; } }
-    else if (avg < 1 / 57) { perf.slow = 0; if (++perf.good >= 8 && Q > 0 && now - perf.lastDown > 40 && perf.ups < 2) { setQuality(Q - 1); perf.ups++; perf.good = 0; } }
+    if (avg > 1 / 50) { perf.good = 0; if (Q < QUAL.length - 1) { setQuality(Q + (avg > 1 / 30 && Q < QUAL.length - 2 ? 2 : 1)); perf.lastDown = now; } }
+    else if (avg < 1 / 58) { if (++perf.good >= 10 && Q > 0 && now - perf.lastDown > 30 && perf.ups < 3) { setQuality(Q - 1); perf.ups++; perf.good = 0; } }
     else { perf.slow = 0; perf.good = 0; }
   }
   // post-processing state: the scene goes into a multisampled (and, where supported, high-range) buffer first
   const P = { on: false, w: 0, h: 0 };
   let sprog, SU = {}, quadMesh, atlas = null;
-  const sprites = [], blobs = [];
+  const sprites = [], blobs = [], puffs = [];
+  // a particle: centre, size (w, h), colour, alpha, kind 0 = soft puff (sorted, alpha-blended), 1 = glow (added), rotation, seed
+  function puff(x, y, z, w, h, col, a, kind = 0, rot = 0, seed = 0) { if (puffs.length < QUAL[Q].puffs) puffs.push([x, y, z, w, h, col, a, kind, rot, seed]); }
   function makeTex(w, h, fmt, type, intFmt) {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, intFmt, w, h, 0, fmt, type, null);
@@ -469,7 +516,8 @@ const GL = (() => {
     gl = cv.getContext('webgl2', { antialias: !!/lowfx/.test(location.search) });
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
     prog = program(VS, FS); dprog = program(DVS, DFS);
-    sprog = program(SVS, SFS);
+    sprog = program(SVS, SFS); pprog = program(PTV, PTF);
+    ['uVP', 'uC', 'uR', 'uU', 'uSz', 'uCol', 'uKind', 'uSeed', 'uFogN', 'uFogF', 'uLit', 'uCam', 'uSun', 'uSkyHor', 'uLightS'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
     ['uVP', 'uM', 'uUV', 'uTex', 'uMode', 'uAlpha', 'uFogN', 'uFogF', 'uLight', 'uSun', 'uCam', 'uSkyHor'].forEach(n => SU[n] = gl.getUniformLocation(sprog, n));
     quadMesh = upload({ p: [-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0], n: Array(18).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), c: Array(18).fill(1) });
     ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf','uTime','uWave','uTimeV'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
@@ -496,7 +544,7 @@ const GL = (() => {
 
   let frame = null;
   // focus = point the shadow map is centred on, radius = how much ground it covers
-  function begin(vp, cam, opts) { freeNow(); frame = { vp, cam, ...opts }; queue.length = 0; trans.length = 0; sprites.length = 0; blobs.length = 0; }
+  function begin(vp, cam, opts) { freeNow(); frame = { vp, cam, ...opts }; queue.length = 0; trans.length = 0; sprites.length = 0; blobs.length = 0; puffs.length = 0; }
 
   function draw(name, m, col, alpha = 1, emis = 0, mat = 0, cast = true) {
     const mesh = typeof name === 'string' ? meshes[name] : name;
@@ -515,9 +563,10 @@ const GL = (() => {
       r(m[3] + m[1], m[7] + m[5], m[11] + m[9], m[15] + m[13]), r(m[3] - m[1], m[7] - m[5], m[11] - m[9], m[15] - m[13]),
       r(m[3] + m[2], m[7] + m[6], m[11] + m[10], m[15] + m[14]), r(m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14])];
   }
-  function visible(it, pl, cam, far) {
+  function visible(it, pl, cam, far, tiny) {
     const x = it[7], y = it[8], z = it[9], r = it[10];
-    if (far && cam) { const dx = x - cam[0], dy = y - cam[1], dz = z - cam[2]; if (dx * dx + dy * dy + dz * dz > (far + r) * (far + r)) return false; }
+    if (far && cam) { const dx = x - cam[0], dy = y - cam[1], dz = z - cam[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > (far + r) * (far + r)) return false;
+      if (tiny && r < 4 && d2 > r * r * tiny * tiny) return false; }   // small things far away are only a pixel or two: skip them
     for (let k = 0; k < 6; k++) { const p = pl[k]; if (p[0] * x + p[1] * y + p[2] * z + p[3] < -r) return false; }
     return true;
   }
@@ -526,6 +575,8 @@ const GL = (() => {
     const f = frame; culled = 0;
     // shadow pass
     const L = LIGHT, R = f.radius, fc = f.focus;
+    shN++;
+    if (lightVP && QUAL[Q].shEvery > 1 && shN % QUAL[Q].shEvery) { /* reuse last frame's shadows */ } else {
     const eye = [fc[0] + L[0] * 300, fc[1] + L[1] * 300, fc[2] + L[2] * 300];
     lightVP = M4.mul(M4.ortho(-R, R, -R, R, 50, 700), M4.lookAt(eye, fc, [0, 1, 0]));
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFB);
@@ -536,9 +587,11 @@ const GL = (() => {
     gl.disable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
     gl.disable(gl.CULL_FACE);
     const lp = planes(lightVP);
-    for (const it of queue) if (it[6] && visible(it, lp)) { gl.uniformMatrix4fv(DU.uM, false, it[1]); gl.bindVertexArray(it[0].vao); gl.drawArrays(gl.TRIANGLES, 0, it[0].count); }
+    const tinyS = QUAL[Q].tiny * .6;
+    for (const it of queue) if (it[6] && visible(it, lp, f.cam, 1e9, tinyS)) { gl.uniformMatrix4fv(DU.uM, false, it[1]); gl.bindVertexArray(it[0].vao); gl.drawArrays(gl.TRIANGLES, 0, it[0].count); }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
 
     // main pass, then any extra views (the mirror): into the off-screen buffer when post-processing is on
     if (!P.fail && QUAL[Q].post && (P.w !== canvas.width || P.h !== canvas.height || !P.on)) setupPost(canvas.width, canvas.height);
@@ -546,7 +599,7 @@ const GL = (() => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, P.on ? P.ms : null);
     gl.useProgram(prog);
     scene(f.vp, f.cam, [0, 0, canvas.width, canvas.height], false);
-    for (const v of f.views || []) {
+    for (const v of QUAL[Q].mirror ? f.views || [] : []) {
       const r = [v.rect[0] * canvas.width, v.rect[1] * canvas.height, v.rect[2] * canvas.width, v.rect[3] * canvas.height].map(Math.round);
       scene(v.vp, v.cam, r, true, v.flip);
     }
@@ -565,6 +618,7 @@ const GL = (() => {
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(prog);
   }
+  let shN = 0;
   function scene(vp, cam, rect, scissor, flip) {
     const f = frame, L = LIGHT;
     gl.viewport(...rect);
@@ -583,17 +637,41 @@ const GL = (() => {
     rawDraw(skyMesh, M4.TRS(cam[0], cam[1], cam[2], 0, 1500, 1500, 1500), [1,1,1], 1, 0, MAT.SKY);
     gl.enable(gl.CULL_FACE); gl.depthMask(true);
     gl.disable(gl.BLEND);
-    const pl = planes(vp), far = f.fogF * 1.05;
-    for (const it of queue) if (visible(it, pl, cam, far)) rawDraw(...it); else culled++;
+    const pl = planes(vp), far = scissor ? Math.min(f.fogF * 1.05, QUAL[Q].mirror) : f.fogF * 1.05, tiny = QUAL[Q].tiny * (scissor ? .5 : 1);   // (the mirror is small: it needs far less)
+    for (const it of queue) if (visible(it, pl, cam, far, tiny)) rawDraw(...it); else culled++;
     drawSprites(vp, cam, sprites, 0);
     gl.enable(gl.BLEND); gl.depthMask(false);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4); drawSprites(vp, cam, blobs, 1); gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindVertexArray(null);
     trans.sort((a, b) => dist2(b[1], cam) - dist2(a[1], cam));
-    for (const it of trans) if (visible(it, pl, cam, far)) rawDraw(...it);
+    for (const it of trans) if (visible(it, pl, cam, far, tiny)) rawDraw(...it);
+    if (!scissor) drawPuffs(vp, cam);
     gl.depthMask(true);
     if (flip) gl.frontFace(gl.CCW);
     if (scissor) gl.disable(gl.SCISSOR_TEST);
+  }
+  function drawPuffs(vp, cam) {
+    if (!puffs.length) return;
+    const f = frame, look = f.look || [cam[0], cam[1], cam[2] + 1];
+    let fx = look[0] - cam[0], fy = look[1] - cam[1], fz = look[2] - cam[2]; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+    let rx = fz, rz = -fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;            // right = forward x up
+    const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;                                // up = right x forward
+    // which way the sun is, on screen: puffs are lit on that side
+    const L = LIGHT, ls = [L[0] * rx + L[2] * rz, L[0] * ux + L[1] * uy + L[2] * uz]; const ll = Math.hypot(ls[0], ls[1]) || 1;
+    gl.useProgram(pprog);
+    gl.uniformMatrix4fv(PU.uVP, false, vp); gl.uniform3f(PU.uCam, ...cam); gl.uniform3f(PU.uSun, ...f.sun); gl.uniform3f(PU.uSkyHor, ...f.skyHor);
+    gl.uniform3f(PU.uLightS, ls[0] / ll, ls[1] / ll, 0); gl.uniform1f(PU.uFogN, f.fogN); gl.uniform1f(PU.uFogF, f.fogF);
+    gl.uniform3f(PU.uR, rx, 0, rz); gl.uniform3f(PU.uU, ux, uy, uz);
+    gl.bindVertexArray(quadMesh.vao); gl.disable(gl.CULL_FACE);
+    const soft = puffs.filter(p => !p[7]).sort((a, b) => ((b[0] - cam[0]) ** 2 + (b[1] - cam[1]) ** 2 + (b[2] - cam[2]) ** 2) - ((a[0] - cam[0]) ** 2 + (a[1] - cam[1]) ** 2 + (a[2] - cam[2]) ** 2));
+    const one = p => { const c = typeof p[5] === 'string' ? hexRGB(p[5]) : p[5];
+      gl.uniform3f(PU.uC, p[0], p[1], p[2]); gl.uniform3f(PU.uSz, p[3], p[4], p[8]); gl.uniform4f(PU.uCol, c[0], c[1], c[2], p[6]); gl.uniform1i(PU.uKind, p[7]); gl.uniform1f(PU.uSeed, p[9]); gl.drawArrays(gl.TRIANGLES, 0, 6); };
+    gl.uniform1f(PU.uLit, 1); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    for (const p of soft) one(p);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    for (const p of puffs) if (p[7]) one(p);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.CULL_FACE); gl.useProgram(prog);
   }
   function dist2(m, c) { const x = m[12] - c[0], y = m[13] - c[1], z = m[14] - c[2]; return x*x + y*y + z*z; }
   function rawDraw(mesh, m, col, alpha, emis, mat) {
@@ -657,5 +735,5 @@ const GL = (() => {
   const toFree = [];
   function free(m) { if (m && m.vao) toFree.push(m); }   // (done after the next frame, in case it's still queued to draw)
   function freeNow() { for (const m of toFree.splice(0)) { if (!m.vao) continue; gl.deleteVertexArray(m.vao); m.bufs.forEach(b => gl.deleteBuffer(b)); m.vao = null; m.count = 0; } }
-  return { init, resize, begin, draw, end, upload, free, addPrim, loft, prims, MAT, LIGHT, sprite, setAtlas, frameTime, setQuality, get quality() { return Q; }, get culled() { return culled; }, get post() { return P.on; }, get canvas() { return canvas; } };
+  return { init, resize, begin, draw, end, upload, free, addPrim, loft, prims, MAT, LIGHT, sprite, puff, setAtlas, frameTime, setQuality, get quality() { return Q; }, get culled() { return culled; }, get post() { return P.on; }, get canvas() { return canvas; } };
 })();

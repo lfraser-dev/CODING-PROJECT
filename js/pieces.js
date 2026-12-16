@@ -2860,7 +2860,9 @@ class World {
       }
     }
     for (let k = 0; k < (this.krakens || []).length; k++) { // the kraken: a huge tentacle that rears out of the sea, curls and writhes, then slams across the road
-      const kr = this.krakens[k], K = this.track.krakenAt(k, t), sd = kr.side, E = kr.E, base = sd * (E + 9), N2 = 22, ph = this.track.krakens[k].ph;
+      const kr = this.krakens[k], K = this.track.krakenAt(k, t), sd = kr.side, E = kr.E, base = sd * (E + 9), ph = this.track.krakens[k].ph;
+      const ey = (G.cam && G.cam.eye) || [kr.x, 0, kr.z], kd = Math.hypot(kr.x - ey[0], kr.z - ey[2]); if (kd > 330) continue;
+      const N2 = kd > 140 || GL.quality >= 3 ? 12 : 22;   // fewer joints when it's far off (or the machine is slow)
       const tube = (pts, col, under) => { let prev = null, pr = 0;   // a smooth tapering tube through the points: joints and segments, pale suckers underneath
         for (const [P2, r] of pts) { GL.draw('sphere', M4.TRS(P2[0], P2[1], P2[2], 0, r * 2, r * 2, r * 2), col, 1, .04, GL.MAT.GLOSS);
           if (prev) { const d2 = v3.sub(P2, prev), L2 = v3.len(d2), m2 = v3.mul(v3.add(P2, prev), .5), r2 = (r + pr) / 2, R = M4.chain(M4.T(...m2), M4.RY(Math.atan2(d2[0], d2[2])), M4.RX(-Math.atan2(d2[1], Math.hypot(d2[0], d2[2]))), M4.RX(Math.PI / 2));
@@ -3038,6 +3040,7 @@ class World {
     for (const gs of this.gusts || []) {
       const T2 = this.track, S2 = T2.S;
       for (const sk of gs.socks) { // windsocks: a striped cone streaming out the way the wind blows, limp when it drops
+        { const ey = (G.cam && G.cam.eye) || [sk.x, 0, sk.z]; if ((sk.x - ey[0]) ** 2 + (sk.z - ey[2]) ** 2 > 160 * 160) continue; }
         const g = T2.gustAt(sk.s, t), dir = Math.sign(g) || 1, lift = Math.abs(g), yaw = Math.atan2(sk.nx * dir, sk.nz * dir);
         const M = M4.chain(M4.T(sk.x, sk.y, sk.z), M4.RY(yaw), M4.RX(Math.PI / 2 - .25 - lift * 1.1 + Math.sin(t * 9 + sk.s) * .06 * lift));
         for (let j = 0; j < 4; j++) GL.draw('cyl', M4.mul(M, M4.TRS(0, .45 + j * .55, 0, 0, .9 - j * .14, .56, .9 - j * .14)), j % 2 ? '#ffffff' : '#ff6a1f', 1, 0, 0, false);
@@ -3087,7 +3090,7 @@ class World {
         GL.draw('cone', M4.mul(W, M4.chain(M4.T(x, -2.4 - fl * .9, z), M4.RX(Math.PI), M4.S(1, 1.9 * fl, 1))), '#ffb347', .85, 1, 0, false);
         GL.draw('cone', M4.mul(W, M4.chain(M4.T(x, -2.4 - fl * .55, z), M4.RX(Math.PI), M4.S(.55, 1.1 * fl, .55))), '#e8f6ff', .95, 1, 0, false);
       }
-      const dx = sd.x - eye[0], dz = sd.z - eye[2]; if (dx * dx + dz * dz > 170 * 170) continue;
+      const dx = sd.x - eye[0], dz = sd.z - eye[2], fanR = GL.quality >= 3 ? 110 : 170; if (dx * dx + dz * dz > fanR * fanR) continue;
       let near = 1e9; for (const c of G.cars) if (c.alive) near = Math.min(near, Math.hypot(c.pos[0] - sd.x, c.pos[2] - sd.z));
       const hype = .3 + .7 * Math.max(0, Math.min(1, 1 - (near - 15) / 50));
       for (let r = 0; r < 4; r++) for (let k = 0; k < 11; k++) {

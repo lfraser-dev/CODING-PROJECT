@@ -1196,7 +1196,7 @@ function renderLobby(info) {
     const c = p ? cleanCos(p.cos) : null;
     return `<div class="lp">${dot(COLORS[i])} ${p ? esc(p.name) + (p.id === G.myId ? ' (you)' : '') + ` <span>· ${CAR_STYLES[c.style]} ${HATS[c.hat].icon}</span>` : '<span>AI driver</span>'}</div>`;
   }).join('');
-  $('lobbyInfo').textContent = `${TRACKS[map].name} · first to ${tgt}`;
+  $('lobbyInfo').textContent = `${(TRACKS[map] || TRACKS[0]).name} · first to ${tgt}`;
 }
 function hostOnMsg(from, m) {
   if (!m || typeof m !== 'object') return;
@@ -1308,20 +1308,35 @@ function startOnline() {
 
 // ---------------- effects ----------------
 function boom(x, y, z, col, n) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, s = 4 + Math.random() * 16;
-    G.particles.push({ x, y, z, vx: Math.cos(a) * s, vy: 4 + Math.random() * 16, vz: Math.sin(a) * s,
-      life: .6 + Math.random() * .9, max: 1.5, col: Math.random() < .45 ? col : (Math.random() < .5 ? '#ffb02a' : '#33363d'), s: .3 + Math.random() * .7, emis: .4 });
-  }
-  for (let i = 0; i < 10; i++) G.particles.push({ x, y, z, vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 3, vz: (Math.random() - .5) * 5, life: 1.4, max: 1.4, col: '#555a63', s: 1.5, g: -1, grow: 3 });
+  // a proper explosion: a bright flash, a rolling fireball that cools into a dark smoke column, sparks, and chunks of the car
+  G.particles.push({ x, y: y + .5, z, vx: 0, vy: 0, vz: 0, life: .18, max: .18, col: '#fff2c0', s: 4.5, g: 0, emis: 1 });
+  for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28, r = Math.random() * 1.6;
+    G.particles.push({ x: x + Math.cos(a) * r, y: y + .4 + Math.random(), z: z + Math.sin(a) * r, vx: Math.cos(a) * 3, vy: 2 + Math.random() * 4, vz: Math.sin(a) * 3, life: .45 + Math.random() * .4, max: .85, col: i % 3 ? '#ff7a1a' : '#ffc24a', s: 2 + Math.random() * 1.4, g: -3, emis: 1 }); }
+  for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, sp = 1 + Math.random() * 3;
+    G.particles.push({ x: x + (Math.random() - .5) * 2, y: y + .5 + Math.random(), z: z + (Math.random() - .5) * 2, vx: Math.cos(a) * sp, vy: 2.5 + Math.random() * 3.5, vz: Math.sin(a) * sp, life: 1.6 + Math.random() * 1.4, max: 3, col: i % 2 ? '#2a2b2f' : '#3d3f45', s: 1.6 + Math.random() * .9, g: -.6, grow: 2.4, a: .9 }); }
+  for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, sp = 10 + Math.random() * 18;
+    G.particles.push({ x, y: y + .6, z, vx: Math.cos(a) * sp, vy: 4 + Math.random() * 12, vz: Math.sin(a) * sp, life: .4 + Math.random() * .5, max: .9, col: '#ffd27a', s: .14 + Math.random() * .1, emis: 1 }); }
+  for (let i = 0; i < n * .6; i++) { const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 14;   // chunks: body colour and black bits
+    G.particles.push({ x, y, z, vx: Math.cos(a) * sp, vy: 4 + Math.random() * 14, vz: Math.sin(a) * sp, life: .8 + Math.random() * 1, max: 1.8, col: Math.random() < .6 ? col : '#25272c', s: .25 + Math.random() * .5, emis: 0 }); }
 }
 function puff(x, y, z) {
-  for (let i = 0; i < 10; i++) G.particles.push({ x, y, z, vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 3, vz: (Math.random() - .5) * 5, life: .6, max: .6, col: '#e6e6e6', s: .8, g: -2, grow: 2 });
+  for (let i = 0; i < 10; i++) G.particles.push({ x, y, z, vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 3, vz: (Math.random() - .5) * 5, life: .8, max: .8, col: '#eef0f2', s: .8, g: -2, grow: 2.4, a: .6 });
 }
 function updateParticles(dt) {
   for (const p of G.particles) { p.vy -= (p.g ?? 25) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt; if (p.grow) p.s += p.grow * dt; }
   G.particles = G.particles.filter(p => p.life > 0);
   if (G.particles.length > 600) G.particles.splice(0, G.particles.length - 600);
+}
+
+// the garage showroom: a dark studio dome round the car, a glossy turntable with a glowing rim, and soft spotlights
+function drawShowroom(c) {
+  const x = c.x, y = c.y - (c.rideH || .45) - .02, z = c.z, t = G.clock, sc = carScale(c.style || 0) * (MODELS[c.style || 0].wz ? 1.25 : 1);
+  GL.draw('sphere', M4.TRS(x, y + 3, z, t * .02, -34 * sc, 22 * sc, 34 * sc), '#0a0d15', 1, .35, 0, false);   // the dome (inside out)
+  GL.draw('cyl', M4.TRS(x, y - .05, z, 0, 70 * sc, .1, 70 * sc), '#0b0e15', 1, .05, GL.MAT.GLOSS, false);    // the studio floor
+  GL.draw('cyl', M4.TRS(x, y, z, t * .3, 7.6 * sc, .14, 7.6 * sc), '#1f2533', 1, 0, GL.MAT.GLOSS);           // the turntable
+  GL.draw('cyl', M4.TRS(x, y - .02, z, 0, 7.9 * sc, .1, 7.9 * sc), '#2f8cff', 1, 1, 0, false);              // a thin glowing rim
+  for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2 + t * .3; GL.draw('box', M4.TRS(x + Math.cos(a) * 3.55 * sc, y + .075, z + Math.sin(a) * 3.55 * sc, -a, .35 * sc, .01, .05), '#3a4256', 1, .2, 0, false); }
+  for (let k = 0; k < 2; k++) { const a = k * 3.14 + .9; GL.draw('cone', M4.TRS(x + Math.cos(a) * 6 * sc, y + 10 * sc, z + Math.sin(a) * 6 * sc, 0, 6 * sc, 10 * sc, 6 * sc), '#9fc4ff', .04, 1, 0, false); }   // spotlight beams
 }
 
 // ---------------- camera ----------------
@@ -1330,9 +1345,17 @@ function updateCamera(dt, aspect) {
   const T = G.world.track, cx = T.w * CELL / 2, cz = T.h * CELL / 2, midY = T.midY;
   let want, focus, radius;
   if (G.phase === 'garage' && G.preview) {
-    const c = G.preview, a = G.clock * .22, R = 9.5 * carScale(c.style || 0) * (MODELS[c.style || 0].wz ? 1.3 : 1), rx = Math.cos(a), rz = -Math.sin(a), off = innerWidth > 700 ? 3.4 : 0;
-    want = { eye: [c.x + Math.sin(a) * R, c.y + 3.4, c.z + Math.cos(a) * R], look: [c.x - rx * off, c.y + .9, c.z - rz * off], fov: 45 };
+    // the showroom: a low, slow orbit close in, the car framed to the right of the garage panel
+    const c = G.preview, a = G.clock * .2, R = 7.6 * carScale(c.style || 0) * (MODELS[c.style || 0].wz ? 1.3 : 1), rx = Math.cos(a), rz = -Math.sin(a), off = innerWidth > 700 ? 1.5 * R / 7.6 : 0;
+    want = { eye: [c.x + Math.sin(a) * R, c.y + 1.9 + Math.sin(G.clock * .13) * .4, c.z + Math.cos(a) * R], look: [c.x - rx * off, c.y + .55, c.z - rz * off], fov: 42 };
     focus = [c.x, c.y, c.z]; radius = 30;
+  } else if (G.phase === 'menu' && !G.watch) {
+    // the menu: a slow, low cinematic flight along the track itself, weaving side to side, looking down the road ahead
+    const L = T.L || T.S[T.S.length - 1].s, s = (G.clock * 16) % Math.max(1, L - 60) + 20, p = T.sampleAt(s), q = T.sampleAt(s + 46), q2 = T.sampleAt(s + 90);
+    const sw = Math.sin(G.clock * .23) * (p.E + 10), h = 11 + Math.sin(G.clock * .17) * 6;
+    want = { eye: [p.x + p.tz * sw, p.y + h, p.z - p.tx * sw], look: [(q.x + q2.x) / 2, (q.y + q2.y) / 2 + 1, (q.z + q2.z) / 2], fov: 58 };
+    if (G.menuT !== T) { G.menuT = T; G.cam.eye = want.eye.slice(); G.cam.look = want.look.slice(); }   // a new map: cut straight to it
+    focus = [p.x, p.y, p.z]; radius = 90;
   } else if (G.phase === 'menu' || G.phase === 'win' || G.phase === 'draft' || G.phase === 'results') {
     const a = G.clock * .05, R = Math.max(T.w, T.h) * CELL * .62;
     want = { eye: [cx + Math.sin(a) * R, midY + R * .62, cz + Math.cos(a) * R], look: [cx, midY - 10, cz], fov: 50 };
@@ -1546,7 +1569,7 @@ function render(dt) {
   drawSpeedLines(dt);
   const racing = G.phase === 'race' || G.phase === 'countdown';
   const views = [];
-  const me = human(), showMirror = racing && G.mirror && me && me.alive && G.follow === me && !G.lookBack;
+  const me = human(), showMirror = racing && G.mirror && me && me.alive && G.follow === me && !G.lookBack && GL.quality < 4;   // (the mirror costs a second render: it goes on slow machines)
   if (showMirror) {
     const fw = qrot(me.q, [0, 0, 1]), e = [me.pos[0] + fw[0] * .4, me.pos[1] + 1.9, me.pos[2] + fw[2] * .4];
     const look = [me.pos[0] - fw[0] * 30, me.pos[1] + .8, me.pos[2] - fw[2] * 30];
@@ -1555,7 +1578,7 @@ function render(dt) {
   }
   show('mirror', showMirror); document.body.classList.toggle('mirror', showMirror);
   const th = G.world.track.theme;
-  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, night: th.night || 0, views });
+  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, night: th.night || 0, views, look: G.cam.look });
   const sp = racing && G.follow ? speedOf(G.follow) : 0;
   const sl = $('speedlines'); sl.style.opacity = (Math.max(0, Math.min(.85, (sp - 30) / 18)) * (G.fpMode ? .3 : 1)).toFixed(2);   // much lighter in first person sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
   const t = racing || G.phase === 'results' ? G.hz : G.clock;
@@ -1563,10 +1586,21 @@ function render(dt) {
   if (G.phase === 'place') drawPlacement(t);
   if (racing || G.phase === 'results') { for (const c of G.cars) drawCar(c, G.world); drawSkids(); Weap.draw(); drawRags(); }
   if (racing && G.fpMode === 'gun' && G.follow && !G.fpZoom) drawViewmodel(G.follow, G.eye, G.cam.look);   // the sniper looks through its scope instead
-  if (G.phase === 'garage' && G.preview) { const c = G.preview; c.steer = Math.sin(G.clock * .9) * .6; updateWobble(c, dt); drawCar(c, G.world); }
+  if (G.phase === 'garage' && G.preview) { const c = G.preview; c.steer = Math.sin(G.clock * .9) * .6; updateWobble(c, dt); drawCar(c, G.world); drawShowroom(c); }
+  // particles: smoke, steam and dust are soft lit puffs that swell and thin out; fire, sparks and flashes glow;
+  // spray is soft droplets; only real debris (chips of paint, wood, rock) stays solid and tumbles
   for (const p of G.particles) {
-    if (p.grow) GL.draw('lowsphere', M4.TRS(p.x, p.y, p.z, 0, p.s, p.s * .8, p.s), p.col, Math.min(1, p.life / p.max * 1.5) * .28, .5, 0, false);
-    else GL.draw('box', M4.TRS(p.x, p.y, p.z, p.life * 7, p.s, p.s, p.s), p.col, Math.min(1, p.life / p.max * 2), p.emis || .2, 0, false);
+    const u = p.life / p.max, seed = p.seed ?? (p.seed = Math.random() * 10);
+    if (p.grow) {   // smoke / steam / dust
+      const a = Math.min(1, u * 1.6) * Math.min(1, (1 - u) * 6 + .25) * (p.a ?? .5), r = Math.min(4.5, p.s * .8);
+      GL.puff(p.x, p.y, p.z, r, r, p.col, a, 0, seed * 6 + (1 - u) * .6, seed);
+    } else if ((p.emis || 0) >= .5) {   // fire, sparks, muzzle and impact flashes: a glow, stretched a little along fast motion
+      const sp = Math.hypot(p.vx, p.vy, p.vz), st = Math.min(3, 1 + sp * .06), r = Math.min(4, p.s * 1.2 * (.55 + u * .6));
+      GL.puff(p.x, p.y, p.z, r, r * st, p.col, Math.min(1, u * 2.2), 1, Math.atan2(-p.vx, p.vy) * (sp > 6 ? 1 : 0), seed);
+      if (p.s > 1) GL.puff(p.x, p.y, p.z, r * 1.6, r * 1.6, p.col, Math.min(1, u * 2) * .12, 1, 0, seed);   // and a wider halo round the big ones
+    } else if (/^#(c|d|e|f)[0-9a-f]e[0-9a-f]ff$|#cfeaff|#ffffff|#e6e6e6/i.test(p.col)) {   // spray and snow: soft white droplets
+      GL.puff(p.x, p.y, p.z, p.s * .9, p.s * .9, p.col, Math.min(1, u * 2) * .8, 0, 0, seed);
+    } else GL.draw('box', M4.TRS(p.x, p.y, p.z, p.life * 7, p.s * .8, p.s * .55, p.s), p.col, Math.min(1, u * 3), p.emis || .1, 4, false);
   }
   GL.end();
   drawTags();

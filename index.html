@@ -354,6 +354,15 @@
     .award b { font-family: Bungee, Impact, sans-serif; font-weight: 400; font-size: 12px; letter-spacing: .5px; color: #ffd23a; }
     .award em { font-style: normal; opacity: .75; font-size: 12px; }
     @media (max-width: 600px) { .awards { grid-template-columns: 1fr; } }
+    /* menu panels slide in */
+    .mside > * { animation: rise .5s ease-out both; } .mside > *:nth-child(2) { animation-delay: .06s; } .mside > *:nth-child(3) { animation-delay: .12s; } .mside > *:nth-child(4) { animation-delay: .18s; } .mside > *:nth-child(5) { animation-delay: .24s; }
+    .mtracks { animation: rise .6s .15s ease-out both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    /* short screens: everything fits without scrolling */
+    @media (max-height: 780px) and (min-width: 801px) {
+      .mside { gap: 9px; padding: 18px 22px 12px; } .logo .l2 { font-size: 40px; } .logo .chk { margin: 8px 0 6px; } .logo .tag { font-size: 13px; }
+      .mside .seal { transform: scale(.82); transform-origin: top right; }
+    }
 </style>
 </head>
 <body>
@@ -553,7 +562,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-16-c';
+    window.BUILD = '2026-12-16-d';
     for (const f of ['gl', 'ads', 'track', 'nature', 'pieces', 'cars', 'carmodel', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '" onerror="(window.__loadFail = window.__loadFail || []).push(\'' + f + '\')"><\/script>');
   </script>

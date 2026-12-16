@@ -547,7 +547,7 @@ function drawCar(car, world) {
   if (mesh.chrome) GL.draw(mesh.chrome, base, '#ffffff', 1, 0, GL.MAT.GLOSS);
   if (mesh.head) GL.draw(mesh.head, base, '#fff6dc', 1, .95, 4);
   if (mesh.tail) GL.draw(mesh.tail, base, '#ff2a2a', 1, brake ? 1 : .45, 4);
-  if (mesh.glass && !fpIn) GL.draw(mesh.glass, base, '#6f7c8f', .9, 0, GL.MAT.GLOSS, false);   // a nice dark tint. Totally legal tint.
+  if (mesh.glass && !fpIn) GL.draw(mesh.glass, base, '#8796ab', .92, 0, GL.MAT.GLASS, false);   // a nice dark tint. Totally legal tint.
   drawCrew(car, base);
   // damage: scorch marks, missing bumpers, the bonnet or doors gone
   const parts = car.parts || 0, dmg = car.dmg || 0, B = (m, col, mat = 4) => GL.draw('box', m, col, 1, 0, mat), P = (x, y, z, sx, sy, sz) => M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz));
