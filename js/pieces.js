@@ -498,7 +498,7 @@ class World {
 
   // what kills a car whose centre is at (x, y, z) at race time t; '' if nothing
   deadlyAt(x, z, y, t, ahead = 0) {
-    if (!ahead && this.track.dbs.length) { const inf = this.track.info(x, z); if (inf && inf.p.db >= 0 && y < this.track.dbs[inf.p.db].y - 8) return this.track.dbs[inf.p.db].clp ? 'FELL INTO THE GORGE' : 'FELL IN THE MOAT'; }
+    if (!ahead && this.track.dbs.length) { const inf = this.track.info(x, z); if (inf && inf.p.db >= 0 && y < this.track.dbs[inf.p.db].y - (this.track.dbs[inf.p.db].clp ? 21 : 7.5)) return this.track.dbs[inf.p.db].clp ? 'FELL INTO THE GORGE' : 'FELL IN THE MOAT'; }
     if (ahead && this.track.rail && this.trainNear(x, z, y, t)) return 'HIT BY A TRAIN';
     if (ahead && this.shunters && this.shunters.length && this.shuntNear(x, z, y, t)) return 'HIT BY A TRAIN';   // where the trains will really be then, not just whether the barriers are down
     if (ahead) for (let k = 0; k < this.track.boulders.length; k++) {
@@ -1656,6 +1656,29 @@ class World {
     this.meshes.drum = drum.map(x => GL.upload(x));
     // drawbridges: castle gate towers at each hinge, and a moat underneath
     this.water = [];
+    // a river channel cut right across the island under a bridge: rock walls where the ground was cut, a solid rock bed under
+    // the water, and the river pouring off the island's edge as a waterfall on both sides. (No more water hanging in the void.)
+    const trench = (db, depth, waterY, rockA, rockB) => {
+      const a = S[db.i0], b = S[db.i1], m = S[(db.i0 + db.i1) >> 1], len = db.s1 - db.s0, W = m.E + 3, yF = db.y - depth;
+      const STR = [rockA, rockB, shade(rockA, .85), shade(rockB, 1.1)];
+      for (const [q, dir] of [[a, 1], [b, -1]]) {   // the cut faces at each end of the gap, in layers of rock, with the topsoil and grass on top
+        const cx = q.x + q.tx * dir * 1.4, cz = q.z + q.tz * dir * 1.4;
+        for (let k = 0, yy = db.y - .4; yy > yF - 14; k++, yy -= 4) add('box', M4.TRS(cx, yy - 2, cz, q.ang, W * 2 + (k % 2) * .6, 4.05, 2.8 + (k % 3) * .4), STR[k % STR.length]);
+        add('box', M4.TRS(cx, db.y - .25, cz, q.ang, W * 2 + .8, .5, 3), th.grass[0]);
+        for (let j = 0; j < 6; j++) add('cyl', M4.TRS(cx + q.tz * (j - 2.5) * W * .35 + q.tx * dir * 1.5, db.y - 2 - hash2(j, db.i0) * 3, cz - q.tx * (j - 2.5) * W * .35 + q.tz * dir * 1.5, 0, .14, 3 + hash2(db.i0, j) * 4, .14), '#5a4632');   // roots poking out
+      }
+      add('box', M4.TRS(m.x, yF - 7, m.z, m.ang, W * 2, 14, len + 5), rockA);   // the river bed: solid rock joining the two halves of the island
+      for (let j = 0; j < 7; j++) { const o = (j - 3) / 3 * W * .8, l = (hash2(j, 5) - .5) * len * .6;   // its rocky underside, hanging down like the rest of the island's
+        add('lowsphere', M4.TRS(m.x + m.tz * o + m.tx * l, yF - 13 - hash2(j, 9) * 3, m.z - m.tx * o + m.tz * l, j, W * .5, 9 + hash2(j, 3) * 9, len * .4), STR[j % 4]); }
+      this.water.push({ x: m.x, z: m.z, y: waterY, ang: m.ang, w: W * 2, l: len - .6 });
+      for (const sg of [-1, 1]) {   // the river runs off the edge of the island both sides: a waterfall into the clouds
+        const ox = m.tz * sg, oz = -m.tx * sg, fx = m.x + ox * (W + .3), fz = m.z + oz * (W + .3), yaw = Math.atan2(ox, oz), drop = 150, fw = len - 2;
+        addTo(veil, 'box', M4.TRS(fx, waterY - drop / 2, fz, yaw, fw, drop, .5), '#9fdcff');
+        addTo(veil, 'box', M4.TRS(fx + ox * .3, waterY - drop / 2 + 6, fz + oz * .3, yaw, fw * .5, drop - 12, .5), '#ffffff');
+        for (let j = 0; j < 3; j++) addTo(veil, 'lowsphere', M4.TRS(fx + ox * (1 + j), waterY - 30 - j * 40, fz + oz * (1 + j), 0, fw * (.5 + j * .2), fw * .3, fw * (.5 + j * .2)), '#ffffff');   // spray
+        this.falls.push({ x: fx + ox * .5, y: waterY, z: fz + oz * .5, yaw: yaw, w: fw, drop });
+      }
+    };
     T.dbs.forEach(db => {
       const a = S[db.i0], b = S[db.i1], m = S[(db.i0 + db.i1) >> 1], len = db.s1 - db.s0;
       if (db.clp) { // a crumbling stone bridge over a deep gorge: carved gateposts at each end, a river far below
@@ -1664,12 +1687,10 @@ class World {
             add('box', M4.TRS(x, y + 2.5, z, q.ang, 2.2, 7, 2.2), '#8f8a76'); add('box', M4.TRS(x, y + 6.4, z, q.ang, 2.8, .8, 2.8), '#a29d88');
             add('box', M4.TRS(x, y + 7.6, z, q.ang, 1.6, 1.6, 1.6), '#7d7864');   // a little carved head on top
             addTo(glow, 'box', M4.TRS(x - q.tx * .81, y + 7.75, z - q.tz * .81, q.ang, .9, .22, .05), '#ffb02a');   // glowing eyes
-            add('box', M4.TRS(x, y - 12, z, q.ang, 2.6, 26, 2.6), '#6e6a5a');
             this.addStatic(x, z, 1.4, y - 2, y + 8); }
 
         }
-        this.water.push({ x: m.x, z: m.z, y: db.y - 48, ang: m.ang, w: m.E * 2 + 60, l: len + 30 });
-        for (const sg of [-1, 1]) for (let j = 0; j < 3; j++) { const [x, , z] = edge(m, sg * (m.E + 14 + j * 9)); add('box', M4.TRS(x + m.tx * (j - 1) * 10, db.y - 30 - j * 4, z + m.tz * (j - 1) * 10, m.ang + j, 10, 34, 12), ['#6b5d4c', '#5c544e', '#7b6a5a'][j]); }   // rocks in the gorge
+        trench(db, 26, db.y - 22, '#6e6156', '#7b6a5a');   // a deep gorge with a fast jungle river at the bottom
         return;
       }
       for (const q of [a, b]) for (const sg of [-1, 1]) {
@@ -1679,11 +1700,9 @@ class World {
         add('cone', M4.TRS(x, y + 15.2, z, 0, 6, 5, 6), '#e2262f');
         add('cyl', M4.TRS(x, y + 19, z, 0, .12, 3, .12), '#5a4232');
         add('box', M4.chain(M4.T(x, y + 19.9, z), M4.RY(q.ang + Math.PI / 2), M4.T(.8, 0, 0), M4.S(1.6, 1, .05)), sg > 0 ? '#2f8cff' : '#ffd23a');
-        add('box', M4.TRS(x, y - 6, z, q.ang, 5, 20, 5), '#9a9387');
+        add('box', M4.TRS(x, y - 5, z, q.ang, 5, 10, 5), '#9a9387');
       }
-      for (const q of [a, b]) add('box', M4.TRS(q.x, db.y - 4, q.z, q.ang, q.E * 2 + 4, 8, 1.6), '#9a9387');   // the abutments
-      this.water.push({ x: m.x, z: m.z, y: db.y - 9, ang: m.ang, w: m.E * 2 + 16, l: len + 8 });
-      add('box', M4.TRS(m.x, db.y - 11.5, m.z, m.ang, m.E * 2 + 18, 4, len + 10), '#6b5d4c');
+      trench(db, 10, db.y - 7, '#9a9387', '#8a8377');   // the moat: stone-lined, cut across the island, spilling off both edges
     });
     // hovering grandstands full of cheering fans (drawn each frame: they bob on their thrusters), and bunting along the first stretch
     {
