@@ -32,7 +32,7 @@ const THEMES = {
   dam: { grass: ['#5fa04a', '#68aa52'], lip: '#4f9040', tree: ['#24603e', '#2b6e46', '#337a4f'], trees: ['pine', 'pine', 'round'], prop: 'rocks', sky: ['#2f74cf', '#d6ebff'] },
   city: { sky: ['#24306a', '#f09a6a'], sun: [1.02, .8, .66], grass: ['#5a5e66', '#52565e'], lip: '#45484f', dirt: ['#4a4d54', '#35373c'], tree: ['#2f5a3a', '#376642', '#2a5034'], trunk: '#3a2e24', trees: ['round'], prop: 'city', rail: '#ffd23a' },
   beach: { grass: ['#ead6a0', '#e2cc90'], lip: '#d3bc80', dirt: ['#c9a874', '#a8885a'], tree: ['#3f9a3a', '#4aa842', '#358a32'], trunk: '#8a6a44', trees: ['palm'], prop: 'beach', sky: ['#1f8ad6', '#c4ecff'], sun: [1.12, 1.04, .92] },
-  sat: { night: 1, sky: ['#000000', '#04050c'], sun: [1.15, 1.08, 1], grass: ['#9aa1ab', '#8f96a0'], lip: '#5a6068', dirt: ['#c9a24a', '#a8862f'], tree: ['#9aa1ab', '#8f96a0', '#868d97'], trunk: '#5a6068', trees: [], prop: 'sat', rail: '#ffb02a' },
+  sat: { night: 1, sky: ['#000000', '#04050c'], sun: [1.15, 1.08, 1], grass: ['#3e4651', '#454e5a'], lip: '#2a3038', dirt: ['#c9a24a', '#a8862f'], tree: ['#9aa1ab', '#8f96a0', '#868d97'], trunk: '#5a6068', trees: [], prop: 'sat', rail: '#ffb02a' },
   moon: { night: 1, sky: ['#000000', '#0a0a16'], sun: [1, 1, 1.02], grass: ['#9c9ca2', '#909096'], lip: '#7c7c82', dirt: ['#6e6e74', '#56565b'], tree: ['#9c9ca2', '#909096', '#88888e'], trunk: '#6e6e74', trees: [], prop: 'moon', rail: '#33e6ff' },
   jungle: { grass: ['#3d7a33', '#46863a'], lip: '#36682b', dirt: ['#5a4030', '#3e2c20'], tree: ['#1f5a2a', '#2a6b30', '#3a7d36'], trunk: '#6a5040', trees: ['jungle', 'jungle', 'jungle', 'palm', 'round', 'fern'], prop: 'jungle', sky: ['#4f92c4', '#e4f2dc'], sun: [1.08, 1.0, .84], rail: '#d9a441' },
   wind: { grass: ['#86ad58', '#93b862'], lip: '#6f9447', tree: ['#4f8238', '#5c8f3f', '#436f31'], trees: ['poplar', 'round'], prop: 'windmills' },
@@ -440,6 +440,10 @@ function buildTrack(def) {
   for (const fl of flows) if (fl.wave && !fl.side && T.ship) { const p = S[fl.i]; fl.side = Math.sign((T.ship.x - p.x) * p.tz - (T.ship.z - p.z) * p.tx) || 1; }   // the waves roll in from the sea side
   // the spillway: a surge of water released from the sluice gates every 10 s, racing down the chute
   { const ci = S.findIndex(p => p.chute); if (ci >= 0) { let ce = ci; while (ce + 1 < N && S[ce + 1].chute) ce++; T.chute = { i0: ci, i1: ce, s0: S[ci].s, s1: S[ce].s }; } }
+  // the Satellite's solar surges: an energy wave sweeps along each solar wing in turn (every 9 s, a quarter-cycle apart).
+  // 0 = dark, ramps up over .5 s, holds, fades; while it's above .5 the wing gives you a shove forwards
+  T.solar = (id, t) => { if (t < 0) return 0; const u = ((t + 9 - (id - 1) * 2.25) % 9 + 9) % 9; return u < .5 ? u / .5 : u < 3.6 ? 1 : u < 4.1 ? 1 - (u - 3.6) / .5 : 0; };
+  T.solarWarn = (id, t) => { const u = ((t + 9 - (id - 1) * 2.25) % 9 + 9) % 9; return u > 7.8; };
   T.surge = t => { if (!T.chute || t < 0) return null; const u = (t + 3) % 10, front = T.chute.s0 + u * 34; return front > T.chute.s1 + 50 ? { u, front: null } : { u, front, back: front - 46 }; };
   // the motorway traffic, coming the wrong way: three lanes, each its own speed and spacing
   T.traffic = traffic;

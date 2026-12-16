@@ -380,6 +380,7 @@ class World {
     const inf = this.track.info(x, z);
     if (!inf) return null;
     if (inf.p.bouncy && inf.al < inf.p.E) return { type: 'bouncy' };
+    if (inf.p.panel && inf.al < inf.p.E && this.track.solar(inf.p.panel, this.track.time) > .5) return { type: 'solar', dx: inf.p.tx, dz: inf.p.tz };   // riding a solar surge
     if (inf.p.surf && inf.al < inf.p.E) return { type: inf.p.surf };
     return !inf.road ? { type: 'grass' } : null;
   }
@@ -1252,8 +1253,8 @@ class World {
           const gx = ((al + 40) % 2.2) / 2.2, gz = (s % 2.2) / 2.2, line = gx < .06 || gz < .06;
           col = line ? H('#aeb6c2') : mixc(H('#16285e'), H('#1d3678'), nz, .05); }
         else if (sat) { // the deck: brushed metal plates with seams and rivet lines
-          const seam = (s % 6) < .25 || Math.abs(al - w * .5) < .12;
-          col = seam ? H('#5a616b') : mixc(H('#7f8691'), H('#8a919b'), (Math.floor(s / 6) % 2) * .5 + nz * .5, .04); }
+          const seam = (s % 6) < .3 || Math.abs(al - w * .5) < .15;
+          col = seam ? H('#22272f') : mixc(H('#454d59'), H('#4f5866'), (Math.floor(s / 6) % 2) * .5 + nz * .5, .03); }
         else if (jung && al > w - 1.4) col = (Math.floor(s / 3) + (hk < .3 ? 1 : 0)) % 2 ? mixc(jk1, jk1, 0, .12) : mixc(jk2, jk2, 0, .12);   // old mossy kerb stones
         else if (jung) { // a packed-earth jungle road: patchy, with darker wheel ruts and fallen leaves
           const rut = Math.abs(al - w * .42) < 1.2 || Math.abs(al - w * .1) < .7;
@@ -1751,7 +1752,7 @@ class World {
     {
       this.stands = [];
       const ok = q => q && !q.gap && !q.pipe && q.spin < 0 && q.roller < 0 && q.db < 0 && !q.bouncy && !q.tunnel;
-      const want = [14, Math.floor(N * .42), Math.floor(N * .74)];
+      const want = this.track.theme.key === 'sat' ? [] : [14, Math.floor(N * .42), Math.floor(N * .74)];
       want.forEach((i0, k) => {
         for (let d = 0; d < 60; d++) for (const i of [i0 + d, i0 - d]) {
           if (i < 6 || i > N - 12 || this.stands.length > k) continue;
@@ -2302,7 +2303,7 @@ class World {
         add('box', M4.TRS(p.x, p.y - 6.5, p.z, p.ang, p.E * 1.4, .4, .4), '#9aa1ab');
         if (i % 12 === 2) addTo(glow, 'sphere', M4.TRS(p.x, p.y - 6.8, p.z, 0, .35, .35, .35), i % 24 === 2 ? '#ff2a2a' : '#3ddc84'); }
       const cx = T.w * CELL / 2, cz = T.h * CELL / 2;
-      const ER = 3200, EX = cx + 300, EY = T.midY - 650 - ER, EZ = cz - 200;   // Earth, far below: lit by the sun, so it's a real ball with a day side
+      const ER = 2600, EX = cx + 1700, EY = T.midY - 2950, EZ = cz + 1100; this.earth = { x: EX, y: EY, z: EZ, r: ER };   // Earth, far below: lit by the sun, so it's a real ball with a day side
       add('sphere', M4.TRS(EX, EY, EZ, 0, ER * 2, ER * 2, ER * 2), '#1b3f8a');
       const onEarth = (r, a, up) => [EX + Math.cos(a) * r, EY + Math.sqrt(ER * ER - r * r) + up, EZ + Math.sin(a) * r];
       for (let k = 0; k < 11; k++) { const r = 200 + k * 130, a = k * 1.9, [x, y, z] = onEarth(r, a, -30), tilt = Math.asin(r / ER);
@@ -2329,6 +2330,15 @@ class World {
         if (k % 2 === 0) { add('cyl', M4.chain(M4.T(ex + Math.cos(a) * 22 * K, cy - 20 * K, ez + Math.sin(a) * 22 * K), M4.RY(-a + 1.57), M4.RZ(1.57), M4.S(10 * K, 30 * K, 10 * K)), W1); add('cone', M4.chain(M4.T(ex + Math.cos(a) * 42 * K, cy - 20 * K, ez + Math.sin(a) * 42 * K), M4.RY(-a + 1.57), M4.RZ(-1.57), M4.S(10 * K, 12 * K, 10 * K)), W2); } }
       for (let k = 0; k < 10; k++) addTo(glow, 'sphere', M4.TRS(cx + Math.cos(k * .63) * 61 * K, cy + 36 * K, cz + Math.sin(k * .63) * 61 * K, 0, 3, 3, 3), k % 2 ? '#ff2a2a' : '#3ddc84');
       this.station.R = 300; this.station.hub = 60 * K;
+      // neon: a glowing strip along both edges of the whole track (cyan on the decks, white-gold on the solar wings), chevrons pointing the way
+      for (let i = 0; i < N - 1; i++) { const p = S[i], q = S[i + 1]; if (p.gap || q.gap) continue;
+        for (const sg of [-1, 1]) { const [x0, y0, z0] = edge(p, sg * (p.E - .25)), [x1, y1, z1] = edge(q, sg * (q.E - .25));
+          addTo(glow, 'box', M4.chain(M4.T((x0 + x1) / 2, (y0 + y1) / 2 + .09, (z0 + z1) / 2), M4.RY(Math.atan2(x1 - x0, z1 - z0)), M4.S(.22, .06, Math.hypot(x1 - x0, z1 - z0) + .05)), p.panel ? '#fff1c4' : '#35e0ff');
+          const [ux, uy, uz] = edge(p, sg * (p.E + .2));
+          if (i % 5 === 0) addTo(glow, 'box', M4.TRS(ux, uy - 1.6, uz, p.ang, .3, .3, 1.4), '#35e0ff'); }   // lights along the underside
+        if (!p.panel && i % 26 === 0 && i > 4) for (const sg of [-1, 1]) { const [cx2, cy2, cz2] = edge(p, sg * 2.2);   // a chevron: two bars in a V
+          addTo(glow, 'box', M4.chain(M4.T(cx2, cy2 + .07, cz2), M4.RY(p.ang - sg * .7), M4.S(.5, .04, 4.2)), '#35e0ff'); }
+      }
       // a boom from the hub out to the inner edge of each solar wing, so the panels you race on really are the station's wings
       const done = new Set();
       for (let i = 0; i < N; i++) { const p = S[i]; if (!p.panel || done.has(p.panel)) continue;
@@ -2683,7 +2693,7 @@ class World {
     if (typeof Ads !== 'undefined' && TK !== 'neon') {
       const okB = i => { const q = S[i]; return q && !q.gap && !q.pipe && !q.pin && q.train < 0 && q.db < 0 && q.spin < 0 && q.roller < 0 && !q.tunnel && !q.bouncy && !q.updraft && !q.ledge && Math.abs(q.bank) < .15; };
       let last = -999, k = 0;
-      for (let i = 40; i < N - 40 && this.adBoards.length < 14; i += 3) {
+      for (let i = 40; i < N - 40 && this.adBoards.length < 14 && TK !== 'sat'; i += 3) {
         const p = S[i]; if (i - last < 34 || !okB(i - 4) || !okB(i) || !okB(i + 4) || T.noBuildS(p.s)) continue;
         const sg = (k % 2 ? 1 : -1) * (hash2(i, 61) < .5 ? 1 : -1), [x, y, z] = edge(p, sg * (p.E + 7.5));
         if (nearRail(x, z, 6)) continue;
@@ -3303,6 +3313,24 @@ class World {
       }
     }
     if (m.glass.count && !noRoof) GL.draw(m.glass, I, [1, 1, 1], .42, .25, GL.MAT.GLOSS, false);
+    if (this.earth) { // space: Earth's thin blue atmosphere, a nebula across the sky, the sun blazing
+      const E = this.earth, eye = (G.cam && G.cam.eye) || [E.x, 0, E.z];
+      GL.draw('sphere', M4.TRS(E.x, E.y, E.z, 0, E.r * 2.05, E.r * 2.05, E.r * 2.05), '#4aa3ff', .22, 1, 0, false);
+      const NB = [[-1, .35, .2, '#7a3cff', 1300], [-.6, .5, -.8, '#ff3c9e', 1000], [.3, .25, -1, '#3c7aff', 1400], [.9, .45, .3, '#3cffd2', 900], [-.2, .7, .9, '#b04cff', 1100], [.6, .15, .9, '#ff7a3c', 800]];
+      for (const [dx, dy, dz, c, sz] of NB) { const l = Math.hypot(dx, dy, dz); GL.puff(eye[0] + dx / l * 2300, eye[1] + dy / l * 2300, eye[2] + dz / l * 2300, sz, sz * .7, c, .3, 1, 0, sz); }
+      const L = GL.LIGHT; GL.puff(eye[0] + L[0] * 2400, eye[1] + L[1] * 2400, eye[2] + L[2] * 2400, 260, 260, '#fff3d0', .9, 1, 0, 1); GL.puff(eye[0] + L[0] * 2400, eye[1] + L[1] * 2400, eye[2] + L[2] * 2400, 700, 700, '#ffd89a', .25, 1, 0, 2);
+    }
+    if (this.station) { // solar surges: the wing's cells blaze gold with a bright wave rolling along them; amber edge flashes warn it's coming
+      const T2 = this.track, S2 = T2.S, N2 = S2.length;
+      if (!this.panelSpans) { this.panelSpans = []; for (let i = 0; i < N2; i++) { const id = S2[i].panel; if (!id) continue; let e = i; while (e + 1 < N2 && S2[e + 1].panel === id) e++; this.panelSpans.push({ id, i0: i, i1: e }); i = e; } }
+      for (const sp of this.panelSpans) {
+        const g = T2.solar(sp.id, t), warn = T2.solarWarn(sp.id, t);
+        if (g > 0) { const L = sp.i1 - sp.i0, front = sp.i0 + ((t * 1.6) % 1) * L;
+          for (let i = sp.i0; i < sp.i1; i += 3) { const p = S2[i], wv = Math.max(0, 1 - Math.abs(i - front) / 10);
+            GL.draw('box', M4.TRS(p.x, p.y + .06, p.z, p.ang, p.E * 2 - 1, .02, 6.1), wv > .3 ? '#fff6c8' : '#ffb020', (.22 + wv * .5) * g, 1, 0, false); }
+        } else if (warn && (t * 6 | 0) % 2) for (let i = sp.i0; i < sp.i1; i += 6) { const p = S2[i]; for (const sg of [-1, 1]) GL.draw('box', M4.TRS(p.x + p.tz * sg * (p.E - .25), p.y + .2, p.z - p.tx * sg * (p.E - .25), p.ang, .5, .3, 11), '#ffb02a', 1, 1, 0, false); }
+      }
+    }
     if (this.station) { // the station's habitat ring, slowly turning, on four spokes
       const st = this.station, rot = t * .04, R = st.R || 175;
       for (let k = 0; k < 36; k++) { const a = k / 36 * 6.283 + rot, a2 = a + 6.283 / 72;

@@ -288,6 +288,7 @@ const SFX = (() => {
     fall() { tone(700, .9, 'triangle', .12, 90); noise(.9, .08, 700, 0, 'bandpass', 2); },
     cannon() { thump(.9); noise(.35, .35, 900); },
     crash(k = .5) { k = Math.min(1.4, k); if (k > .35 && play('crash', Math.min(1, .35 + k * .5), .85 + Math.random() * .3)) { thump(k * .6); rattle(k, 2); return; } thump(k); noise(.15 + k * .25, .25 + k * .3, 1800, 0, 'bandpass', 1.2, sfxBus, 300); clank(k); rattle(k, 2 + (k * 5 | 0)); },
+    surge() { tone(220, .7, 'sawtooth', .05, 880); tone(330, .7, 'sine', .08, 1320); noise(.6, .12, 3000, 0, 'bandpass', 2, sfxBus, 6000); },
     spring() { tone(200, .35, 'sine', .2, 900); tone(400, .2, 'triangle', .08, 1200, .05); },
     bump() { tone(300, .12, 'sine', .15, 600); thump(.3); },
     finish() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'square', .09, null, i * .08)); },

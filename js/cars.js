@@ -144,7 +144,7 @@ function stepCar(car, inp, world, dt, now) {
   if (car.frzT > 0) { latGrip *= .22; lonGrip *= .35; drive *= .3; }   // frozen solid: a fridge on ice
   car.onIce = surf && surf.type === 'ice';
   const sv = world.surfaceVel ? world.surfaceVel(car.pos[0], car.pos[2]) : null;
-  car.boostT = Math.max(0, car.boostT - dt);
+  car.boostT = Math.max(0, car.boostT - dt); if (car.solarT) car.solarT = Math.max(0, car.solarT - dt);
   let contacts = 0;
   for (let i = 0; i < 4; i++) {
     const wh = WH[i], r = qrot(car.q, [wh[0], wh[1], wh[2]]), A = v3.add(car.pos, r), popped = car.pop && car.pop[i];
@@ -204,6 +204,7 @@ function stepCar(car, inp, world, dt, now) {
     Tq = v3.add(Tq, v3.mul(up, (want - yawRate) * (car.ai ? (Math.abs(inp.steer) ? .5 : 1.4) : 1.4 - .9 * Math.min(1, Math.abs(car.steer) * 3))));   // steady the yaw: firmly when the wheel is straight, gently while turning
   }
   if (surf && surf.type === 'boost' && contacts) { F = v3.add(F, [surf.dx * 70, 0, surf.dz * 70]); car.boostT = .7; }
+  if (surf && surf.type === 'solar' && contacts) { F = v3.add(F, [surf.dx * 26, 0, surf.dz * 26]); car.boostT = Math.max(car.boostT, .25); car.solarT = .3; }   // a solar surge: a steady shove along the wing
   // air drag, ground drag, downforce
   F = v3.sub(F, v3.mul(car.vel, sp * (car.onIce ? .0035 : .0055) + drag));
   if (contacts) F = v3.sub(F, v3.mul(up, Math.min(sp * sp * .004, 9)));
