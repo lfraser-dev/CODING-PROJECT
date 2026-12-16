@@ -323,7 +323,7 @@ const SFX = (() => {
     smoke() { tone(240, .12, 'sine', .12, 110); noise(.4, .12, 1200); },
     gravity() { tone(120, .5, 'sine', .2, 600); tone(240, .4, 'triangle', .06, 900); },
     bowl() { thump(.8); noise(.25, .3, 900); },
-    fifty() { noise(.07, .45, 1500, 0, 'lowpass', 1, sfxBus, 300); thump(.45); },
+    minigun() { noise(.05, .32, 2200, 0, 'lowpass', 1, sfxBus, 500); thump(.25); tone(900, .06, 'sawtooth', .025, 700); },
     flamer() { noise(.25, .18, 900, 0, 'bandpass', .6); },
     rail() { tone(3200, .45, 'sawtooth', .06, 300); noise(.35, .4, 5000, 0, 'highpass', .7, sfxBus, 800); thump(.8); tone(120, .5, 'sine', .25, 40); },
     strike() { tone(880, .12, 'square', .06); tone(660, .12, 'square', .06, null, .14); tone(880, .12, 'square', .06, null, .28); },

@@ -180,6 +180,20 @@ const Nature = (() => {
       for (let j = 0; j < 7; j++) { const a = rot + j * .9, len = (1.6 + h3(k, j, 8) * 1.2) * s, tip = [x + Math.cos(a) * len, y + .5 * s, z + Math.sin(a) * len];
         tri(d, [x, y + .1, z], [x + Math.cos(a + .25) * len * .55, y + .9 * s, z + Math.sin(a + .25) * len * .55], tip, [0, 1, 0], dark, L[1], L[2]);
         tri(d, [x, y + .1, z], tip, [x + Math.cos(a - .25) * len * .55, y + .9 * s, z + Math.sin(a - .25) * len * .55], [0, 1, 0], dark, L[2], L[1]); }
+    } else if (kind === 'kelp') {   // a clump of tall kelp: long ribbons swaying up towards the light, little floats along them
+      const n = 4 + (h3(k, 77, 1) * 3 | 0);
+      for (let j = 0; j < n; j++) { const a = rot + j * 2.4, r = h3(k, j, 4) * 1.4 * s, H = (10 + h3(k, j, 5) * 14) * s, x0 = x + Math.cos(a) * r, z0 = z + Math.sin(a) * r;
+        let px = x0, py = y, pz = z0; const segs = 5;
+        for (let q = 0; q < segs; q++) { const sl = H / segs, bend = Math.sin(q * 1.3 + j) * .25, lx = Math.cos(a + 1.6) * bend, lz = Math.sin(a + 1.6) * bend;
+          cylinder(d, px, py, pz, (.38 - q * .05) * s, (.33 - q * .05) * s, sl, q % 2 ? '#3f8a3a' : '#4a9a42', [lx, lz], 4);
+          px += lx * sl; py += sl; pz += lz * sl;
+          if (q % 2 === 0) blob(d, px, py, pz, .35 * s, .35 * s, .35 * s, k + j + q, rgb('#d9b24a'), rgb('#a27a2a'), .15); } }
+    } else if (kind === 'coral') {   // branching coral in bright reef colours
+      const cc = ['#ff6a5a', '#ff9a3a', '#e85aa8', '#9a6aff', '#ffd23a'][(h3(k, 78, 1) * 5) | 0];
+      for (let j = 0; j < 7; j++) { const a = rot + j * 2.1, H = (2 + h3(k, j, 6) * 3) * s, ln = .25 + h3(j, k, 7) * .35;
+        cylinder(d, x, y, z, .45 * s, .2 * s, H, cc, [Math.cos(a) * ln, Math.sin(a) * ln], 5);
+        const tx = x + Math.cos(a) * ln * H, tz = z + Math.sin(a) * ln * H;
+        for (let q = 0; q < 2; q++) { const a2 = a + (q - .5) * 1.4; cylinder(d, tx, y + H, tz, .2 * s, .08 * s, H * .5, cc, [Math.cos(a2) * .5, Math.sin(a2) * .5], 4); blob(d, tx + Math.cos(a2) * .25 * H, y + H * 1.5, tz + Math.sin(a2) * .25 * H, .3 * s, .3 * s, .3 * s, k + j + q, rgb(cc), rgb(cc).map(v => v * .7), .2); } }
     } else if (kind === 'dead') {   // a bare, twisted dead tree: a leaning trunk and crooked branches, no leaves at all
       const H = (6 + h3(k, 75, 1) * 3) * s, tc = trunk, tl = [lean[0] * 3, lean[1] * 3];
       cylinder(d, x, y, z, .45 * s, .18 * s, H, tc, tl, 6);

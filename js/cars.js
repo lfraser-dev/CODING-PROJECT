@@ -204,6 +204,10 @@ function stepCar(car, inp, world, dt, now) {
     Tq = v3.add(Tq, v3.mul(up, (want - yawRate) * (car.ai ? (Math.abs(inp.steer) ? .5 : 1.4) : 1.4 - .9 * Math.min(1, Math.abs(car.steer) * 3))));   // steady the yaw: firmly when the wheel is straight, gently while turning
   }
   if (surf && surf.type === 'boost' && contacts) { F = v3.add(F, [surf.dx * 70, 0, surf.dz * 70]); car.boostT = .7; }
+  if (world.track.currents && world.track.currents.length) { // an undersea current sweeping across the road
+    const inf = world.track.info(car.x, car.z), cu = inf ? world.track.currentAt(inf.s, world.track.time) : 0;
+    if (cu) { F = v3.add(F, [inf.p.tz * cu * 13, 0, -inf.p.tx * cu * 13]); car.currentT = .3; }
+  }
   if (surf && surf.type === 'solar' && contacts) { F = v3.add(F, [surf.dx * 26, 0, surf.dz * 26]); car.boostT = Math.max(car.boostT, .25); car.solarT = .3; }   // a solar surge: a steady shove along the wing
   // air drag, ground drag, downforce
   F = v3.sub(F, v3.mul(car.vel, sp * (car.onIce ? .0035 : .0055) + drag));

@@ -30,19 +30,18 @@ const MODS = {
   roof: { none: ['None', 0], fin: ['Shark Fin', 40], scoop: ['Roof Scoop', 70], lights: ['Light Pod', 90], rack: ['Roof Rack', 50] },
   exhaust: { std: ['Standard', 0], twin: ['Big Twins', 50], quad: ['Quad Tips', 80], flames: ['Flame Pops', 90] },
   bull: { none: ['None', 0], bar: ['Bull Bar', 60], plow: ['Ram Plough', 110], spikes: ['Spiked Bumper', 130] },
-  glow: { none: ['None', 0], cyan: ['Cyan Neon', 80], pink: ['Pink Neon', 80], green: ['Toxic Green', 80], red: ['Red Neon', 80], purple: ['Purple Neon', 80], gold: ['Gold Neon', 120], rainbow: ['Rainbow Cycle', 200] },
+  glow: { none: ['None', 0], cyan: ['Ice Blue', 80], white: ['Cool White', 80], pink: ['Hot Pink', 80], green: ['Toxic Green', 80], red: ['Red', 80], purple: ['Ultraviolet', 80], gold: ['Amber', 100] },
   tint: { stock: ['Light Tint', 0], dark: ['Dark', 30], limo: ['Limo Black', 60], blue: ['Ice Blue', 60], mirror: ['Mirror Chrome', 90], gold: ['Gold Mirror', 120] },
-  smoke: { white: ['White', 0], black: ['Black', 40], pink: ['Pink', 60], blue: ['Blue', 60], green: ['Green', 60], rainbow: ['Rainbow', 150] },
+  smoke: { white: ['White', 0], black: ['Black', 40], red: ['Red', 60], pink: ['Pink', 60], blue: ['Blue', 60], green: ['Green', 60], yellow: ['Yellow', 60] },
   flame: { orange: ['Orange', 0], blue: ['Blue', 60], green: ['Green', 70], purple: ['Purple', 70], white: ['White Hot', 90] },
 };
 const MOD_CATS = Object.keys(MODS), MOD_DEF = Object.fromEntries(MOD_CATS.map(k => [k, Object.keys(MODS[k])[0]]));
 const MOD_LABEL = { rim: 'RIMS', livery: 'LIVERY', spoiler: 'SPOILER', aero: 'AERO', hood: 'BONNET', roof: 'ROOF', exhaust: 'EXHAUST', bull: 'FRONT BUMPER', glow: 'UNDERGLOW', tint: 'WINDOW TINT', smoke: 'TYRE SMOKE', flame: 'BOOST FLAME' };
 // colours for the looks that are just a colour
-const GLOW_COL = { cyan: '#33e6ff', pink: '#ff3ccf', green: '#7dff3a', red: '#ff2a3d', purple: '#a14bff', gold: '#ffc533' };
+const GLOW_COL = { cyan: '#33c8ff', white: '#dff4ff', pink: '#ff3ca8', green: '#62ff4a', red: '#ff2a3d', purple: '#8a4bff', gold: '#ffa526' };
 const TINT_COL = { stock: ['#8796ab', 0], dark: ['#3e4552', 0], limo: ['#101216', 0], blue: ['#5fb8ff', .05], mirror: ['#d4dce8', .08], gold: ['#d9ab45', .1] };
-const SMOKE_COL = { white: '#cfd3d8', black: '#25272c', pink: '#ff8ad8', blue: '#7ab8ff', green: '#8dff8a' };
+const SMOKE_COL = { white: '#cfd3d8', black: '#25272c', red: '#e8505a', pink: '#ff8ad8', blue: '#7ab8ff', green: '#8dff8a', yellow: '#ffe36a' };
 const FLAME_COL = { orange: ['#ff8a1f', '#ffd23a'], blue: ['#2f7dff', '#9fe7ff'], green: ['#2fdc4a', '#c8ff7a'], purple: ['#a14bff', '#ff8af0'], white: ['#dfe9ff', '#ffffff'] };
-const hueCol = h => { const f = n => { const k = (n + h * 12) % 12, v = .5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
 const ACCENTS = ['#ffffff', '#14171d', '#ff4d5e', '#ffd23a', '#3ddc84', '#2f8cff', '#ff8a1f', '#a14bff', '#c9d0db'];
 
 // ---- the models. body: [z, bottom y, top y, half width, top width fraction, roundness] keyframes, rear to front.
@@ -421,15 +420,16 @@ function carModel(car) {
   // front bumper mods: a bull bar, a ram plough or a row of spikes, bolted on ahead of the nose
   const bull = car.bull || 'none';
   if (bull !== 'none') {
-    const y = keyAt(M.body, M.front - .1)[1] + .2, zf = frontZ(M, 0, y + .05), hw = Math.min(.95, sideX(M, y + .1, M.front - .5) * .9);
+    const y = keyAt(M.body, M.front - .1)[1] + .2, zf = frontZ(M, 0, y + .05), hw = Math.max(.6, Math.min(.95, sideX(M, y + .1, M.front - .5) * .9));
     if (bull === 'bar') {
       for (const x of [-hw * .55, hw * .55]) rod('misc', [x, y - .05, zf - .2], [x, y + .5, zf + .2], .07, COL.black, 'cyl');
       rod('misc', [-hw, y + .05, zf + .16], [hw, y + .05, zf + .16], .08, COL.chrome, 'cyl'); rod('misc', [-hw * .7, y + .45, zf + .22], [hw * .7, y + .45, zf + .22], .08, COL.chrome, 'cyl');
       for (const x of [-hw, hw]) rod('misc', [x, y + .05, zf + .16], [x * .7, y + .45, zf + .22], .08, COL.chrome, 'cyl');
       for (const x of [-hw * .35, hw * .35]) { cyl('misc', x, y + .45, zf + .3, .2, .08, COL.black, Math.PI / 2); cyl('head', x, y + .45, zf + .34, .15, .02, '#ffffff', Math.PI / 2); }
     } else if (bull === 'plow') {
-      box('acc', 0, y + .1, zf + .32, hw * 2.3, .5, .08, null, -.55);
-      for (const x of [-hw, -hw * .33, hw * .33, hw]) box('misc', x * 1.05, y + .1, zf + .33, .05, .52, .1, COL.black, -.55);
+      box('misc', 0, y + .1, zf + .3, hw * 2.2, .46, .07, '#3a3f49', -.55);   // a steel plough blade with a hazard-striped edge
+      for (let k = 0; k < 8; k++) box('misc', -hw * 1.1 + (k + .5) * hw * 2.2 / 8, y - .1, zf + .43, hw * 2.2 / 8, .07, .08, k % 2 ? '#e0b020' : '#1b1b1b', -.55);
+      for (const x of [-hw, -hw * .33, hw * .33, hw]) box('misc', x * 1.05, y + .12, zf + .27, .06, .5, .1, '#1b1d22', -.55);
       for (const x of [-hw * .5, hw * .5]) rod('misc', [x, y - .02, zf - .1], [x, y + .05, zf + .3], .08, COL.black);
     } else if (bull === 'spikes') {
       box('misc', 0, y, zf + .08, hw * 2, .22, .18, COL.black);
@@ -592,13 +592,16 @@ function drawCar(car, world) {
   if (mesh.tail) GL.draw(mesh.tail, base, '#ff2a2a', 1, brake ? 1 : .45, 4);
   const tn = TINT_COL[car.tint] || TINT_COL.stock;
   if (mesh.glass && !fpIn) GL.draw(mesh.glass, base, tn[0], .92, tn[1], GL.MAT.GLASS, false);   // a nice dark tint. Totally legal tint.
-  if (car.glow && car.glow !== 'none' && world) { // neon underglow: a strip under each sill and a pool of light on the road
-    const gc = car.glow === 'rainbow' ? hueCol((G.clock * .25 + car.id * .2) % 1) : GLOW_COL[car.glow] || '#33e6ff', L2 = (MODELS[style] || MODELS[0]).front;
+  if (car.glow && GLOW_COL[car.glow] && world) { // neon underglow: tubes round the underside of the body, and a soft pool of light on the road shaped to the car
+    const gc = GLOW_COL[car.glow], Mg = MODELS[style] || MODELS[0], zb = Mg.body[0][0], zf2 = Mg.front, mid = (zb + zf2) / 2, len = zf2 - zb;
+    const hw = keyAt(Mg.body, mid)[3], yb = Math.min(...Mg.body.map(r => r[1])) + .04;
+    for (const sg of [-1, 1]) GL.draw('box', M4.mul(base, M4.TRS(sg * (hw - .2), yb, mid, 0, .07, .05, len * .72)), gc, 1, 1, 0, false);
+    for (const zz of [zb + .35, zf2 - .4]) GL.draw('box', M4.mul(base, M4.TRS(0, yb, zz, 0, hw * 1.4, .05, .07)), gc, 1, 1, 0, false);
     const g = world.groundAt(car.pos[0], car.pos[2], car.pos[1]), hgt = car.pos[1] - g;
-    for (const sg of [-1, 1]) GL.draw('box', M4.mul(base, M4.TRS(sg * .8, -.5, 0, 0, .06, .05, L2 * 1.5)), gc, 1, 1, 0, false);
-    if (isFinite(g) && hgt < 3) { const fw = qrot(car.q, [0, 0, 1]), k = Math.max(0, 1 - Math.max(0, hgt - .8) / 2);
-      GL.draw('cyl', M4.chain(M4.T(car.pos[0], g + .07, car.pos[2]), M4.RY(Math.atan2(fw[0], fw[2])), M4.S(3.4 * ks, .02, 6.2 * ks)), gc, .3 * k, 1, 0, false);
-      GL.draw('cyl', M4.chain(M4.T(car.pos[0], g + .08, car.pos[2]), M4.RY(Math.atan2(fw[0], fw[2])), M4.S(2.4 * ks, .02, 5 * ks)), gc, .35 * k, 1, 0, false); }
+    if (isFinite(g) && hgt < 3.5) { const fw = qrot(car.q, [0, 0, 1]), k = Math.max(0, 1 - Math.max(0, hgt - 1) / 2.4), ya = Math.atan2(fw[0], fw[2]);
+      const cx = car.pos[0] + fw[0] * mid * ks, cz = car.pos[2] + fw[2] * mid * ks;
+      for (let j = 0; j < 6; j++) { const f = j / 5, w2 = 2 * hw + 2.6 - f * 2.8, l2 = len + 2.6 - f * 2.4;   // a soft glow: many faint layers, brightest under the middle
+        GL.draw('cyl', M4.chain(M4.T(cx, g + .05 + j * .004, cz), M4.RY(ya), M4.S(w2 * ks, .01, l2 * ks)), gc, (.035 + f * .045) * k, 1, 0, false); } }
   }
   drawCrew(car, base);
   // damage: scorch marks, missing bumpers, the bonnet or doors gone

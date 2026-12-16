@@ -106,7 +106,7 @@ const GL = (() => {
   precision highp float;
   in vec3 vN; in vec3 vW; in vec3 vC; in vec4 vL; in float vH;
   uniform vec3 uColor, uLight, uCam, uSkyTop, uSkyHor, uSun;
-  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY, uNight, uTime; uniform int uMat, uPcf; uniform bool uShadowOn; uniform vec4 uMoon;
+  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY, uNight, uTime; uniform int uMat, uPcf; uniform bool uShadowOn; uniform vec4 uMoon, uFx;
   uniform highp sampler2D uShadow;
   out vec4 o;
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -120,6 +120,27 @@ const GL = (() => {
       c += vec3(.55,.6,.85)*pow(max(md, 0.), 90.)*.55 + vec3(.3,.32,.45)*pow(max(md, 0.), 12.)*.25;
       float disc = smoothstep(uMoon.w - .0012, uMoon.w + .0004, md);
       vec2 mq = (d.xz - uMoon.xz)*90.; c = mix(c, vec3(1.02,.98,.88) - (vnoise(mq)*.5 + vnoise(mq*2.3)*.3)*.22, disc); }
+    if (uFx.x == 1. && d.y > -.05) { // the northern lights: green curtains with violet tops, rippling slowly, vertical rays in them
+      vec2 q = d.xz/(max(d.y, 0.) + .3);
+      float a = 0.;
+      for (int i = 0; i < 3; i++) { float fi = float(i);
+        float wv = q.x*.55 + q.y*.25*fi + fi*1.9 + sin(q.y*.9 + uTime*.11 + fi*2.)*.9 + vnoise(q*.5 + vec2(uTime*.03, fi*5.))*2.4;
+        float ln = abs(fract(wv*.28) - .5);
+        float cur = smoothstep(.16, .0, ln)*(.65 + .35*sin(uTime*.7 + fi*3. + q.x));
+        float rays = .45 + .55*vnoise(vec2(wv*18., fi*7. + uTime*.4));
+        a += cur*rays*(.7 - fi*.15); }
+      float hgt = smoothstep(-.02, .22, d.y)*smoothstep(.95, .4, d.y);
+      vec3 ac = mix(vec3(.1, 1., .5), vec3(.75, .3, 1.), smoothstep(.18, .6, d.y));
+      c += ac*a*hgt*1.1;
+    }
+    if (uFx.x == 2.) { // under the sea: light from the surface above, shafts of it slanting down, a shimmering surface overhead
+      float up = clamp(d.y*.5 + .5, 0., 1.);
+      float az = atan(d.z, d.x);
+      float sh = vnoise(vec2(az*9., uTime*.12))*vnoise(vec2(az*23. + 3., uTime*.2));
+      c += vec3(.35, .65, .75)*sh*smoothstep(.1, .8, up)*.55;
+      if (d.y > .45) { vec2 q = d.xz/d.y*6.; float rip = vnoise(q + uTime*.3)*vnoise(q*1.7 - uTime*.25); c += vec3(.6, .85, .9)*smoothstep(.25, .55, rip)*smoothstep(.45, .9, d.y)*.6; }
+      return c;
+    }
     if (d.y > .02) { // soft clouds painted on the dome
       vec2 q = d.xz/(d.y+.25)*1.6;
       float cl = vnoise(q*1.3)*.55 + vnoise(q*3.1)*.3 + vnoise(q*7.)*.15;
@@ -224,6 +245,13 @@ const GL = (() => {
     c = mix(c, base*(1.25 + 2.2*smoothstep(.6, 1., uEmis)), uEmis);   // really bright things go over 1, so they bloom
     c = c*(1.06) / (1. + c*.06);                       // gentle highlight roll-off
     float lum = dot(c, vec3(.299,.587,.114)); c = mix(vec3(lum), c, 1.02);
+    if (uFx.x == 2. && uMat != 3) { // sunlight through the waves: rippling caustics on everything facing up
+      vec2 cp = vW.xz*.13 + vW.y*.02; float T2 = uTime*.6;
+      vec2 q1 = cp + vec2(sin(cp.y*1.7 + T2), cos(cp.x*1.5 - T2*.8))*.6, q2 = cp*1.6 + vec2(cos(cp.y*2.1 - T2*1.2), sin(cp.x*1.9 + T2))*.5;
+      float ca = pow(abs(sin(q1.x*3.1) + sin(q1.y*3.4)), 3.)*.12 + pow(abs(sin(q2.x*2.6 + q2.y*2.2)), 6.)*.35;
+      c *= vec3(.78, .9, .98);   // the water soaks up the reds
+      c += base*vec3(.55, .8, .85)*ca*.55*max(n.y, 0.)*(.6 + .4*sh)*smoothstep(260., 40., dist);
+    }
     float f = smoothstep(uFogN, uFogF, dist);
     f = max(f, smoothstep(uHazeY, uHazeY-110., vW.y));   // haze in the depths: pillars and towers vanish into it
     vec3 fogc = sky(normalize(vec3(V.x, max(V.y, .02), V.z)));
@@ -557,7 +585,7 @@ const GL = (() => {
     ['uVP', 'uC', 'uR', 'uU', 'uSz', 'uCol', 'uKind', 'uSeed', 'uFogN', 'uFogF', 'uLit', 'uCam', 'uSun', 'uSkyHor', 'uLightS', 'uT'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
     ['uVP', 'uM', 'uUV', 'uTex', 'uMode', 'uAlpha', 'uFogN', 'uFogF', 'uLight', 'uSun', 'uCam', 'uSkyHor'].forEach(n => SU[n] = gl.getUniformLocation(sprog, n));
     quadMesh = upload({ p: [-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0], n: Array(18).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), c: Array(18).fill(1) });
-    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf','uTime','uWave','uTimeV','uMoon'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf','uTime','uWave','uTimeV','uMoon','uFx'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     ['uLVP','uM'].forEach(n => DU[n] = gl.getUniformLocation(dprog, n));
     for (const k in prims) meshes[k] = upload(prims[k]);
     skyMesh = meshes.sphere;
@@ -666,7 +694,7 @@ const GL = (() => {
     gl.uniformMatrix4fv(U.uLVP, false, lightVP);
     gl.uniform3f(U.uCam, ...cam); gl.uniform3f(U.uLight, ...L); gl.uniform1f(U.uHazeY, f.hazeY ?? -60);
     gl.uniform3f(U.uSkyTop, ...f.skyTop); gl.uniform3f(U.uSkyHor, ...f.skyHor); gl.uniform3f(U.uSun, ...f.sun);
-    gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF); gl.uniform1f(U.uNight, f.night || 0); { const mo = f.moon; gl.uniform4f(U.uMoon, mo ? mo[0] : 0, mo ? mo[1] : 1, mo ? mo[2] : 0, mo ? mo[3] : 0); } gl.uniform1i(U.uPcf, QUAL[Q].pcf); gl.uniform1f(U.uTime, (performance.now() / 1000) % 3600); gl.uniform1f(U.uTimeV, (performance.now() / 1000) % 3600); gl.uniform1f(U.uWave, 0);
+    gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF); gl.uniform1f(U.uNight, f.night || 0); { const mo = f.moon; gl.uniform4f(U.uMoon, mo ? mo[0] : 0, mo ? mo[1] : 1, mo ? mo[2] : 0, mo ? mo[3] : 0); gl.uniform4f(U.uFx, f.fx || 0, 0, 0, 0); } gl.uniform1i(U.uPcf, QUAL[Q].pcf); gl.uniform1f(U.uTime, (performance.now() / 1000) % 3600); gl.uniform1f(U.uTimeV, (performance.now() / 1000) % 3600); gl.uniform1f(U.uWave, 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U.uShadow, 0);
     gl.uniform1i(U.uShadowOn, 1);
     // sky dome

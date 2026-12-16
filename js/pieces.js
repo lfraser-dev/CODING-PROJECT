@@ -330,34 +330,68 @@ class World {
     this.pieces = this.pieces.filter(p => !list.includes(p));
     this.rebuild(list.some(p => HOLE.has(p.type)));
   }
-  // a giant picnic thing at (x, y, z), about s across
-  picnicThing(add, addTo, glow, kind, x, y, z, s, ya) {
-    const M = M4.chain(M4.T(x, y, z), M4.RY(ya)), P = (prim, m, c) => add(prim, M4.mul(M, m), c);
-    switch (kind % 7) {
-      case 0: // a mug of tea
-        P('cyl', M4.TRS(0, s * .9, 0, 0, s * 1.4, s * 1.8, s * 1.4), '#e8323f'); P('cyl', M4.TRS(0, s * 1.79, 0, 0, s * 1.25, .1, s * 1.25), '#8a5a2e');
-        for (let k = 0; k < 8; k++) { const an = -Math.PI / 2 + k / 7 * Math.PI; P('box', M4.chain(M4.T(s * .75 + Math.cos(an) * s * .45 + s * .2, s * .9 + Math.sin(an) * s * .5, 0), M4.RZ(an), M4.S(s * .15, s * .28, s * .2)), '#e8323f'); }
-        break;
-      case 1: // a birthday cake with candles
-        P('cyl', M4.TRS(0, s * .45, 0, 0, s * 2.2, s * .9, s * 2.2), '#f7d6e0'); P('cyl', M4.TRS(0, s * 1.2, 0, 0, s * 1.6, s * .7, s * 1.6), '#ff9ac2'); P('cyl', M4.TRS(0, s * .92, 0, 0, s * 2.24, s * .08, s * 2.24), '#ffffff');
-        for (let k = 0; k < 6; k++) { const an = k / 6 * 6.28; P('cyl', M4.TRS(Math.cos(an) * s * .5, s * 1.8, Math.sin(an) * s * .5, 0, s * .08, s * .5, s * .08), ['#33a8ff', '#ffd23a', '#3ddc84'][k % 3]); addTo(glow, 'cone', M4.mul(M, M4.TRS(Math.cos(an) * s * .5, s * 2.12, Math.sin(an) * s * .5, 0, s * .07, s * .16, s * .07)), '#ffb21f'); }
-        P('sphere', M4.TRS(0, s * 1.65, 0, 0, s * .25, s * .25, s * .25), '#d6141e'); break;
-      case 2: // an apple with a leaf
-        P('sphere', M4.TRS(0, s * .85, 0, 0, s * 1.8, s * 1.6, s * 1.8), '#d6262e'); P('cyl', M4.TRS(0, s * 1.75, 0, .3, s * .07, s * .45, s * .07), '#5a3a22'); P('sphere', M4.chain(M4.T(s * .2, s * 1.85, 0), M4.RZ(-.6), M4.S(s * .35, s * .06, s * .18)), '#3e9a32'); break;
-      case 3: // a sandwich on a plate
-        P('cyl', M4.TRS(0, s * .06, 0, 0, s * 2.6, s * .12, s * 2.6), '#f4f4f0'); P('cyl', M4.TRS(0, s * .13, 0, 0, s * 2.2, s * .04, s * 2.2), '#d9dde2');
-        for (const [yy, c, k2] of [[.25, '#e8c48a', 1], [.4, '#ffd23a', .98], [.48, '#e8302a', .9], [.56, '#5fbf3a', 1.04], [.72, '#e8c48a', 1]]) P('wedge', M4.TRS(0, s * yy, 0, 0, s * 1.4 * k2, s * (c === '#e8c48a' ? .22 : .08), s * 1.4 * k2), c);
-        break;
-      case 4: // a picnic basket
-        P('box', M4.TRS(0, s * .6, 0, 0, s * 2, s * 1.2, s * 1.3), '#b07a3a'); for (let k = 0; k < 5; k++) P('box', M4.TRS(0, s * (.2 + k * .22), s * .66, 0, s * 2.02, s * .06, .1), '#8a5a2a');
-        for (let k = 0; k < 9; k++) { const an = k / 8 * Math.PI; P('box', M4.chain(M4.T(Math.cos(an) * s * .8, s * 1.2 + Math.sin(an) * s * .8, 0), M4.RZ(an), M4.S(s * .1, s * .3, s * .1)), '#8a5a2a'); }
-        P('box', M4.TRS(0, s * 1.23, 0, 0, s * 2.05, s * .08, s * 1.35), '#e8323f'); break;
-      case 5: // a watermelon slice
-        P('wedge', M4.chain(M4.T(0, s * .5, 0), M4.S(s * 2.4, s * 1, s * .5)), '#ff4a5a'); P('box', M4.TRS(0, s * .05, 0, 0, s * 2.4, s * .12, s * .52), '#2f8a3a');
-        for (let k = 0; k < 6; k++) P('sphere', M4.TRS((k - 2.5) * s * .3, s * .35 + (k % 2) * s * .15, s * .26, 0, s * .05, s * .09, s * .03), '#1b1a1e'); break;
-      default: // a ketchup bottle lying next to a dollop
-        P('cyl', M4.chain(M4.T(0, s * .5, 0), M4.RZ(Math.PI / 2), M4.S(s, s * 2.2, s)), '#d6141e'); P('cyl', M4.chain(M4.T(s * 1.35, s * .5, 0), M4.RZ(Math.PI / 2), M4.S(s * .5, s * .5, s * .5)), '#f4f4f0');
-        P('lowsphere', M4.TRS(s * 2.2, s * .1, s * .2, 0, s * .8, s * .25, s * .6), '#c40e18'); break;
+  // the moving parts of Aurora Ice Road and Lost Atlantis
+  drawSeaLife(t) {
+    const T = this.track, TK = T.theme.key, eye = G.eye || [0, 0, 0];
+    if (TK === 'aurora') {
+      for (let k = 0; k < T.orcas.length; k++) { // the orcas
+        const o = T.orcas[k], st = T.orcaAt(k, t);
+        if (Math.hypot(o.x - eye[0], o.z - eye[2]) > 700) continue;
+        if (st.warn) { const lat = -st.sg * (o.E + 9), x = o.x + o.tz * lat, z = o.z - o.tx * lat, y = o.y - 1.4;   // bubbles boiling up in the hole it's about to come out of
+          for (let r = 0; r < 2; r++) { const f = (t * 1.4 + r * .5) % 1; GL.draw('cyl', M4.TRS(x, y + .05, z, 0, 1 + f * 5, .02, 1 + f * 5), '#e8f6ff', .5 * (1 - f), .3, 0, false); }
+          if (Math.random() < .6) G.particles.push({ x: x + (Math.random() - .5) * 3, y, z: z + (Math.random() - .5) * 3, vx: 0, vy: 1.5 + Math.random(), vz: 0, life: .5, max: .5, col: '#e8f6ff', s: .3, g: 0, a: .8 }); }
+        if (st.f < 0) { o.splashN = -1; continue; }
+        const P = T.orcaPos(k, st.f, st.sg), P2 = T.orcaPos(k, Math.min(1, st.f + .03), st.sg), dv = v3.norm(v3.sub(P2, P));
+        const R = M4.chain(M4.T(...P), M4.RY(Math.atan2(dv[0], dv[2])), M4.RX(-Math.asin(Math.max(-1, Math.min(1, dv[1])))), M4.RZ(st.sg * .25)), O = (prim, m, c, e = 0) => GL.draw(prim, M4.mul(R, m), c, 1, e, 4);
+        const wag = Math.sin(t * 9) * .25;
+        O('sphere', M4.S(2.2, 2.3, 8.2), '#14161b'); O('sphere', M4.TRS(0, -.55, .8, 0, 1.7, 1.4, 6.2), '#f4f6f8');
+        for (const s2 of [-1, 1]) { O('sphere', M4.TRS(s2 * .95, .45, 2.6, 0, .25, .45, 1.1), '#f4f6f8'); O('box', M4.chain(M4.T(s2 * 1.3, -.7, 1.2), M4.RZ(s2 * -.5), M4.RX(.3), M4.S(1.8, .15, 1)), '#14161b'); }
+        O('cone', M4.chain(M4.T(0, 1.9, -.3), M4.RX(-.25), M4.S(.35, 2.8, 1.6)), '#14161b');                                   // the tall dorsal fin
+        O('box', M4.chain(M4.T(0, 0, -4.2), M4.RX(wag), M4.T(0, 0, -.8), M4.S(.5, .45, 1.8)), '#14161b');
+        O('box', M4.chain(M4.T(0, 0, -4.2), M4.RX(wag), M4.T(0, 0, -1.8), M4.S(3.4, .15, 1.2)), '#14161b');                   // tail flukes
+        const end = st.f < .1 ? 0 : st.f > .9 ? 1 : -1;
+        if (end >= 0 && o.splashN !== st.n * 2 + end) { o.splashN = st.n * 2 + end; const lat = (end ? 1 : -1) * st.sg * (o.E + 9), sx = o.x + o.tz * lat, sz = o.z - o.tx * lat;   // a big splash going in and coming out
+          for (let i = 0; i < 26; i++) { const an = Math.random() * 6.28, sp = 2 + Math.random() * 5; G.particles.push({ x: sx, y: o.y - 1, z: sz, vx: Math.cos(an) * sp, vy: 6 + Math.random() * 8, vz: Math.sin(an) * sp, life: 1, max: 1, col: '#e8f6ff', s: .5, g: 14, grow: 1.4, a: .8 }); }
+          if (Math.hypot(sx - eye[0], sz - eye[2]) < 120) SFX.splash(.9); }
+      }
+      if (this.lighthouse) { const [lx, ly, lz] = this.lighthouse; for (const off of [0, Math.PI]) { const a = t * .7 + off;   // the lighthouse beam sweeping round
+        GL.draw('cone', M4.chain(M4.T(lx + Math.cos(a) * 80, ly, lz + Math.sin(a) * 80), M4.RY(-a), M4.RZ(Math.PI / 2), M4.S(14, 160, 14)), '#fff2c0', .1, 1, 0, false); } }
+      for (let i = 0; i < 5; i++) G.particles.push({ x: eye[0] + (Math.random() - .5) * 90, y: eye[1] + 8 + Math.random() * 25, z: eye[2] + (Math.random() - .5) * 90, vx: (Math.random() - .5) * 1.5 + 1, vy: -2.5, vz: (Math.random() - .5) * 1.5, life: 5, max: 5, col: '#ffffff', s: .14, g: 0, emis: .4 });   // snow drifting down
+    }
+    if (TK === 'deep') {
+      for (let k = 0; k < T.vents.length; k++) { // the hot vents
+        const v = T.vents[k], s = T.ventAt(k, t), y = this.track.height(v.x, v.z) + .02; if (Math.hypot(v.x - eye[0], v.z - eye[2]) > 400) continue;
+        const heat = s === 0 ? .35 : s < 0 ? .5 - s * .5 : 1;
+        GL.draw('cyl', M4.TRS(v.x, y + .05, v.z, 0, 5.4, .12, 5.4), '#2a2a2e', 1, 0, 0); GL.draw('cyl', M4.TRS(v.x, y + .1, v.z, 0, 3.6, .08, 3.6), '#ff6a1a', 1, heat, 0, false);
+        for (let j = 0; j < 8; j++) { const an = j / 8 * 6.28; GL.draw('box', M4.chain(M4.T(v.x + Math.cos(an) * 2.2, y + .14, v.z + Math.sin(an) * 2.2), M4.RY(-an), M4.S(.5, .06, .9)), j % 2 ? '#ffd23a' : '#1b1b1b', 1, .2, 0, false); }
+        if (s === 0 && Math.random() < .2) G.particles.push({ x: v.x + (Math.random() - .5) * 2, y: y + .3, z: v.z + (Math.random() - .5) * 2, vx: 0, vy: 2, vz: 0, life: 1.5, max: 1.5, col: '#d8f4ff', s: .22, g: -1, a: .7 });
+        if (s < 0) for (let j = 0; j < 3; j++) G.particles.push({ x: v.x + (Math.random() - .5) * 3, y: y + .3, z: v.z + (Math.random() - .5) * 3, vx: (Math.random() - .5), vy: 3 + Math.random() * 3, vz: (Math.random() - .5), life: 1.2, max: 1.2, col: '#e8f8ff', s: .3, g: -2, a: .8 });
+        if (s >= 1) { const f = s - 1; for (let j = 0; j < 9; j++) { const q = (t * 2.2 + j / 9) % 1, r = 1.6 + q * 2.2; GL.draw('sphere', M4.TRS(v.x + Math.sin(t * 7 + j) * .4 * q, y + .5 + q * 16, v.z + Math.cos(t * 6 + j) * .4 * q, 0, r, r * 1.3, r), q < .3 ? '#ffffff' : '#cfeeff', .1, .75 - q * .5, 0, false); }
+          GL.puff(v.x, y + 4, v.z, 6, 9, '#ff9a3a', .25 * (1 - f), 1, 0, k); }
+      }
+      for (let ci = 0; ci < T.currents.length; ci++) { const c = T.currents[ci]; // the currents: glowing chevrons on the road showing which way it's pushing, and streaming bubbles
+        for (let s = c.s0 + 4; s < c.s1 - 4; s += 7) { const p = T.sampleAt(s), cu = T.currentAt(s, t); if (Math.hypot(p.x - eye[0], p.z - eye[2]) > 300) continue;
+          if (Math.abs(cu) < .05) continue;
+          for (let j = -2; j <= 2; j++) { const lat = j * p.E * .38 + cu * ((t * 6) % 3.5), ya = p.ang + (cu > 0 ? Math.PI / 2 : -Math.PI / 2);
+            for (const s2 of [-1, 1]) GL.draw('box', M4.chain(M4.T(p.x + p.tz * lat, p.y + .08, p.z - p.tx * lat), M4.RY(ya), M4.RY(s2 * .6), M4.T(s2 * .55, 0, 0), M4.S(1.3, .03, .35)), '#5ffff0', Math.abs(cu) * .7, 1, 0, false); }
+          if (Math.random() < .5) { const lat = -cu * p.E; G.particles.push({ x: p.x + p.tz * lat, y: p.y + .5 + Math.random() * 3, z: p.z - p.tx * lat, vx: p.tz * cu * 14, vy: .5, vz: -p.tx * cu * 14, life: 2, max: 2, col: '#d8f4ff', s: .25, g: 0, a: .7 }); } } }
+      const cx = T.w * CELL / 2, cz = T.h * CELL / 2;
+      { const a = t * .045, wx = cx + Math.cos(a) * 300, wz = cz + Math.sin(a) * 300, wy = T.midY + 55 + Math.sin(t * .3) * 8;   // a humpback whale, gliding round in a huge circle
+        const R = M4.chain(M4.T(wx, wy, wz), M4.RY(-a), M4.RX(Math.sin(t * .6) * .08)), Wd = (prim, m, c) => GL.draw(prim, M4.mul(R, m), c, 1, 0, 4), fl = Math.sin(t * 1.2) * .35;
+        Wd('sphere', M4.S(13, 11, 46), '#3d4f63'); Wd('sphere', M4.TRS(0, -3, 6, 0, 10, 6, 30), '#b9c4cc');
+        for (const s2 of [-1, 1]) Wd('box', M4.chain(M4.T(s2 * 6, -2, 9), M4.RZ(s2 * (.5 + fl)), M4.T(s2 * 7, 0, 0), M4.S(14, .8, 4)), '#3d4f63');
+        Wd('box', M4.chain(M4.T(0, 0, -21), M4.RX(fl), M4.T(0, 0, -5), M4.S(4, 3, 10)), '#3d4f63'); Wd('box', M4.chain(M4.T(0, 0, -21), M4.RX(fl), M4.T(0, 0, -10), M4.S(18, .8, 5)), '#3d4f63');
+        for (const s2 of [-1, 1]) Wd('sphere', M4.TRS(s2 * 5.4, 1, 14, 0, .8, .8, .8), '#0b0e12'); }
+      for (let i = 0; i < 16; i++) { // jellyfish drifting by the road, pulsing and glowing
+        const p = T.S[Math.floor((i + .5) / 16 * (T.S.length - 1))], sg = i % 2 ? 1 : -1, lat = sg * (p.E + 6 + (i % 3) * 4), pu = Math.sin(t * 2.2 + i);
+        const x = p.x + p.tz * lat + Math.sin(t * .3 + i) * 4, z = p.z - p.tx * lat + Math.cos(t * .25 + i) * 4, y = p.y + 6 + Math.sin(t * .5 + i * 2) * 3 + pu * .4, c = ['#ff8ad8', '#9a7aff', '#5ffff0'][i % 3];
+        GL.draw('sphere', M4.TRS(x, y, z, 0, 3 + pu * .4, 1.8 - pu * .3, 3 + pu * .4), c, .55, .8, 0, false);
+        for (let j = 0; j < 6; j++) { const an = j / 6 * 6.28; GL.draw('box', M4.TRS(x + Math.cos(an) * .9, y - 2.4, z + Math.sin(an) * .9, 0, .06, 3.6 + Math.sin(t * 3 + j) * .5, .06), c, .6, 1, 0, false); } }
+      for (let f = 0; f < 4; f++) { // schools of little fish
+        const p = T.S[Math.floor((f + .3) / 4 * (T.S.length - 1))], ang = t * (.35 + f * .08) * (f % 2 ? -1 : 1), fx0 = p.x + Math.cos(ang) * 22, fz0 = p.z + Math.sin(ang) * 22, fy = p.y + 9 + f * 2, head = -ang + (f % 2 ? 0 : Math.PI);
+        for (let b = 0; b < 14; b++) { const ox = Math.sin(b * 2.3) * 3, oy = Math.cos(b * 1.7) * 1.5, oz = Math.cos(b * 3.1) * 3, R = M4.chain(M4.T(fx0 + ox, fy + oy, fz0 + oz), M4.RY(head + Math.sin(t * 8 + b) * .2));
+          GL.draw('box', M4.mul(R, M4.S(.3, .55, 1.1)), f % 2 ? '#ffd23a' : '#3ab0ff', 1, .1, 0, false); GL.draw('box', M4.mul(R, M4.TRS(0, 0, -.7, 0, .06, .5, .4)), '#ff8a1f', 1, .1, 0, false); } }
+      for (let i = 0; i < 3; i++) G.particles.push({ x: eye[0] + (Math.random() - .5) * 70, y: eye[1] - 12 + Math.random() * 6, z: eye[2] + (Math.random() - .5) * 70, vx: 0, vy: 2.2 + Math.random(), vz: 0, life: 6, max: 6, col: '#dff6ff', s: .16, g: 0, a: .7 });   // bubbles drifting up
     }
   }
   resetForRace() {
@@ -579,6 +613,10 @@ class World {
     for (let k = 0; k < (this.krakens || []).length; k++) { const kr = this.krakens[k], al = (x - kr.x) * kr.tx + (z - kr.z) * kr.tz;   // the kraken's tentacle across the road
       if (!ahead || Math.abs(al) > 6) continue; const st = this.track.krakenAt(k, t + ahead).st; /* only a warning for the AI: getting slammed hurts, it doesn't kill */ if ((st === 2 || st === 3 || (ahead && st === 1 && this.track.krakenAt(k, t + ahead).v > .7)) && Math.abs(y - kr.y) < 6) return 'KRAKENED'; }
     if (ahead) {
+      const T2 = this.track;
+      for (let k = 0; k < (T2.orcas || []).length; k++) { const st = T2.orcaAt(k, t + ahead); if (st.f < 0 && !st.warn) continue; const o = T2.orcas[k];
+        if (Math.abs((x - o.x) * o.tx + (z - o.z) * o.tz) < 5 && Math.abs(y - o.y) < 6) return 'ORCA'; }
+      for (let k = 0; k < (T2.vents || []).length; k++) { const v = T2.vents[k]; if (T2.ventAt(k, t + ahead) === 0) continue; if (Math.hypot(x - v.x, z - v.z) < 4.2 && Math.abs(y - v.y) < 5) return 'VENT'; }
       for (let k = 0; k < (this.gates || []).length; k++) { const g = this.gates[k], al = (x - g.x) * g.tx + (z - g.z) * g.tz, lt = (x - g.x) * g.tz - (z - g.z) * g.tx;
         if (Math.abs(al) < 3 && Math.abs(lt) < g.E + 1 && Math.abs(y - g.y) < 6 && this.track.portAt(k, t + ahead) < .45) return 'PORTCULLISED'; }
       for (let k = 0; k < (this.cats || []).length; k++) { const c = this.catShot(k, t + ahead);
@@ -656,11 +694,17 @@ class World {
     for (let k = 0; k < (this.cats || []).length; k++) { // a catapult boulder landing on you
       const c = this.catShot(k, t); if (c.u < c.F || c.u > c.F + .3 || t < (cd['cat' + k] || 0)) continue;
       const dx = car.x - c.tg[0], dz = car.z - c.tg[2], dd = Math.hypot(dx, dz);
-      if (dd < 4.3 && Math.abs(car.y - c.tg[1]) < 4) { const kd = this.cats[k].kind; cd['cat' + k] = t + 1.5; out.push({ dmg: kd === 'ship' ? 30 : kd === 'bolt' ? 26 : 38, stun: kd === 'bolt' ? 1.8 : 0, why: kd === 'bolt' ? 'STRUCK BY LIGHTNING' : kd === 'meteor' ? 'HIT BY A METEOR' : kd === 'ship' ? 'CANNONBALLED' : kd === 'lava' ? 'LAVA BOMBED' : 'CATAPULTED', dv: [dx / (dd + .3) * 9, 12, dz / (dd + .3) * 9] }); }
+      if (dd < 4.3 && Math.abs(car.y - c.tg[1]) < 4) { const kd = this.cats[k].kind; cd['cat' + k] = t + 1.5; out.push({ dmg: kd === 'ship' ? 30 : 38, why: kd === 'meteor' ? 'HIT BY A METEOR' : kd === 'ship' ? 'CANNONBALLED' : kd === 'lava' ? 'LAVA BOMBED' : 'CATAPULTED', dv: [dx / (dd + .3) * 9, 12, dz / (dd + .3) * 9] }); }
     }
-    if (this.track.grill && !(cd.grill > t)) { // on the barbecue while its grill bars are flaming
-      const inf = this.track.info(car.x, car.z), z = inf ? this.track.grillZone(inf.s) : -1;
-      if (z >= 0 && inf.al < inf.p.E && this.track.grillHeat(z, t) === 1 && Math.abs(car.y - inf.y) < 2.5) { cd.grill = t + 1; out.push({ dmg: 4, fire: 1.6, why: 'COOKED ON THE BARBECUE', dv: [0, 4, 0] }); }
+    const T = this.track;
+    for (let k = 0; k < (T.orcas || []).length; k++) { // an orca leaping across the road
+      const st = T.orcaAt(k, t); if (st.f < .08 || st.f > .92 || cd['orca' + k] > t) continue;
+      const P = T.orcaPos(k, st.f, st.sg); if (Math.hypot(car.x - P[0], car.z - P[2]) < 4.2 && Math.abs(car.y - P[1]) < 3.4) { const o = T.orcas[k];
+        cd['orca' + k] = t + 1.5; out.push({ dmg: 24, why: 'BREACHED BY AN ORCA', dv: [o.tz * st.sg * 16, 9, -o.tx * st.sg * 16] }); }
+    }
+    for (let k = 0; k < (T.vents || []).length; k++) { // standing on a vent as it erupts
+      const v = T.vents[k]; if (T.ventAt(k, t) < 1 || cd['vent' + k] > t) continue;
+      if (Math.hypot(car.x - v.x, car.z - v.z) < 3.4 && Math.abs(car.y - v.y) < 6) { cd['vent' + k] = t + 1.2; out.push({ dmg: 12, why: 'BOILED BY A VENT', dv: [0, 24, 0] }); }
     }
     for (let k = 0; k < (this.gates || []).length; k++) { // caught under a portcullis as it slams
       const g = this.gates[k], al = (car.x - g.x) * g.tx + (car.z - g.z) * g.tz, lt = (car.x - g.x) * g.tz - (car.z - g.z) * g.tx, o = this.track.portAt(k, t);
@@ -1290,6 +1334,7 @@ class World {
   underDepth(i, f, k) {
     const T = this.track, S = T.S;
     if (T.theme.key === 'sat') return 2.2;   // the satellite: a thin metal deck on a truss, not a lump of rock
+    if (T.theme.key === 'deep') return 2.6;  // Atlantis: marble causeways on columns
     if (!this.underD) {
       const N = S.length, nz = x => { const i0 = Math.floor(x), u = x - i0, e = u * u * (3 - 2 * u); return hash2(i0, 77) * (1 - e) + hash2(i0 + 1, 77) * e; };
       const D = S.map((p, j) => 9 + 24 * nz(j / 22) + 8 * nz(j / 7 + 30));
@@ -1352,7 +1397,6 @@ class World {
         if (sat && a.panel) { // a solar wing: dark blue cells in a silver grid, a silver frame round the edge
           const cx2 = Math.floor((al + 60) / 2.4), cz2 = Math.floor(s / 2.4), edgeF = al > a.E - 1.2, frame = cz2 % 5 === 0;
           col = edgeF ? H('#c9d0db') : frame ? H('#7d8696') : (cx2 + cz2) % 2 ? H('#17306f') : H('#1e3d8a'); }
-        else if (a.grill && al <= w + 1.2) { const bar = (s % 1.3) < .55; col = al > w - .6 ? H('#9a2a22') : bar ? H('#2c2a2e') : H('#120a07'); }   // the barbecue grill: iron bars over the coals
         else if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : mixc(g1, g2, nz, .06);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
         else if (al > w - 1.4 && a.pin) col = (Math.floor(s / 3) % 2) ? H('#c9d0db') : H('#6b7280');   // chrome kerbs on the tables
@@ -1367,12 +1411,12 @@ class World {
         else if (jung) { // a packed-earth jungle road: patchy, with darker wheel ruts and fallen leaves
           const rut = Math.abs(al - w * .42) < 1.2 || Math.abs(al - w * .1) < .7;
           col = rut ? mixc(je3, je1, .3 + nz * .4, .06) : mixc(je1, je2, nz, .08); }
-        else if (th.key === 'haunt' && al > w - 1.4) col = mixc(H('#4a4652'), H('#3d3a45'), (Math.floor(s / 1.6) % 2) * .7, .1);   // old stone kerbs
-        else if (th.key === 'picnic' && al > w - 1.4) col = (Math.floor(s / .9) % 2) ? H('#b07a3a') : H('#8a5a2a');   // a wicker edge
-        else if (th.key === 'haunt' && !a.kick && !(s > T.L - 8)) { const cx3 = Math.floor((lat + 100) / 1.1 + (Math.floor(s / .9) % 2) * .5), cz3 = Math.floor(s / .9), hh = hash2(cx3, cz3);   // a cobbled road, mossy in places
-          col = mixc(H('#44414c'), H('#4e4a57'), hh, .08); if (nz > .7 && hh > .7) col = mixc(H('#3e4636'), H('#454d3c'), hh, .06); }
-        else if (th.key === 'picnic' && !a.kick && !(s > T.L - 8)) { const gx = Math.floor((lat + 100) / 2.2) % 2, gz = Math.floor(s / 2.2) % 2;   // the picnic blanket: red gingham
-          col = gx && gz ? H('#d43a40') : gx || gz ? H('#ec9da0') : H('#f6f0ea'); col = col.map(v => v * (.96 + hk * .06)); }
+        else if (th.key === 'aurora' && al > w - 1.4) col = mixc(H('#f2f7fb'), H('#e4eef5'), nz, .05);   // snowbanks at the edges of the ice road
+        else if (th.key === 'aurora' && !a.kick && !(s > T.L - 8)) { const tr = Math.abs(Math.abs(lat) - 2.6) < .7;   // ploughed ice: blue-grey, polished in the wheel tracks, cracked here and there
+          col = tr ? mixc(H('#93b0c6'), H('#9ab6cb'), hk, .03) : mixc(H('#b2c9d9'), H('#bcd1e0'), nz, .04); }
+        else if (th.key === 'deep' && al > w - 1.2) col = (Math.floor(s / 2.4) % 2) ? H('#c9a64a') : H('#b8953a');   // a gold kerb
+        else if (th.key === 'deep' && !a.kick && !(s > T.L - 8)) { const sl = Math.floor(s / 4.8), cl = Math.floor((lat + 100) / 4), jn = s % 4.8 < .25 || (lat + 100) % 4 < .2;   // marble paving slabs with gold inlay down the middle
+          col = jn ? H('#7d776a') : Math.abs(lat) < .25 ? H('#c9a23a') : mixc(H('#b9b19e'), H('#aba391'), hash2(sl, cl), .05); }
         else if (al > w - 1.4) col = sp >= 0 ? ((Math.floor(s / 4) % 2) ? tube1 : tube2) : a.bankMul > 1 ? ((Math.floor(s / 4) % 2) ? blue : white) : (Math.floor(s / 4) % 2) ? red : white;
         else if (a.pin) { // lacquered playfield: deep navy in long panels, with cyan inlane lines
           if (Math.abs(al - w * .56) < .22) col = H('#33e6ff');
@@ -1401,7 +1445,7 @@ class World {
       for (const sg of [-1, 1]) {
         const At = pt(a, sg * a.E), Bt = pt(b, sg * b.E), out = [sg * a.tz, 0, -sg * a.tx];
         const Am = [At[0], At[1] - .7, At[2]], Bm = [Bt[0], Bt[1] - .7, Bt[2]];
-        const dep = 6 + hash2(i, sg) * 3;
+        const dep = this.track.theme.key === 'deep' ? 2.6 : 6 + hash2(i, sg) * 3;
         quad(Gd, At, Bt, Bm, Am, a.pipe ? snow : lip, out);
         quad(Gd, Am, Bm, [Bt[0], b.y - dep, Bt[2]], [At[0], a.y - dep, At[2]], dirt, out);
       }
@@ -1558,35 +1602,30 @@ class World {
         if (k % 4 === 0) { const [lx, ly, lz] = edge(p, sg * (p.w + 6)); for (const [i2, j2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add('cyl', M4.TRS(lx + i2 * .8, ly + 1.8, lz + j2 * .8, 0, .15, 3.6, .15), '#f4f4f4');
           add('box', M4.TRS(lx, ly + 3.8, lz, a, 2.4, 1.4, 2.4), '#ff4d5e'); add('wedge', M4.TRS(lx, ly + 4.9, lz, a, 2.8, .8, 2.8), '#f4f4f4'); }
         solid(.4, 3);
-      } else if (TK === 'haunt') { // a graveyard: crooked headstones, crosses, jack-o'-lanterns, iron railings and ghostly lanterns
-        const m = k % 5, stone = col(['#6b6872', '#5d5a64', '#77737d'], k), dx = -p.tz * sg, dz = p.tx * sg;   // (dx, dz): towards the road
-        if (m === 0 || m === 3) { for (let j = 0; j < 3; j++) { const o = (j - 1) * 2.4, [gx, gy, gz] = edge(p, sg * (p.w + 3.4 + (j % 2) * 1.8)), X = gx + p.tx * o, Z = gz + p.tz * o, tl = (hash2(k, j) - .5) * .35, h2 = 1.5 + hash2(j, k) * .9;
-            add('box', M4.chain(M4.T(X, gy + h2 / 2 - .2, Z), M4.RY(a), M4.RZ(tl), M4.S(.35, h2, 1.3)), stone);
-            add('cyl', M4.chain(M4.T(X, gy + h2 - .2, Z), M4.RY(a), M4.RZ(tl), M4.RZ(Math.PI / 2), M4.S(1.3, .35, 1.3)), stone);
-            add('box', M4.chain(M4.T(X + dx * .18, gy + h2 * .55, Z + dz * .18), M4.RY(a), M4.RZ(tl), M4.S(.02, .12, .7)), '#3a3842');
-            add('box', M4.TRS(X - dx * 1.3, gy + .12, Z - dz * 1.3, a, 1.1, .3, 2.2), '#2f2a24'); }   // the grave mound
-          solid(1.4, 2.4); }
-        else if (m === 1) { add('box', M4.TRS(x, y + 2, z, a, .4, 4, .4), stone); add('box', M4.TRS(x, y + 2.9, z, a, .42, .4, 2.2), stone); add('cyl', M4.chain(M4.T(x, y + 2.9, z), M4.RY(a), M4.RZ(Math.PI / 2), M4.S(1.4, .3, 1.4)), shade(stone, .9));
-          add('box', M4.TRS(x, y + .3, z, a, 1.4, .6, 1.4), shade(stone, .8)); solid(.6, 4); }
-        else if (m === 2) { for (let j = 0; j < 2; j++) { const o = (j - .5) * 2.6, X = x + p.tx * o, Z = z + p.tz * o, r2 = .9 + j * .3;
-            add('lowsphere', M4.TRS(X, y + r2 * .7, Z, k + j, r2 * 1.2, r2 * .9, r2 * 1.2), '#e86a14'); add('cyl', M4.TRS(X, y + r2 * 1.5, Z, 0, .18, .5, .18), '#4a6a2a');
-            for (const e of [-1, 1]) addTo(glow, 'cone', M4.chain(M4.T(X + dx * r2 * 1.15 + p.tx * e * .35 * r2, y + r2 * .9, Z + dz * r2 * 1.15 + p.tz * e * .35 * r2), M4.RY(Math.atan2(dx, dz)), M4.RX(Math.PI / 2), M4.S(.25 * r2, .1, .25 * r2)), '#ffb21f');
-            addTo(glow, 'box', M4.TRS(X + dx * r2 * 1.15, y + r2 * .45, Z + dz * r2 * 1.15, Math.atan2(dx, dz) + Math.PI / 2, .9 * r2, .16 * r2, .05), '#ffb21f'); }
-          solid(1.4, 2); }
-        else { for (let j = -3; j <= 3; j++) { const X = x + p.tx * j * .9, Z = z + p.tz * j * .9; add('box', M4.TRS(X, y + 1.2, Z, a, .1, 2.4, .1), '#1b1a20'); add('cone', M4.TRS(X, y + 2.55, Z, 0, .22, .35, .22), '#1b1a20'); }
-          for (const hh of [.5, 1.9]) add('box', M4.TRS(x, y + hh, z, a, .08, .1, 6.4), '#1b1a20');
-          const [lx, ly, lz] = edge(p, sg * (p.w + 2.2)); add('box', M4.TRS(lx, ly + 2, lz, a, .2, 4, .2), '#1b1a20'); add('box', M4.TRS(lx + dx * .5, ly + 3.9, lz + dz * .5, a, .1, .1, .1), '#1b1a20');
-          add('box', M4.TRS(lx + dx * .9, ly + 3.4, lz + dz * .9, a, .5, .7, .5), '#2a2630'); addTo(glow, 'box', M4.TRS(lx + dx * .9, ly + 3.4, lz + dz * .9, a, .36, .5, .36), col(['#7fffd4', '#b46bff'], k)); solid(.4, 4); }
-      } else if (TK === 'picnic') { // you're ant-sized: crumbs, a strawberry, sugar cubes, a crisp, blueberries and a bottle cap
+      } else if (TK === 'aurora') { // the ice road: striped marker poles, ice crystals, little ice-fishing huts, snowdrifts
+        const m = k % 4, dx = -p.tz * sg, dz = p.tx * sg;
+        if (m === 0) { for (const o of [-1.2, 1.2]) { const X = x + p.tx * o, Z = z + p.tz * o; for (let j = 0; j < 5; j++) add('cyl', M4.TRS(X, y + .4 + j * .8, Z, 0, .16, .8, .16), j % 2 ? '#ffffff' : '#e8323f'); addTo(glow, 'box', M4.TRS(X + dx * .1, y + 3.6, Z + dz * .1, a, .2, .3, .05), '#ffb21f'); }
+          add('lowsphere', M4.TRS(x - dx * 1.5, y + .2, z - dz * 1.5, k, 4, 1.2, 2.4), '#eef4f9'); solid(.6, 4); }
+        else if (m === 1) { for (let j = 0; j < 6; j++) { const an = j * 1.05 + k, r = .4 + (j % 3) * .5, h2 = 1.4 + hash2(k, j) * 2.4;
+            addTo(veil, 'cone', M4.chain(M4.T(x + Math.cos(an) * r, y + h2 * .45, z + Math.sin(an) * r), M4.RZ(Math.cos(an) * .35), M4.RX(Math.sin(an) * .35), M4.S(.7, h2, .7)), j % 2 ? '#9fdcff' : '#c9ecff'); }
+          add('lowsphere', M4.TRS(x, y + .15, z, k, 2.8, .7, 2.8), '#e6eef5'); solid(1.4, 3); }
+        else if (m === 2) { const [hx, hy, hz] = edge(p, sg * (p.w + 6)), M = M4.chain(M4.T(hx, hy, hz), M4.RY(a + (hash2(k, 3) - .5) * .5));
+          add('box', M4.mul(M, M4.TRS(0, 1.2, 0, 0, 2.6, 2.4, 3.2)), col(['#9a3a2a', '#2f5a8a', '#3a6a3a'], k)); add('wedge', M4.mul(M, M4.TRS(0, 2.85, 0, 0, 3, 1, 3.6)), '#f2f6fa');
+          addTo(glow, 'box', M4.mul(M, M4.TRS(-1.31 * sg, 1.4, 0, 0, .05, .8, .9)), '#ffb84a'); add('box', M4.mul(M, M4.TRS(.8, 3.4, -.8, 0, .3, 1.2, .3)), '#3a3a3a');
+          add('cyl', M4.mul(M, M4.TRS(-1.6 * sg, .03, 1.8, 0, 1.4, .05, 1.4)), '#0c2a3c'); this.addStatic(hx, hz, 2.2, hy - 2, hy + 3.5); }
+        else { for (let j = 0; j < 3; j++) add('lowsphere', M4.TRS(x + p.tx * (j - 1) * 2.4, y + .4, z + p.tz * (j - 1) * 2.4, k + j, 2.6 + j * .6, 1.1 + (j % 2) * .6, 1.8), j % 2 ? '#eef4f9' : '#e2ecf4'); solid(1.6, 1.6); }
+      } else if (TK === 'deep') { // the sea floor of Atlantis: coral, giant clams, broken columns, anemones, treasure
         const m = k % 5;
-        if (m === 0) { for (let j = 0; j < 6; j++) add('lowsphere', M4.TRS(x + (hash2(k, j) - .5) * 4, y + .4, z + (hash2(j, k) - .5) * 4, j + k, .5 + hash2(k, j + 3) * .8, .4 + hash2(j, k + 3) * .4, .6 + hash2(k, j + 5) * .7), col(['#d9a55a', '#c98f45', '#e8bc72'], j)); solid(1.6, 1); }
-        else if (m === 1) { add('cone', M4.TRS(x, y + 1.8, z, k, 3.2, 3.6, 3.2), '#e8222e'); add('sphere', M4.TRS(x, y + 2.6, z, 0, 2.2, 1.6, 2.2), '#e8222e');
-          for (let j = 0; j < 14; j++) { const an = j * 2.4, hh = .8 + (j % 5) * .5, rr = 1.6 - (hh - .8) * .35; add('sphere', M4.TRS(x + Math.cos(an) * rr, y + hh + .2, z + Math.sin(an) * rr, 0, .12, .18, .12), '#ffe27a'); }
-          for (let j = 0; j < 5; j++) add('box', M4.chain(M4.T(x, y + 3.5, z), M4.RY(j * 1.26), M4.RX(.5), M4.T(0, 0, .9), M4.S(.5, .08, 1.6)), '#3e9a32'); add('cyl', M4.TRS(x, y + 4, z, 0, .15, .8, .15), '#3e7a2a'); solid(1.6, 4); }
-        else if (m === 2) { for (let j = 0; j < 3; j++) add('box', M4.TRS(x + p.tx * (j - 1) * 2.4, y + 1 + (j === 1) * 2, z + p.tz * (j - 1) * 2.4 * (j === 1 ? 0 : 1), a + j * .4, 2, 2, 2), j % 2 ? '#fbfbf8' : '#f2f2ee'); solid(2.6, 4); }
-        else if (m === 3) { add('lowsphere', M4.chain(M4.T(x, y + .9, z), M4.RY(k), M4.RX(.5), M4.S(3.6, .25, 2.8)), '#f2c44a'); for (let j = 0; j < 5; j++) add('sphere', M4.TRS(x + (hash2(k, j) - .5) * 4, y + 1 + hash2(j, k) * .3, z + (hash2(j, k + 1) - .5) * 3, 0, .12, .06, .12), '#c98a2a'); solid(2.2, 1.8); }
-        else { for (let j = 0; j < 3; j++) { add('sphere', M4.TRS(x + p.tx * (j - 1) * 2.2, y + 1, z + p.tz * (j - 1) * 2.2, 0, 1.1, 1, 1.1), '#3b4a9a'); add('cyl', M4.TRS(x + p.tx * (j - 1) * 2.2, y + 2, z + p.tz * (j - 1) * 2.2, 0, .5, .14, .5), '#2a2f5a'); }
-          const [cx2, cy2, cz2] = edge(p, sg * (p.w + 6.5)); add('cyl', M4.TRS(cx2, cy2 + .4, cz2, 0, 3.4, .8, 3.4), '#d62a2a'); add('cyl', M4.TRS(cx2, cy2 + .82, cz2, 0, 3, .05, 3), '#f2f2f2'); solid(1.2, 2); }
+        if (m === 0) { add('lowsphere', M4.TRS(x, y + .9, z, k, 2.4, 1.8, 2.2), col(['#ff8a6a', '#e86aa8', '#ffb03a'], k)); for (let j = 0; j < 3; j++) add('cyl', M4.chain(M4.T(x + p.tx * (j - 1) * 2.4, y + 1.6, z + p.tz * (j - 1) * 2.4), M4.RY(a + j), M4.RX(Math.PI / 2), M4.S(2.6, .08, 3.2)), col(['#a14bff', '#ff4a8a', '#ff9a3a'], j + k)); solid(1.8, 2.6); }
+        else if (m === 1) { const M = M4.chain(M4.T(x, y + .6, z), M4.RY(a + k)); add('sphere', M4.mul(M, M4.S(3.4, 1, 2.6)), '#8a7aa0'); add('sphere', M4.mul(M, M4.chain(M4.T(0, .3, -.6), M4.RX(-.9), M4.T(0, 0, .9), M4.S(3.4, 1, 2.6))), '#9a8ab0');
+          addTo(glow, 'sphere', M4.mul(M, M4.TRS(0, .5, 0, 0, .7, .7, .7)), '#f4f0ff'); solid(1.8, 2); }
+        else if (m === 2) { add('cyl', M4.TRS(x, y + 3, z, 0, 1.6, 6, 1.6), '#e9e3d3'); add('box', M4.TRS(x, y + 6.2, z, a, 2.2, .5, 2.2), '#c9a64a');
+          add('cyl', M4.chain(M4.T(x + p.tx * 3, y + .8, z + p.tz * 3), M4.RY(a + .4), M4.RZ(Math.PI / 2), M4.S(1.6, 4.5, 1.6)), '#ddd6c4'); solid(1, 6.5); }
+        else if (m === 3) { for (let j = 0; j < 3; j++) { const X = x + p.tx * (j - 1) * 2.2, Z = z + p.tz * (j - 1) * 2.2, cc = col(['#ff6a9a', '#7affc9', '#ffd23a'], j + k);
+            add('cyl', M4.TRS(X, y + .5, Z, 0, .9, 1, .9), '#c9506a'); for (let q = 0; q < 8; q++) { const an = q * .785; add('cyl', M4.chain(M4.T(X + Math.cos(an) * .3, y + 1.4, Z + Math.sin(an) * .3), M4.RZ(Math.cos(an) * .5), M4.RX(-Math.sin(an) * .5), M4.S(.12, 1.2, .12)), cc);
+              addTo(glow, 'sphere', M4.TRS(X + Math.cos(an) * .6, y + 1.95, Z + Math.sin(an) * .6, 0, .13, .13, .13), cc); } } solid(1.6, 2); }
+        else { const M = M4.chain(M4.T(x, y, z), M4.RY(a + .3)); add('box', M4.mul(M, M4.TRS(0, .7, 0, 0, 2.4, 1.4, 1.5)), '#6a4628'); add('box', M4.mul(M, M4.chain(M4.T(0, 1.4, -.75), M4.RX(-.7), M4.T(0, .1, .75), M4.S(2.5, .3, 1.55))), '#7a5230');
+          for (const bx of [-1.1, 1.1]) add('box', M4.mul(M, M4.TRS(bx, .7, 0, 0, .15, 1.45, 1.55)), '#c9a64a'); addTo(glow, 'box', M4.mul(M, M4.TRS(0, 1.45, 0, 0, 2, .1, 1.2)), '#ffd25a'); solid(1.4, 1.8); }
       } else if (TK === 'sat') { // on the satellite's deck: comms masts with blinking beacons, thruster quads, little dishes, radiator fins
         const m = k % 4;
         if (m === 0) { add('cyl', M4.TRS(x, y + 4, z, 0, .25, 8, .25), '#c9d0db'); for (let j = 1; j < 4; j++) add('box', M4.TRS(x, y + j * 2, z, a, 1.6 - j * .3, .08, .08), '#c9d0db'); addTo(glow, 'sphere', M4.TRS(x, y + 8.2, z, 0, .45, .45, .45), '#ff2a2a'); solid(.4, 8); }
@@ -1708,7 +1747,7 @@ class World {
             if (TK === 'farm' || TK === 'falls' || TK === 'sky') for (let j = 0; j < 7; j++) { const a2 = hash2(i, j) * 6.28, rr = (.6 + hash2(j, i) * .6) * s;   // little blossoms dotted over it
               add('pebble', M4.TRS(x + Math.cos(a2) * rr, y + (1.1 + hash2(i, j + 9) * .5) * s, z + Math.sin(a2) * rr, 0, .2, .14, .2), ['#ff7fb6', '#ffe36a', '#ffffff', '#c58cff'][(i + j) % 4]); }
           } else if (r < .3) { // a little patch of flowers (or pebbles where nothing grows)
-            const [x, y, z] = edge(a, sg * (a.w + 1.8 + hash2(i, 33) * 3)), barren = TK === 'desert' || TK === 'snow' || TK === 'neon' || TK === 'haunt';
+            const [x, y, z] = edge(a, sg * (a.w + 1.8 + hash2(i, 33) * 3)), barren = TK === 'desert' || TK === 'snow' || TK === 'neon' || TK === 'aurora' || TK === 'deep';
             for (let j = 0; j < (barren ? 6 : 11); j++) { const px = x + (hash2(i, j + 40) - .5) * 3, pz = z + (hash2(j + 40, i) - .5) * 3;
               if (barren) { const pc = hexRGB(TK === 'snow' ? '#dfe8f2' : '#b9774a'), ps = .18 + hash2(j, i + 7) * .2; Nature.blob(d, px, y + ps * .4, pz, ps * 1.2, ps * .7, ps, i * 3 + j, pc.map(v => Math.min(1, v * 1.1)), pc.map(v => v * .6), .35); }
               else { const h = .45 + hash2(i, j + 60) * .4, pc = ['#ff6fa8', '#ffd84a', '#ffffff', '#b98cff', '#ff9a3c'][(i + j) % 5];
@@ -1731,7 +1770,7 @@ class World {
             for (let k = 0; k < 8; k++) { const a2 = hash2(k, i) * 6.28, h = .5 + hash2(i, k) * .55, lean = .15 + hash2(k + 3, i) * .45;   // a clump of fine blades, splayed out
               add('blade', M4.chain(M4.T(x + Math.cos(a2) * .18, y + h * .45, z + Math.sin(a2) * .18), M4.RY(-a2), M4.RZ(lean), M4.S(.07, h, .07)), k % 3 ? c : shade(c, 1.25)); }
           }
-          if (TK === 'sat' || TK === 'haunt' || TK === 'picnic') { /* no street lamps in space, a graveyard or on a picnic blanket */ } else if (TK === 'jungle' && plain && i % 18 === (sg > 0 ? 0 : 9) && i > 10 && i < N - 10) { // bamboo torches lining the road
+          if (TK === 'sat' || TK === 'aurora' || TK === 'deep') { /* no street lamps in space, on the ice road or under the sea */ } else if (TK === 'jungle' && plain && i % 18 === (sg > 0 ? 0 : 9) && i > 10 && i < N - 10) { // bamboo torches lining the road
             const [x, y, z] = edge(a, sg * (a.E - .7));
             add('cyl', M4.TRS(x, y + 1.5, z, 0, .22, 3, .22), '#b59a5a'); for (let j = 0; j < 3; j++) add('cyl', M4.TRS(x, y + .6 + j * .9, z, 0, .27, .08, .27), '#6e5a32');
             add('cone', M4.TRS(x, y + 3.05, z, Math.PI, .55, .35, .55), '#4a3a2a');
@@ -1868,14 +1907,12 @@ class World {
     };
     T.dbs.forEach(db => {
       const a = S[db.i0], b = S[db.i1], m = S[(db.i0 + db.i1) >> 1], len = db.s1 - db.s0;
-      if (db.ghost) { // a phantom bridge over a bottomless chasm: iron graveyard gates at each end with ghost-fire lanterns
+      if (db.ice) { // a channel of open water through the ice: the road crosses it on floating floes. Orange flags and warning lights at each end
         for (const q of [a, b]) for (const sg of [-1, 1]) { const [x, , z] = edge(q, sg * (q.E + 1.4)), y = db.y;
-          add('box', M4.TRS(x, y + 3, z, q.ang, 1.6, 6, 1.6), '#4a4652'); add('box', M4.TRS(x, y + 6.2, z, q.ang, 2.2, .5, 2.2), '#3a3742');
-          add('sphere', M4.TRS(x, y + 7.1, z, 0, 1.2, 1.2, 1.2), '#5d5a64');   // a stone orb on top
-          addTo(glow, 'cone', M4.TRS(x, y + 8.2, z, 0, .7, 1.6, .7), '#7fffd4'); addTo(glow, 'cone', M4.TRS(x, y + 8.1, z, 1, .4, 1, .4), '#e8fff8');
-          for (let j = 1; j < 5; j++) { const [ix, , iz] = edge(q, sg * (q.E + 1.4 - j * .55)); add('box', M4.TRS(ix, y + 4.2 + Math.sin(j / 5 * Math.PI) * .8, iz, q.ang, .1, 2.4, .1), '#1b1a20'); }   // a bit of iron gate swung open
-          this.addStatic(x, z, 1.2, y - 2, y + 8); }
-        trench(db, 70, db.y - 600, '#2a2630', '#1f1b24');   // no bottom you'd ever reach
+          add('box', M4.TRS(x, y + 1.2, z, q.ang, 2.4, 3.2, 2.4), '#dcebf5'); add('cyl', M4.TRS(x, y + 5, z, 0, .2, 6, .2), '#2a2d33');
+          add('box', M4.TRS(x - q.tz * sg * .9, y + 7.2, z + q.tx * sg * .9, q.ang + Math.PI / 2, .06, 1.2, 1.8), '#ff7a1a');
+          addTo(glow, 'sphere', M4.TRS(x, y + 3, z, 0, .5, .5, .5), '#ffb21f'); this.addStatic(x, z, 1.4, y - 2, y + 8); }
+        trench(db, 46, T.sea ?? db.y - 9, '#bcd9ec', '#a6cde6');
         return;
       }
       if (db.clp) { // a crumbling stone bridge over a deep gorge: carved gateposts at each end, a river far below
@@ -1905,7 +1942,7 @@ class World {
     {
       this.stands = [];
       const ok = q => q && !q.gap && !q.pipe && q.spin < 0 && q.roller < 0 && q.db < 0 && !q.bouncy && !q.tunnel;
-      const want = ['sat', 'haunt', 'picnic'].includes(this.track.theme.key) ? [] : [14, Math.floor(N * .42), Math.floor(N * .74)];
+      const want = ['sat', 'aurora', 'deep'].includes(this.track.theme.key) ? [] : [14, Math.floor(N * .42), Math.floor(N * .74)];
       want.forEach((i0, k) => {
         for (let d = 0; d < 60; d++) for (const i of [i0 + d, i0 - d]) {
           if (i < 6 || i > N - 12 || this.stands.length > k) continue;
@@ -2418,7 +2455,7 @@ class World {
     }
     // ---- the sea, and the pirate ship anchored in the bay
     if (T.sea != null) {
-      seaGrid(T.w * CELL / 2, T.h * CELL / 2, 2200, 2200, T.sea, '#137fa8', 22);
+      seaGrid(T.w * CELL / 2, T.h * CELL / 2, 2200, 2200, T.sea, TK === 'aurora' ? '#7fa6c2' : '#137fa8', 22);
       if (T.ship) { const X = T.ship.x, Z = T.ship.z, Y = T.sea, Sh = M4.chain(M4.T(X, Y, Z), M4.RY(.6)), sh = (prim, m, col) => add(prim, M4.mul(Sh, m), col);
         // the hull: layers narrowing to the keel and in to the bow, dark planking with a gold stripe
         for (const [yy, ww, ll, col] of [[-.8, 6.5, 26, '#3a2414'], [.8, 8.6, 29, '#5a3a22'], [2.4, 9.4, 30, '#4a2e1a'], [3.7, 9.6, 30.5, '#5a3a22']]) sh('box', M4.TRS(0, yy, 0, 0, ww, 1.7, ll), col);
@@ -2513,39 +2550,112 @@ class World {
       addTo(glow, 'sphere', M4.TRS(ex, 260, ez, 0, 150, 150, 150), '#2f6fd8');
       for (let k = 0; k < 6; k++) addTo(glow, 'sphere', M4.TRS(ex + Math.cos(k * 1.3) * 40, 260 + Math.sin(k * 2.1) * 45, ez + Math.sin(k * 1.3) * 40 - 10, k, 70 + k * 6, 45, 60), k % 2 ? '#3f9a4a' : '#eef4fa');
     }
-    // ---- the haunted mansion on its own hill, looming over the start
-    if (TK === 'haunt') {
-      const p = S[Math.min(N - 1, 14)], cxm = T.w * CELL / 2, czm = T.h * CELL / 2, sg = Math.sign((p.x - cxm) * p.tz - (p.z - czm) * p.tx) || 1;
-      const mx = p.x + p.tz * sg * 105, mz = p.z - p.tx * sg * 105, my = p.y + 14, ya = Math.atan2(p.x - mx, p.z - mz);
-      Nature.island(d, mx, my, mz, 62, 777, Object.assign({}, { grass: th.grass, dirt: th.dirt, rock: ['#3a3440', '#2e2a34', '#45404c', '#332e38'] }, { depth: 1.6 }));
-      const M = M4.chain(M4.T(mx, my, mz), M4.RY(ya)), W1 = '#3b3545', W2 = '#2f2a38', RF = '#1f1b26', WIN = ['#ffcf6a', '#ffb84a', '#b46bff'];
-      const box = (x, y, z, sx, sy, sz, c) => add('box', M4.mul(M, M4.TRS(x, y, z, 0, sx, sy, sz)), c);
-      box(0, 11, 0, 36, 22, 22, W1); add('wedge', M4.mul(M, M4.TRS(0, 26, 0, 0, 38, 8, 24)), RF);
-      for (const s2 of [-1, 1]) { box(s2 * 26, 8, -2, 16, 16, 18, W2); add('wedge', M4.mul(M, M4.TRS(s2 * 26, 19.5, -2, 0, 17, 7, 19)), RF);
-        add('cyl', M4.mul(M, M4.TRS(s2 * 34, 14, 7, 0, 9, 28, 9)), W1); add('cone', M4.mul(M, M4.TRS(s2 * 34, 33, 7, 0, 11, 12, 11)), RF);
-        add('box', M4.mul(M, M4.TRS(s2 * 12, 30, -4, 0, 2.4, 10, 2.4)), '#2a2530');   // chimneys
-        for (let f2 = 0; f2 < 2; f2++) for (let w = 0; w < 3; w++) { const lit = hash2(f2 + s2 * 3, w) < .5; addTo(lit ? glow : d, 'box', M4.mul(M, M4.TRS(s2 * (21 + w * 5), 5 + f2 * 6.5, 7.02, 0, 2.2, 3.4, .1)), lit ? WIN[(w + f2) % 3] : '#141118'); }
-        for (let f2 = 0; f2 < 3; f2++) addTo(glow, 'box', M4.mul(M, M4.TRS(s2 * 34, 8 + f2 * 7, 11.55, 0, 2, 3, .1)), WIN[(f2 + 1) % 3]); }
-      for (let f2 = 0; f2 < 3; f2++) for (let w = 0; w < 6; w++) { const lit = hash2(f2, w + 9) < .55; addTo(lit ? glow : d, 'box', M4.mul(M, M4.TRS(-12.5 + w * 5, 5 + f2 * 6.5, 11.02, 0, 2.2, 3.6, .1)), lit ? WIN[(w + f2) % 3] : '#141118'); }
-      box(0, 30, 2, 9, 16, 9, W2); add('cone', M4.mul(M, M4.TRS(0, 44, 2, 0, 10, 14, 10)), RF);   // the central tower, a round window glowing purple
-      addTo(glow, 'cyl', M4.mul(M, M4.chain(M4.T(0, 31, 6.55), M4.RX(Math.PI / 2), M4.S(4.4, .1, 4.4))), '#b46bff');
-      for (const s2 of [-1, 1]) add('cyl', M4.mul(M, M4.TRS(s2 * 4, 4, 13.5, 0, 1.2, 8, 1.2), ), '#4a4652');   // porch columns
-      box(0, 8.4, 13.5, 11, .8, 5, RF); addTo(glow, 'box', M4.mul(M, M4.TRS(0, 2.6, 11.05, 0, 3.6, 5.2, .1)), '#ff9a3a');
+    // ---- Aurora Ice Road: pack ice over the sea, orca holes, a ship frozen into the ice, a research station, a lighthouse, the glacier's cliffs
+    if (TK === 'aurora') {
+      const cx = T.w * CELL / 2, cz = T.h * CELL / 2, sy = T.sea, near = (x, z, r) => { const inf = T.info(x, z); return inf && inf.al < inf.p.E + r; };
+      for (let i = 0; i < 520; i++) { const x = cx + (hash2(i, 401) - .5) * 2200, z = cz + (hash2(i, 402) - .5) * 2200, r = 10 + hash2(i, 403) ** 2 * 60;
+        for (let j = 0; j < 2; j++) add('lowsphere', M4.TRS(x + j * r * .4, sy + .3, z + j * r * .3, hash2(i, 404 + j) * 6, r * (1 + hash2(i, 405)) * (1 - j * .3), 1.2 + j * .5, r * (1 - j * .2)), hash2(i, 406 + j) < .5 ? '#eef4f9' : '#dde9f2'); }   // snow drifts on the sea ice
+      for (let i = 0; i < 40; i++) { const x = cx + (hash2(i, 411) - .5) * 1800, z = cz + (hash2(i, 412) - .5) * 1800; if (near(x, z, 20)) continue;   // pressure ridges: ice shoved up into jagged slabs
+        for (let j = 0; j < 6; j++) add('box', M4.chain(M4.T(x + j * 3.2, sy + .6, z + Math.sin(j * 1.7 + i) * 2), M4.RY(hash2(i, j) * 3), M4.RX((hash2(j, i) - .5) * 1.2), M4.S(3 + hash2(i, j + 9) * 3, 1.2 + hash2(j, i + 4) * 2.4, 2)), j % 2 ? '#dcebf5' : '#bcd8ea'); }
+      for (const o of T.orcas) for (const sg of [-1, 1]) { const lat = sg * (o.E + 9), x = o.x + o.tz * lat, z = o.z - o.tx * lat, y = o.y - 1.45;
+        add('cyl', M4.TRS(x, y, z, 0, 6.4, .1, 6.4), '#0a2232');
+        for (let j = 0; j < 10; j++) { const an = j / 10 * 6.28; add('lowsphere', M4.TRS(x + Math.cos(an) * 3.6, y + .2, z + Math.sin(an) * 3.6, j, 1.8, .9, 1.3), j % 2 ? '#e8f0f6' : '#cfe2ef'); } }
+      const spot = (f2, side, dist) => { const p = S[Math.max(0, Math.min(N - 1, Math.round(f2 * (N - 1))))]; return { p, x: p.x + p.tz * side * (p.E + dist), z: p.z - p.tx * side * (p.E + dist), ya: Math.atan2(p.tx, p.tz) }; };
+      { // an old three-masted ship, frozen fast in the ice and tipped over a little, snow on its decks and icicles hanging off it
+        const { x, z, ya } = spot(.3, 1, 55), Mh = M4.chain(M4.T(x, sy + 1, z), M4.RY(ya + .5), M4.RZ(.16)), sh = (prim, m, c) => add(prim, M4.mul(Mh, m), c);
+        for (let k = 0; k < 5; k++) { const w = 10 - k * 1.6, y0 = 4.5 - k * 1.3; sh('box', M4.TRS(0, y0, -1, 0, w, 1.4, 36 - k * 3), k % 2 ? '#3a2a1e' : '#45322a'); }   // the hull, narrowing to the keel
+        sh('box', M4.TRS(0, 5.6, -1, 0, 10.4, .5, 36.4), '#2a1e16'); sh('box', M4.TRS(0, 5.95, -1, 0, 9.6, .3, 35), '#f2f6fa');                                  // the gunwale, snow on the deck
+        for (let k = 0; k < 5; k++) { const w = 10 - k * 2; sh('box', M4.TRS(0, 4.5 - k * .9, 17 + k * 1.6, 0, Math.max(1, w), 1.2, 3), '#3a2a1e'); }                 // the bow
+        sh('cyl', M4.chain(M4.T(0, 6.5, 24), M4.RX(1.2), M4.S(.5, 12, .5)), '#2a1e16');                                                                     // bowsprit
+        sh('box', M4.TRS(0, 8, -15, 0, 10, 5, 8), '#4a3626'); sh('box', M4.TRS(0, 10.7, -15, 0, 10.4, .4, 8.4), '#f2f6fa');                                // the stern castle
+        for (let j = 0; j < 9; j++) addTo(glow, 'box', M4.mul(Mh, M4.TRS(5.02, 8, -18.3 + j * .8, 0, .05, .8, .45)), j % 3 ? '#14202a' : '#ffb84a');
+        addTo(glow, 'box', M4.mul(Mh, M4.TRS(0, 8.4, -19.05, 0, 7, 2, .1)), '#ffb84a');
+        for (const [mz, mh] of [[-7, 30], [3, 36], [13, 27]]) { sh('cyl', M4.TRS(0, 6 + mh / 2, mz, 0, .8, mh, .8), '#2a1e16');
+          for (const yf of [.45, .72, .92]) { sh('box', M4.TRS(0, 6 + mh * yf, mz, 0, 14 * (1.1 - yf * .6), .45, .45), '#2a1e16'); sh('cyl', M4.chain(M4.T(0, 5.4 + mh * yf, mz), M4.RZ(Math.PI / 2), M4.S(.9, 13 * (1.1 - yf * .6), .9)), '#d9d2c0'); sh('box', M4.TRS(0, 6.3 + mh * yf, mz, 0, 13 * (1.1 - yf * .6), .25, .6), '#f8fbfd'); }
+          sh('cone', M4.TRS(0, 6 + mh + .6, mz, 0, .5, 1.2, .5), '#f8fbfd'); }
+        for (let j = 0; j < 6; j++) sh('box', M4.chain(M4.T(0, 18, -18 + j * 7), M4.RX(j % 2 ? .35 : -.35), M4.S(.06, 22, .06)), '#1b140f');   // rigging
+        for (let j = 0; j < 14; j++) sh('cone', M4.TRS(5.1, 4.8 - (j % 3) * .4, -16 + j * 2.4, Math.PI, .4, 1.2 + (j % 3) * .6, .4), '#cfe9f8');
+        for (let j = 0; j < 12; j++) { const an = j / 12 * 6.28; add('lowsphere', M4.TRS(x + Math.cos(an) * 20, sy + .8, z + Math.sin(an) * 20, j, 8, 2.4, 5), '#dcebf5'); }
+        this.addStatic(x, z, 18, sy - 5, sy + 40);
+      }
+      { // the research station: domes, red modules, a radio mast, a satellite dish, warm windows
+        const { x, z, ya, p } = spot(.04, -1, 34), y = p.y - 1.5, Ms = M4.chain(M4.T(x, y, z), M4.RY(ya)), st = (prim, m, c) => add(prim, M4.mul(Ms, m), c);
+        st('box', M4.TRS(0, -2, 0, 0, 56, 4, 40), '#e2ecf4');
+        for (const [dx, dz, r] of [[-14, 6, 7], [10, -8, 9]]) { st('sphere', M4.TRS(dx, 0, dz, 0, r * 2, r * 1.7, r * 2), '#f4f6f8'); addTo(glow, 'box', M4.mul(Ms, M4.TRS(dx, r * .3, dz + r * .98, 0, 2, .8, .1)), '#ffcf6a'); }
+        for (let j = 0; j < 3; j++) { st('box', M4.TRS(-2 + j * 8, 2, 12, 0, 7, 4, 4), j % 2 ? '#d6332a' : '#e8512a'); for (let w = 0; w < 3; w++) addTo(glow, 'box', M4.mul(Ms, M4.TRS(-4.4 + j * 8 + w * 2.2, 2.6, 14.02, 0, 1.2, .9, .1)), '#ffd27a'); }
+        st('box', M4.TRS(20, 14, 10, 0, .6, 28, .6), '#c9d0db'); for (let j = 1; j < 6; j++) st('box', M4.TRS(20, j * 4.5, 10, j, 3 - j * .3, .15, .15), '#c9d0db');
+        addTo(glow, 'sphere', M4.mul(Ms, M4.TRS(20, 28.6, 10, 0, .8, .8, .8)), '#ff2a2a');
+        st('cyl', M4.TRS(-22, 3, -10, 0, .6, 6, .6), '#9aa1ab'); st('sphere', M4.chain(M4.T(-22, 7, -10), M4.RX(-.8), M4.S(8, 2.2, 8)), '#e8edf2');
+        this.addStatic(x, z, 26, y - 4, y + 30);
+      }
+      { // the lighthouse on its rock (its beam sweeps round: see the dynamic draw)
+        const { x, z } = spot(.9, 1, 46), y = sy; this.lighthouse = [x, y + 47, z];
+        Nature.island(d, x, y + 5, z, 22, 951, { grass: ['#eef4f9', '#e2ecf4'], dirt: ['#5a6a78', '#4a5a68'], rock: ['#5a6a78', '#4a5a68', '#6a7a88', '#3f4f5d'], depth: .5 });
+        for (let j = 0; j < 8; j++) add('cyl', M4.TRS(x, y + 9 + j * 4.5, z, 0, 9 - j * .45, 4.5, 9 - j * .45), j % 2 ? '#f4f6f8' : '#d6332a');
+        add('cyl', M4.TRS(x, y + 45, z, 0, 6.8, 1, 6.8), '#2a2d33'); addTo(glow, 'cyl', M4.TRS(x, y + 47.3, z, 0, 4.6, 3.6, 4.6), '#fff2c0'); add('cone', M4.TRS(x, y + 51, z, 0, 6, 4, 6), '#2a2d33');
+        this.addStatic(x, z, 6, y, y + 52);
+      }
+      for (let i = 4; i < N - 4; i += 3) { const p = S[i]; if (p.y < sy + 20 || p.gap || p.db >= 0) continue;   // the glacier: a jagged wall of blue ice below the road on both sides
+        for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + 2 + hash2(i, sg) * 2)), h2 = y - sy;
+          add('box', M4.chain(M4.T(x + p.tz * sg * 2, sy + h2 / 2 - 1, z - p.tx * sg * 2), M4.RY(p.ang + (hash2(i, 7) - .5) * .4), M4.RZ(sg * (.08 + hash2(i, 8) * .12)), M4.S(6 + hash2(i, 9) * 4, h2 + 1, 6.5)), ['#cfe4f2', '#b4d4ea', '#9fc7e2', '#dcebf5'][(i / 3 | 0) % 4]);
+          if (hash2(i, sg + 4) < .35) add('cone', M4.TRS(x + p.tz * sg * 3, y + 1.5, z - p.tx * sg * 3, hash2(i, 5) * 3, 4, 5 + hash2(i, 6) * 5, 4), '#e8f2f8'); } }
     }
-    // ---- the picnic: the barbecue under the grill (kettle, lid up beside the road), and a few giant things right by the road
-    if (TK === 'picnic') {
-      if (T.grill) { const a = S[T.grill.i0], b = S[T.grill.i1], m = S[(T.grill.i0 + T.grill.i1) >> 1], len = T.grill.s1 - T.grill.s0;
-        for (let i = T.grill.i0; i <= T.grill.i1; i++) { const q = S[i]; for (const sg of [-1, 1]) { const [x, y, z] = edge(q, sg * (q.E + .4)); add('box', M4.TRS(x, y + .45, z, q.ang, .8, 1.4, 1.6), '#a82a22'); add('box', M4.TRS(x, y + 1.18, z, q.ang, 1, .12, 1.6), '#1b1a1e'); } }
-        add('cone', M4.chain(M4.T(m.x, m.y - 6.5, m.z), M4.RY(m.ang), M4.RX(Math.PI), M4.S(m.E * 2.7, 12.5, len * 1.15)), '#a82a22');   // the kettle under the grill
-        for (let k = 0; k < 3; k++) { const an = k * 2.1 + .5; add('box', M4.chain(M4.T(m.x + Math.cos(an) * m.E * .9, m.y - 16, m.z + Math.sin(an) * len * .4), M4.RZ(Math.cos(an) * .25), M4.S(1, 22, 1)), '#2a2a2e'); }   // its legs
-        const sg = 1, [lx, ly, lz] = edge(m, sg * (m.E + 5));
-        add('sphere', M4.chain(M4.T(lx, ly + m.E * 1.1, lz), M4.RY(m.ang), M4.S(3, m.E * 2.5, len * .95)), '#a82a22');   // the lid, propped open beside the road
-        add('cyl', M4.chain(M4.T(lx + m.tz * sg * 1.6, ly + m.E * 1.6, lz - m.tx * sg * 1.6), M4.RY(m.ang), M4.RZ(Math.PI / 2), M4.S(1.4, 1.2, 1.4)), '#1b1a1e');
-        this.addStatic(lx, lz, 3, ly - 2, ly + m.E * 2.4); }
-      const spots = [[.02, -1, 4], [.2, 1, 1], [.33, -1, 2], [.6, 1, 3], [.74, -1, 5], [.93, 1, 6]];
-      for (const [f2, sg, kind] of spots) { const p = S[Math.max(0, Math.min(N - 1, Math.round(f2 * (N - 1))))]; if (p.gap || p.db >= 0) continue;
-        const [x, y, z] = edge(p, sg * (p.E + 24)); Nature.island(d, x, y - .5, z, 26, 900 + kind, { grass: th.grass, dirt: th.dirt, rock: ['#8a7866', '#76695c', '#9a8672', '#655a50'], depth: 1 });
-        this.picnicThing(add, addTo, glow, kind, x, y - .5, z, 11, p.ang); this.addStatic(x, z, 12, y - 3, y + 30); }
+    // ---- Lost Atlantis: the seabed, kelp forests and coral, marble columns under the causeways, temples, a statue, crystal pylons, arches, the glass tunnel
+    if (TK === 'deep') {
+      const cx = T.w * CELL / 2, cz = T.h * CELL / 2, by = T.seabed, near = (x, z, r) => { const inf = T.info(x, z); return inf && inf.al < inf.p.E + r; };
+      add('box', M4.TRS(cx, by - 2, cz, 0, 2400, 4, 2400), '#c4b486');
+      for (let i = 0; i < 260; i++) { const x = cx + (hash2(i, 501) - .5) * 1500, z = cz + (hash2(i, 502) - .5) * 1500, r = 6 + hash2(i, 503) * 30;
+        add('lowsphere', M4.TRS(x, by, z, hash2(i, 504) * 6, r * 1.6, 1 + hash2(i, 505) * 3, r), hash2(i, 506) < .5 ? '#cdbd8f' : '#b9a97b'); }
+      for (let i = 0; i < 90; i++) { const x = cx + (hash2(i, 511) - .5) * 1400, z = cz + (hash2(i, 512) - .5) * 1400, r = 3 + hash2(i, 513) * 9;
+        for (let j = 0; j < 3; j++) add('lowsphere', M4.TRS(x + (j - 1) * r * .5, by + r * (.5 + j * .35) - j * .2, z + hash2(i, j) * r * .4, i + j, r * (1.3 - j * .3), r * (1 + hash2(i, 514) * .8 - j * .2), r * (1.1 - j * .25)), ['#6c7d85', '#58676e', '#7d8e95', '#4f5d63'][(i + j) % 4]); }
+      for (let i = 0; i < 220; i++) { const x = cx + (hash2(i, 521) - .5) * 1300, z = cz + (hash2(i, 522) - .5) * 1300; if (near(x, z, 6)) continue; tree(d, x, by, z, 1 + hash2(i, 523) * 1.2, i % 3 ? 'kelp' : 'coral', i); }
+      for (let i = 2; i < N - 2; i += 9) { const p = S[i]; if (p.gap || p.db >= 0) continue;   // marble columns holding the causeway up off the seabed
+        for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E - 1.2)), h2 = y - 2.6 - by; if (h2 < 2) continue;
+          add('cyl', M4.TRS(x, by + h2 / 2, z, 0, 2.4, h2, 2.4), '#e6dfcf'); add('box', M4.TRS(x, y - 2.9, z, p.ang, 3.2, .7, 3.2), '#c9a64a'); add('box', M4.TRS(x, by + .5, z, p.ang, 3.4, 1, 3.4), '#d8d0bd');
+          for (let j = 0; j < 6; j++) add('box', M4.TRS(x + Math.cos(j) * 1.21, by + h2 / 2, z + Math.sin(j) * 1.21, -j, .14, h2, .14), '#d8d0bd'); } }
+      for (let i = 0; i < N; i += 2) { const p = S[i]; for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + .05)); addTo(glow, 'box', M4.TRS(x, y - .9, z, p.ang, .12, .25, 1.4), '#2fe0d0'); } }   // glowing runes along the causeway's edges
+      const spot = (f2, side, dist) => { const p = S[Math.max(0, Math.min(N - 1, Math.round(f2 * (N - 1))))]; return { p, x: p.x + p.tz * side * (p.E + dist), z: p.z - p.tx * side * (p.E + dist), ya: Math.atan2(p.tx, p.tz) }; };
+      { // the great temple: a stepped marble pyramid ringed by columns, with a gold dome and a crystal on top
+        const { x, z, ya } = spot(.5, 1, 95), M = M4.chain(M4.T(x, by, z), M4.RY(ya)), P = (prim, m, c) => add(prim, M4.mul(M, m), c);
+        for (let j = 0; j < 4; j++) { P('box', M4.TRS(0, 6 + j * 12, 0, 0, 90 - j * 20, 12, 90 - j * 20), j % 2 ? '#e6dfcf' : '#ddd5c2'); P('box', M4.TRS(0, 12.2 + j * 12, 0, 0, 91 - j * 20, .8, 91 - j * 20), '#c9a64a'); }
+        P('box', M4.TRS(0, 26, 46, 0, 18, 52, 6), '#d8d0bd');   // the grand stair
+        for (let j = 0; j < 12; j++) { const an = j / 12 * 6.28; P('cyl', M4.TRS(Math.cos(an) * 13, 58, Math.sin(an) * 13, 0, 2.2, 14, 2.2), '#f0ead9'); }
+        P('cyl', M4.TRS(0, 65.5, 0, 0, 30, 1.2, 30), '#c9a64a'); P('sphere', M4.TRS(0, 66, 0, 0, 24, 22, 24), '#d9b24a');
+        addTo(glow, 'cone', M4.mul(M, M4.TRS(0, 82, 0, 0, 4, 10, 4)), '#5ffff0'); addTo(glow, 'cone', M4.mul(M, M4.chain(M4.T(0, 74, 0), M4.RX(Math.PI), M4.S(4, 6, 4))), '#5ffff0');
+        for (let j = 0; j < 4; j++) for (let w = 0; w < 5; w++) addTo(glow, 'box', M4.mul(M, M4.TRS(-18 + w * 9, 4 + j * 12, 45.1 - j * 10, 0, 3, 5, .2)), '#2fe0d0');
+        this.addStatic(x, z, 46, by, by + 90); this.deepTemple = [x, by + 82, z];
+      }
+      { // the sea god's statue, with a trident
+        const { x, z, ya } = spot(.17, -1, 45), M = M4.chain(M4.T(x, by, z), M4.RY(ya + Math.PI / 2)), P = (prim, m, c) => add(prim, M4.mul(M, m), c), Wc = '#e6dfcf';
+        P('box', M4.TRS(0, 6, 0, 0, 16, 12, 16), '#d8d0bd'); P('box', M4.TRS(0, 12.3, 0, 0, 17, .8, 17), '#c9a64a');
+        for (const s2 of [-1, 1]) P('cyl', M4.TRS(s2 * 2.2, 21, 0, 0, 3.2, 17, 3.2), Wc);
+        P('cyl', M4.TRS(0, 34, 0, 0, 8, 16, 6), Wc); P('sphere', M4.TRS(0, 46, 0, 0, 5.6, 6.4, 5.6), Wc); P('cone', M4.TRS(0, 41.5, 1.6, Math.PI, 4.5, 6, 3), '#d8d0bd');
+        P('box', M4.chain(M4.T(-5, 39, 0), M4.RZ(.5), M4.S(2.2, 10, 2.2)), Wc); P('box', M4.chain(M4.T(5.5, 42, 0), M4.RZ(-.25), M4.S(2.2, 10, 2.2)), Wc);
+        P('cyl', M4.TRS(7, 42, 0, 0, .7, 40, .7), '#d9b24a'); for (const px of [-2.2, 0, 2.2]) P('cone', M4.TRS(7 + px, 63.5 - Math.abs(px) * .4, 0, 0, .9, 4, .9), '#d9b24a'); P('box', M4.TRS(7, 61.5, 0, 0, 5.2, .7, .7), '#d9b24a');
+        addTo(glow, 'sphere', M4.mul(M, M4.TRS(0, 46.5, 2.6, 0, 1.4, .8, .6)), '#5ffff0');
+        this.addStatic(x, z, 10, by, by + 60);
+      }
+      for (let i = 20; i < N - 10; i += 38) { const p = S[i], sg = (i / 38 | 0) % 2 ? 1 : -1, [x, y, z] = edge(p, sg * (p.E + 7));   // crystal pylons, glowing cyan, lighting the way
+        add('box', M4.TRS(x, y - 1, z, p.ang, 3.6, 2, 3.6), '#d8d0bd'); add('box', M4.TRS(x, y, z, p.ang, 3.8, .4, 3.8), '#c9a64a');
+        addTo(glow, 'cone', M4.TRS(x, y + 4.5, z, p.ang, 2, 9, 2), '#5ffff0'); addTo(glow, 'cone', M4.chain(M4.T(x, y + .9, z), M4.RX(Math.PI), M4.S(2, 1.8, 2)), '#5ffff0');
+        for (let j = 0; j < 3; j++) { const an = j * 2.1 + i; addTo(glow, 'cone', M4.chain(M4.T(x + Math.cos(an) * 1.4, y + 1.6, z + Math.sin(an) * 1.4), M4.RZ(Math.cos(an) * .4), M4.RX(-Math.sin(an) * .4), M4.S(.8, 3.4, .8)), '#9ffff6'); }
+        this.addStatic(x, z, 1.8, y - 2, y + 9); }
+      for (const f2 of [.015, .3, .62, .86]) { const p = S[Math.round(f2 * (N - 1))]; if (p.gap || p.db >= 0) continue;   // marble arches over the road with glowing runes
+        for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + 1.6)); add('box', M4.TRS(x, y + 7, z, p.ang, 2.6, 14, 2.6), '#e6dfcf'); add('box', M4.TRS(x, y + .4, z, p.ang, 3.4, .8, 3.4), '#c9a64a'); this.addStatic(x, z, 1.6, y - 2, y + 14); }
+        add('box', M4.TRS(p.x, p.y + 15, p.z, p.ang, p.E * 2 + 6, 2.4, 3.2), '#e6dfcf'); add('box', M4.TRS(p.x, p.y + 16.4, p.z, p.ang, p.E * 2 + 6.6, .5, 3.6), '#c9a64a');
+        for (let j = 0; j < 9; j++) addTo(glow, 'box', M4.TRS(p.x + p.tz * (j - 4) * (p.E / 4.6), p.y + 15, p.z - p.tx * (j - 4) * (p.E / 4.6), p.ang, 1, 1, 3.25), '#2fe0d0'); }
+      for (let i = 0; i < N; i++) { const p = S[i]; if (!p.tube) continue;   // the glass tunnel: gold ribs every few metres, glass panels between them
+        const R = p.E + 1.4;
+        if (i % 3 === 0) for (let j = 0; j <= 10; j++) { const an = j / 10 * Math.PI, lat = Math.cos(an) * R, hy = Math.sin(an) * R * .85; add('box', M4.chain(M4.T(p.x + p.tz * lat, p.y + hy, p.z - p.tx * lat), M4.RY(p.ang), M4.RZ(an), M4.S(.35, R * .34, .6)), '#c9a64a'); }
+        for (let j = 0; j < 10; j++) { const an = (j + .5) / 10 * Math.PI, lat = Math.cos(an) * R, hy = Math.sin(an) * R * .85; addTo(glass, 'box', M4.chain(M4.T(p.x + p.tz * lat, p.y + hy, p.z - p.tx * lat), M4.RY(p.ang), M4.RZ(an), M4.S(.08, R * .33, 2.1)), '#bfefff'); } }
+      { // a sunken galleon lying on the seabed
+        const { x, z, ya } = spot(.75, -1, 60), Mh = M4.chain(M4.T(x, by + 3, z), M4.RY(ya + 1.1), M4.RZ(-.35)), sh = (prim, m, c) => add(prim, M4.mul(Mh, m), c);
+        sh('box', M4.TRS(0, 2.5, 0, 0, 9, 5, 30), '#4a3a2a'); sh('wedge', M4.chain(M4.T(0, 2.6, 17), M4.RX(-Math.PI / 2), M4.S(9, 4, 4.4)), '#4a3a2a'); sh('box', M4.TRS(0, 6.5, -12, 0, 9, 4, 6), '#3e3022');
+        sh('cyl', M4.TRS(0, 14, 2, .3, .7, 22, .7), '#2a1e16'); sh('cyl', M4.chain(M4.T(0, 6, -6), M4.RZ(1.3), M4.S(.6, 18, .6)), '#2a1e16');
+        for (let j = 0; j < 6; j++) sh('lowsphere', M4.TRS(4.6, 1 + j % 2, -10 + j * 4, j, 1.6, 1, 1.6), '#3f8a3a');
+        addTo(glow, 'box', M4.mul(Mh, M4.TRS(0, 5.2, 6, 0, 3, .6, 2)), '#ffd25a');
+        this.addStatic(x, z, 16, by, by + 20);
+      }
     }
     // ---- lava rivers crossing the road: a glowing channel either side (pouring off the island edge), the surge itself is drawn live
     this.flows = (T.flows || []).map(fl => {
@@ -2585,7 +2695,6 @@ class World {
       let rel, F, H;
       if (bm.kind === 'meteor') { const a = hash2(bm.i, 3) * 6.28; rel = [q0.x + Math.cos(a) * 110, q0.y + 190, q0.z + Math.sin(a) * 110]; F = 2.4; H = 6; }
       else if (bm.kind === 'ship' && T.ship) { rel = [T.ship.x, (T.sea ?? q0.y - 5) + 7, T.ship.z]; F = 1.8; H = 16; }
-      else if (bm.kind === 'bolt') { rel = [q0.x, q0.y + 150, q0.z]; F = 1.7; H = 0; }   // lightning: no shell, just a charge building on the road and then the strike
       else if (T.volcano) { const V = T.volcano; rel = [V.x, V.y + 4, V.z]; F = 3.2; H = 55; }
       else continue;
       this.cats.push({ vent: 1, kind: bm.kind, rel, tg, per: bm.per, ph: bm.ph, F, H });
@@ -2698,7 +2807,7 @@ class World {
     const cx = T.w * CELL / 2, cz = T.h * CELL / 2, R = Math.max(T.w, T.h) * CELL * .75;
     const nearRail = (x, z, r) => T.rail && T.rail.P.some(q => Math.hypot(q[0] - x, q[2] - z) < r);
     const ROCK = ['#6e6156', '#7b5a3c', '#5c544e', '#8a7a6a'];
-    const IOPT = { grass: th.grass, dirt: th.dirt, rock: TK === 'desert' ? ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'] : TK === 'moon' ? ['#8a8a90', '#7a7a80', '#9a9aa0', '#6a6a70'] : TK === 'city' ? ['#5a5e66', '#4a4d54', '#656971', '#3f4248'] : TK === 'beach' ? ['#b89a6a', '#a8885a', '#c8aa7a', '#987850'] : TK === 'volcano' ? ['#3a302c', '#2c2522', '#453a35', '#332a27'] : TK === 'neon' ? ['#3a3550', '#2c2840', '#4a4466', '#35304a'] : TK === 'haunt' ? ['#3a3440', '#2e2a34', '#45404c', '#332e38'] : TK === 'snow' || TK === 'alpine' ? ['#7d8490', '#959ca8', '#6b717c', '#a7adb8'] : ['#8a7866', '#76695c', '#9a8672', '#655a50', '#83705c'], snow: TK === 'snow' };
+    const IOPT = { grass: th.grass, dirt: th.dirt, rock: TK === 'desert' ? ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'] : TK === 'aurora' ? ['#a9c6dc', '#8fb2cc', '#c2d8e8', '#7a9fbd'] : TK === 'deep' ? ['#6c7d85', '#58676e', '#7d8e95', '#4f5d63'] : TK === 'moon' ? ['#8a8a90', '#7a7a80', '#9a9aa0', '#6a6a70'] : TK === 'city' ? ['#5a5e66', '#4a4d54', '#656971', '#3f4248'] : TK === 'beach' ? ['#b89a6a', '#a8885a', '#c8aa7a', '#987850'] : TK === 'volcano' ? ['#3a302c', '#2c2522', '#453a35', '#332a27'] : TK === 'neon' ? ['#3a3550', '#2c2840', '#4a4466', '#35304a'] : TK === 'haunt' ? ['#3a3440', '#2e2a34', '#45404c', '#332e38'] : TK === 'snow' || TK === 'alpine' ? ['#7d8490', '#959ca8', '#6b717c', '#a7adb8'] : ['#8a7866', '#76695c', '#9a8672', '#655a50', '#83705c'], snow: TK === 'snow' };
     if (T.spire) { // the colossal rock spire the road corkscrews down, with a crown of trees on top
       const [sx, sz] = T.spire, top = S[0].y + 34, R0 = 58;
       Nature.island(d, sx, top, sz, R0, 77, Object.assign({}, IOPT, { depth: 5.2, K: 56 }));
@@ -2707,7 +2816,7 @@ class World {
     }
     // rocks hanging under the islands
     for (let i = 6; i < N - 6; i += 5) {
-      const p = S[i]; if (TK === 'sat' || p.gap || p.spin >= 0 || p.db >= 0 || p.roller >= 0 || hash2(i, 41) < .35) continue;
+      const p = S[i]; if (TK === 'sat' || TK === 'deep' || TK === 'aurora' || p.gap || p.spin >= 0 || p.db >= 0 || p.roller >= 0 || hash2(i, 41) < .35) continue;
       const f = (hash2(i, 42) - .5) * 1.3, k = Math.round((f + 1) / 2 * 10), yb = p.y - this.underDepth(i, f, k) + 1.5, lat = f * p.E;
       const len = 6 + hash2(i, 43) * 16, w = 3 + hash2(i, 44) * 5, x = p.x + p.tz * lat, z = p.z - p.tx * lat;
       Nature.spike(d, x, yb + 1, z, w * .55, len, i, IOPT.rock);
@@ -2715,7 +2824,7 @@ class World {
     }
     // little floating rocks drifting beside the track
     this.floaters = [];
-    for (let k = 0; k < 34; k++) {
+    for (let k = 0; k < (TK === 'aurora' || TK === 'deep' ? 0 : 34); k++) {
       const i = 10 + Math.floor(hash2(k, 51) * (N - 20)), p = S[i], sg = hash2(k, 52) < .5 ? -1 : 1, off = p.E + 22 + hash2(k, 53) * 60;
       const x = p.x + p.tz * sg * off, z = p.z - p.tx * sg * off, y = p.y - 20 + hash2(k, 54) * 40, r = 2 + hash2(k, 55) * 5;
       const inf = T.info(x, z); if ((inf && inf.al < inf.p.E + 14) || nearRail(x, z, 18)) continue;
@@ -2748,6 +2857,20 @@ class World {
       this.bgList.push([x, y, z, sz, i]);
       const rk = k => ROCK[(i + k) % 4];
       let kind = Math.floor(H(i, 0) * 7);
+      if (TK === 'aurora') { // icebergs frozen into the sea: jagged peaks of white and blue ice, a turquoise band at the waterline
+        const sy = T.sea, ya = H(i, 3) * 6.28, M = M4.chain(M4.T(x, sy, z), M4.RY(ya)), hh = sz * (1.1 + H(i, 5) * 1.2);
+        for (let j = 0; j < 5; j++) { const ox = (H(i, j + 10) - .5) * sz * 1.2, oz = (H(i, j + 20) - .5) * sz * 1.2, w = sz * (.6 + H(i, j + 30) * .5), h2 = hh * (j ? .45 + H(i, j + 40) * .5 : 1);
+          add('cone', M4.mul(M, M4.chain(M4.T(ox, h2 * .5, oz), M4.RY(H(i, j + 50) * 3), M4.RZ((H(i, j + 60) - .5) * .3), M4.S(w, h2, w * (.7 + H(i, j + 70) * .4)))), ['#eef5fa', '#d6e8f4', '#bcd9ec', '#a6cde6'][(j + i) % 4]); }
+        add('lowsphere', M4.mul(M, M4.TRS(0, .6, 0, 0, sz * 2.4, 2.4, sz * 2)), '#dcebf5'); add('cyl', M4.mul(M, M4.TRS(0, .3, 0, 0, sz * 2.6, .4, sz * 2.2)), '#5fd0d8');
+        return;
+      }
+      if (TK === 'deep') { // reef pinnacles rising off the seabed, topped with coral and kelp
+        const by = T.seabed, top = y - 10, hh = top - by;
+        for (let j = 0; j < 5; j++) { const f = j / 5; add('lowsphere', M4.TRS(x + (H(i, j) - .5) * sz * .4, by + hh * (f + .1), z + (H(j, i) - .5) * sz * .4, i + j, sz * (1.1 - f * .5), hh * .26, sz * (1 - f * .45)), rk(j)); }
+        for (let k = 0; k < 4; k++) { const a = H(i, k + 50) * 6.28, r = sz * .35 * H(i, k + 51); tree(d, x + Math.cos(a) * r, top + hh * .08, z + Math.sin(a) * r, sz * .06, k % 2 ? 'coral' : 'kelp', i * 7 + k); }
+        addTo(glow, 'sphere', M4.TRS(x, top + hh * .1 + 2, z, 0, 1.4, 1.4, 1.4), H(i, 9) < .5 ? '#5ffff0' : '#ff8ad8');
+        return;
+      }
       if (TK === 'sat') { // out here the 'islands' are other bits of the satellite and passing spacecraft: a foil-wrapped module with solar wings
         const L2 = sz * 1.2, ya = H(i, 3) * 6.28, M = M4.chain(M4.T(x, y, z), M4.RY(ya), M4.RX((H(i, 4) - .5) * .6));
         add('cyl', M4.mul(M, M4.chain(M4.RZ(Math.PI / 2), M4.S(sz * .5, L2, sz * .5))), H(i, 5) < .5 ? '#c9a24a' : '#d9dde2');
@@ -2769,22 +2892,6 @@ class World {
           add('box', M4.TRS(bx, y + bh / 2, bz, ya, bw, bh, bw), ['#2a2f3a', '#323848', '#3a3a44', '#28303c'][k % 4]);
           for (let f = 1; f < bh / 3.2 - 1; f++) if (H(i * 7 + k, f) < .7) addTo(glow, 'box', M4.TRS(bx, y + f * 3.2, bz, ya, bw * 1.01, .9, bw * 1.01), ['#ffe2a0', '#cfe8ff', '#ffd890'][(f + k) % 3]);
           addTo(glow, 'sphere', M4.TRS(bx, y + bh + .6, bz, 0, .6, .6, .6), '#ff2a2a'); }
-        return;
-      }
-      if (TK === 'haunt') { // a dark island: dead trees, a few headstones, now and then a crypt or a ruined chapel with a lit window
-        Nature.island(d, x, y, z, sz, i + 1, Object.assign({}, IOPT, { depth: 1.5 }));
-        for (let k = 0; k < 4; k++) { const a = H(i, k + 50) * 6.28, r = sz * Math.sqrt(H(i, k + 51)) * .7; tree(d, x + Math.cos(a) * r, y, z + Math.sin(a) * r, sz * .06, 'dead', i * 7 + k); }
-        for (let k = 0; k < 6; k++) { const a = H(i, k + 80) * 6.28, r = sz * Math.sqrt(H(i, k + 81)) * .6, hs = sz * .03; add('box', M4.TRS(x + Math.cos(a) * r, y + hs, z + Math.sin(a) * r, a, hs * .4, hs * 2, hs * 1.3), '#6b6872'); }
-        if (i % 3 === 0) { const u = sz * .04, ya = H(i, 9) * 6.28, M = M4.chain(M4.T(x, y, z), M4.RY(ya));
-          add('box', M4.mul(M, M4.TRS(0, u * 4, 0, 0, u * 8, u * 8, u * 12)), '#4a4652'); add('wedge', M4.mul(M, M4.TRS(0, u * 10, 0, 0, u * 9, u * 4, u * 13)), '#2a2630');
-          add('box', M4.mul(M, M4.TRS(0, u * 11, u * 7, 0, u * 3, u * 14, u * 3)), '#4a4652'); add('cone', M4.mul(M, M4.TRS(0, u * 20, u * 7, 0, u * 3.6, u * 6, u * 3.6)), '#2a2630');
-          addTo(glow, 'box', M4.mul(M, M4.TRS(0, u * 5, u * 6.02, 0, u * 2, u * 3.4, .1)), '#ffcf6a'); addTo(glow, 'cyl', M4.mul(M, M4.chain(M4.T(0, u * 13, u * 8.52), M4.RX(Math.PI / 2), M4.S(u * 1.6, .1, u * 1.6))), '#b46bff'); }
-        return;
-      }
-      if (TK === 'picnic') { // grassy islands with giant picnic things on them: cups, cakes, apples, a sandwich, a watermelon slice
-        Nature.island(d, x, y, z, sz, i + 1, Object.assign({}, IOPT, { depth: 1.2 }));
-        for (let k = 0; k < 4; k++) { const a = H(i, k + 50) * 6.28, r = sz * (.55 + H(i, k + 51) * .3); tree(d, x + Math.cos(a) * r, y, z + Math.sin(a) * r, sz * .05, 'blade', i * 7 + k); }
-        this.picnicThing(add, addTo, glow, i % 7, x, y, z, sz * .42, H(i, 9) * 6.28);
         return;
       }
       if (TK === 'moon') { // a grey crater-pocked island, some with a launch pad and a rocket
@@ -2877,7 +2984,7 @@ class World {
       const a = i / 26 * Math.PI * 2 + hash2(i, 1) * .5, far = i % 3 === 0, rr = R + (far ? 320 : 70) + hash2(i, 2) * 200;
       bgIsland(i, cx + Math.cos(a) * rr, T.midY - 35 + hash2(i, 3) * (far ? 140 : 80), cz + Math.sin(a) * rr, far ? 40 + hash2(i, 4) * 40 : 16 + hash2(i, 4) * 26);
     }
-    for (let i = 0; i < (TK === 'sat' ? 0 : 70); i++) {
+    for (let i = 0; i < (TK === 'sat' || TK === 'aurora' || TK === 'deep' ? 0 : 70); i++) {
       const x = cx + (hash2(i, 11) - .5) * R * 3.2, z = cz + (hash2(i, 12) - .5) * R * 3.2, y = T.minY - 45 + hash2(i, 13) * 30, s = 12 + hash2(i, 14) * 22;
       for (let k = 0; k < 3; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1) * s * .7, y + (k === 1 ? s * .15 : 0), z + hash2(i, k) * 6, 0, s * 1.3, s * .45, s), TK === 'haunt' ? '#3a3448' : '#ffffff');
     }
@@ -2897,7 +3004,7 @@ class World {
     if (typeof Ads !== 'undefined' && TK !== 'neon') {
       const okB = i => { const q = S[i]; return q && !q.gap && !q.pipe && !q.pin && q.train < 0 && q.db < 0 && q.spin < 0 && q.roller < 0 && !q.tunnel && !q.bouncy && !q.updraft && !q.ledge && Math.abs(q.bank) < .15; };
       let last = -999, k = 0;
-      for (let i = 40; i < N - 40 && this.adBoards.length < 14 && TK !== 'sat' && TK !== 'haunt' && TK !== 'picnic'; i += 3) {
+      for (let i = 40; i < N - 40 && this.adBoards.length < 14 && TK !== 'sat' && TK !== 'aurora' && TK !== 'deep'; i += 3) {
         const p = S[i]; if (i - last < 34 || !okB(i - 4) || !okB(i) || !okB(i + 4) || T.noBuildS(p.s)) continue;
         const sg = (k % 2 ? 1 : -1) * (hash2(i, 61) < .5 ? 1 : -1), [x, y, z] = edge(p, sg * (p.E + 7.5));
         if (nearRail(x, z, 6)) continue;
@@ -3013,7 +3120,7 @@ class World {
         for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI, a1 = (k + 1) / n * Math.PI, P0 = edge(rp, -Math.cos(a0) * rr), P1 = edge(rp, -Math.cos(a1) * rr); P0[1] = cy + Math.sin(a0) * rr; P1[1] = cy + Math.sin(a1) * rr; span(veil, P0, P1, 0, 1.75, .6, c); }
       });
     }
-    for (let i = 0; i < (TK === 'moon' || TK === 'sat' ? 0 : 40); i++) { // puffy clouds at track height (none on the Moon), drifting between the islands
+    for (let i = 0; i < (TK === 'moon' || TK === 'sat' || TK === 'aurora' || TK === 'deep' ? 0 : 40); i++) { // puffy clouds at track height (none on the Moon), drifting between the islands
       const x = cx + (hash2(i, 61) - .5) * R * 2.6, z = cz + (hash2(i, 62) - .5) * R * 2.6, y = T.midY - 10 + hash2(i, 63) * 60, s2 = 8 + hash2(i, 64) * 14;
       const inf = T.info(x, z); if ((inf && inf.al < inf.p.E + 30) || nearRail(x, z, 30)) continue;
       for (let k = 0; k < 4; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1.5) * s2 * .6, y + (k % 2 ? s2 * .18 : 0), z + hash2(i, k + 3) * 5, 0, s2 * (1.1 + hash2(i, k) * .4), s2 * .55, s2 * .9), TK === 'haunt' ? '#4a4458' : '#ffffff');
@@ -3292,22 +3399,6 @@ class World {
     }
     for (let k = 0; k < (this.cats || []).length; k++) { // catapults: the arm, the boulder in flight, and where it'll land
       const c = this.cats[k], sh = this.catShot(k, t), u = sh.u, per = sh.per;
-      if (c.kind === 'bolt') { // lightning: the spot crackles purple as the charge builds, then the strike, then a smoking scorch
-        const tg = sh.tg;
-        if (u < sh.F) { const f = u / sh.F, pulse = .5 + .5 * Math.sin(t * (10 + f * 30)), rr = 4.3 * (1.25 - f * .25);
-          for (let j = 0; j < 12; j++) { const an = j / 12 * Math.PI * 2 + t * 2; GL.draw('box', M4.chain(M4.T(tg[0] + Math.cos(an) * rr, tg[1] + .12, tg[2] + Math.sin(an) * rr), M4.RY(-an), M4.S(.3, .08, 2)), '#c58aff', .9, .6 + pulse * .4, 0, false); }
-          GL.draw('cyl', M4.TRS(tg[0], tg[1] + .08, tg[2], 0, rr * 2, .04, rr * 2), '#a06bff', .18 + pulse * .2 * f, .6, 0, false);
-          if (f > .4) for (let j = 0; j < 3; j++) { const an = hash2(k, j + (t * 12 | 0)) * 6.28, l2 = 1 + hash2(j, k + (t * 12 | 0)) * 2.5; GL.draw('box', M4.chain(M4.T(tg[0] + Math.cos(an) * l2, tg[1] + .2, tg[2] + Math.sin(an) * l2), M4.RY(an), M4.S(.06, .06, 1.6)), '#e8dcff', 1, 1, 0, false); }
-          GL.puff(tg[0], tg[1] + 70, tg[2], 30 + 30 * f, 18, '#8a6aff', .25 * f, 1, 0, k);
-        } else if (u < sh.F + .5) { const v = (u - sh.F) / .5; let prev = [tg[0], tg[1] + 130, tg[2]];
-          for (let j = 1; j <= 10; j++) { const f = j / 10, P = j === 10 ? [tg[0], tg[1] + .3, tg[2]] : [tg[0] + (hash2(k * 7 + sh.n, j) - .5) * 14 * (1 - f * .6), tg[1] + 130 * (1 - f), tg[2] + (hash2(j, k * 7 + sh.n) - .5) * 14 * (1 - f * .6)];
-            const d = v3.sub(P, prev), l = v3.len(d), mid = v3.mul(v3.add(P, prev), .5), R = M4.chain(M4.T(...mid), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))));
-            GL.draw('box', M4.mul(R, M4.S(.4, .4, l)), '#ffffff', 1 - v * .6, 1, 0, false); GL.draw('box', M4.mul(R, M4.S(1.6, 1.6, l)), '#b48aff', .5 * (1 - v), 1, 0, false); prev = P; }
-          GL.draw('cyl', M4.TRS(tg[0], tg[1] + .1, tg[2], 0, 10 * (1 - v * .5), .05, 10 * (1 - v * .5)), '#efe6ff', .7 * (1 - v), 1, 0, false);
-        } else if (u < sh.F + 3) { const v = (u - sh.F - .5) / 2.5; GL.draw('cyl', M4.TRS(tg[0], tg[1] + .06, tg[2], 0, 5, .04, 5), '#15121c', .7 * (1 - v), 0, 0, false);
-          if (Math.random() < .3) G.particles.push({ x: tg[0] + (Math.random() - .5) * 3, y: tg[1] + .3, z: tg[2] + (Math.random() - .5) * 3, vx: 0, vy: 1.2, vz: 0, life: 1, max: 1, col: '#4a4458', s: .6, g: -.4, grow: 2, a: .5 }); }
-        continue;
-      }
       if (c.vent) { // a lava bomb from the crater, and the scorch where it'll hit
         const tg = sh.tg;
         if (u < sh.F) { const f = u / sh.F, x = c.rel[0] + (tg[0] - c.rel[0]) * f, z = c.rel[2] + (tg[2] - c.rel[2]) * f, y = c.rel[1] + (tg[1] + 1.2 - c.rel[1]) * f + 4 * c.H * f * (1 - f);
@@ -3453,26 +3544,11 @@ class World {
     GL.draw(m.ground, I, [1, 1, 1], 1, 0, GL.MAT.GROUND);
     GL.draw(m.decor, I, [1, 1, 1], 1, 0, GL.MAT.PLAIN);
     if (m.wat && m.wat.count) GL.draw(m.wat, I, [1, 1, 1], .9, 0, GL.MAT.WATER, false);   // water: waves, reflections, glitter, foam
-    if (m.sea && m.sea.count) GL.draw(m.sea, I, [1, 1, 1], .94, 0, GL.MAT.SEA, false);   // open water, with a rolling swell
+    if (m.sea && m.sea.count) GL.draw(m.sea, I, [1, 1, 1], .94, 0, this.track.theme.key === 'aurora' ? GL.MAT.WATER : GL.MAT.SEA, false);   // (no swell on a frozen sea)   // open water, with a rolling swell
     if (m.glow.count) GL.draw(m.glow, I, [1, 1, 1], 1, .85, GL.MAT.PLAIN);
     const T = this.track;
     for (const w of this.water) GL.draw('box', M4.TRS(w.x, w.y, w.z, w.ang, w.w, .4, w.l), '#2a7aa6', .9, 0, GL.MAT.WATER, false);
     T.dbs.forEach((db, k) => { // two wooden leaves hinged at the ends, lifted on chains
-      if (db.ghost) { // phantom planks: solid and glowing, then flickering (warning), fading out of this world, and back
-        const SL = (db.s1 - db.s0) / db.n;
-        for (let j = 0; j < db.n; j++) {
-          const q = T.slab(k, j, t), p = T.sampleAt(db.s0 + SL * (j + .5)), W = p.E * 2;
-          let al = 1; if (q.st === 1) al = (t * 14 + j) % 2 < 1 ? 1 : .25; else if (q.st === 2) al = 1 - q.v; else if (q.st === 3) continue; else if (q.st === 4) al = q.v;
-          const H = M4.chain(M4.T(p.x, db.y, p.z), M4.RY(p.ang)), sh = .55 + .1 * Math.sin(t * 3 + j);
-          for (let c = 0; c < 5; c++) GL.draw('box', M4.mul(H, M4.TRS(0, -.15, (c - 2) * SL / 5, (c % 2 ? .01 : -.01), W, .3, SL / 5 - .18)), c % 2 ? '#3f9a8c' : '#357f76', al * .62, sh * .45 * al, 0, false);
-          for (const ex of [-.3, .3]) GL.draw('box', M4.mul(H, M4.TRS(ex * W, .02, 0, 0, .12, .04, SL)), '#bffff0', al * .7, 1, 0, false);   // glowing seams
-          for (const sg of [-1, 1]) { GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .15), .6, 0, 0, .14, 1.2, .14)), '#bffff0', al * .9, 1, 0, false); GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .15), 1.2, 0, 0, .1, .1, SL)), '#bffff0', al * .8, 1, 0, false); }
-          if (q.st === 0) GL.puff(p.x + p.tz * Math.sin(t + j * 2) * W * .4, db.y - 1.5, p.z - p.tx * Math.sin(t + j * 2) * W * .4, 4, 2.4, '#7fffd4', .18, 1, 0, j);   // a ghostly glow underneath
-        }
-        if ((T.clpRisk(k, t) || T.clpRisk(k, t + 1.8)) && (t * 4 | 0) % 2) for (const q of [T.S[db.i0], T.S[db.i1]]) for (const sg of [-1, 1]) { const lat = sg * (q.E + 1.4);   // the gate lanterns flare red: it's about to fade
-          GL.draw('sphere', M4.TRS(q.x + q.tz * lat, db.y + 8.4, q.z - q.tx * lat, 0, 1.3, 1.3, 1.3), '#ff3b6a', 1, 1, 0, false); }
-        return;
-      }
       if (db.clp) { // the stone slabs: shake, crack, drop away tumbling, then grind back up
         const SL = (db.s1 - db.s0) / db.n;
         if ((T.clpRisk(k, t) || T.clpRisk(k, t + 1.8)) && (t * 4 | 0) % 2) for (const q of [T.S[db.i0], T.S[db.i1]]) for (const sg of [-1, 1]) {   // the gateposts' eyes flash red: it's going to go
@@ -3482,9 +3558,18 @@ class World {
           let dy = 0, rx = 0, rz = 0, sx = 0;
           if (q.st === 1) { sx = Math.sin(t * 60 + j) * .07 * q.v; dy = -q.v * .15; }
           else if (q.st === 2) { dy = -24 * q.v * q.v * 1.8; rx = q.v * (j % 2 ? .7 : -.6); rz = q.v * ((j * 7) % 3 - 1) * .5; }
+          if (db.ice && q.st === 2) { dy = Math.max(dy, -(db.y - (T.sea ?? db.y - 9)) - 2.2); rx *= .6; rz *= .6; }   // a floe tips and sinks into the water
           else if (q.st === 3) continue;
           else if (q.st === 4) dy = -(1 - q.v) * 9;
           const H = M4.chain(M4.T(p.x + p.tz * sx, db.y + dy, p.z - p.tx * sx), M4.RY(p.ang), M4.RX(rx), M4.RZ(rz));
+          if (db.ice) { // a floe: snow on top, blue-green ice below, a crack across it when it's going
+            GL.draw('box', M4.mul(H, M4.TRS(0, -.12, 0, 0, W + 1.4, .3, SL - .3)), j % 2 ? '#eef4f9' : '#e2ecf4', 1, 0, 0);
+            GL.draw('box', M4.mul(H, M4.TRS(0, -1.2, 0, 0, W + .8, 2, SL - .6)), '#8fd0e0', 1, .05, 4);
+            for (const sg of [-1, 1]) GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 + .3), .3, 0, 0, .8, .6, SL - .6)), '#f4f8fb', 1, 0, 0);
+            if (q.st === 1 || q.st === 2) for (let c = 0; c < 3; c++) GL.draw('box', M4.mul(H, M4.chain(M4.T((c - 1) * W * .25, .04, 0), M4.RY(.6 + c), M4.S(.1, .04, SL * .8))), '#3f6a88', 1, 0, 0, false);
+            if (q.st === 2 && q.v < .4) for (let c = 0; c < 2; c++) G.particles.push({ x: p.x + (Math.random() - .5) * W, y: (T.sea ?? db.y - 9) + .4, z: p.z + (Math.random() - .5) * SL, vx: (Math.random() - .5) * 4, vy: 3 + Math.random() * 3, vz: (Math.random() - .5) * 4, life: .8, max: .8, col: '#e8f6ff', s: .6, g: 8, grow: 1.6, a: .7 });
+            continue;
+          }
           GL.draw('box', M4.mul(H, M4.TRS(0, -.9, 0, 0, W, 1.8, SL - .12)), j % 2 ? '#4f4b40' : '#48443a', 1, 0, 0);
           for (let c = 1; c < 4; c++) GL.draw('box', M4.mul(H, M4.TRS((c / 4 - .5) * W, .005, 0, 0, .12, .02, SL - .14)), '#4f4a3e', 1, 0, 0, false);   // the joints between the stones
           if (j % 3 === 1) GL.draw('box', M4.mul(H, M4.TRS(W * .3, .01, SL * .2, .4, 2.2, .02, 1.4)), '#5e7a42', 1, 0, 0, false);   // moss
@@ -3511,13 +3596,6 @@ class World {
     for (let k = 0; k < T.boulders.length; k++) {
       const b = this.boulderAt(k, t); if (!b) continue;
       const R = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(b.roll));
-      if (b.hay && this.track.theme.key === 'picnic') { // giant fruit rolling down the hill: an orange, a watermelon or a tomato
-        const kind = k % 3, H = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(-b.roll));
-        if (kind === 0) { GL.draw('sphere', M4.mul(H, M4.S(b.r * 2, b.r * 2, b.r * 2)), '#ff8a1f', 1, .05, 4); GL.draw('sphere', M4.mul(H, M4.TRS(0, b.r * .98, 0, 0, .5, .2, .5)), '#3e7a2a', 1, 0, 0); }
-        else if (kind === 1) { GL.draw('sphere', M4.mul(H, M4.S(b.r * 2.2, b.r * 2.1, b.r * 2.6)), '#2f8a3a', 1, .03, 4); for (let j = 0; j < 8; j++) GL.draw('sphere', M4.mul(H, M4.chain(M4.RZ(j * Math.PI / 8), M4.S(b.r * 2.22, b.r * .25, b.r * 2.62))), '#1d5a26', 1, 0, 0); }
-        else { GL.draw('sphere', M4.mul(H, M4.S(b.r * 2, b.r * 1.8, b.r * 2)), '#e8302a', 1, .08, 4); for (let j = 0; j < 5; j++) GL.draw('box', M4.mul(H, M4.chain(M4.T(0, b.r * .9, 0), M4.RY(j * 1.26), M4.T(.5, 0, 0), M4.S(1.2, .1, .3))), '#3e9a32', 1, 0, 0); }
-        continue;
-      }
       if (b.hay) { // a round hay bale, rolling end over end... well, rolling like a wheel, with its twine bands
         const H = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(-b.roll), M4.RZ(Math.PI / 2));
         GL.draw('cyl', M4.mul(H, M4.S(b.r * 2, 2.6, b.r * 2)), '#dcb24a', 1, 0, 0);
@@ -3540,7 +3618,7 @@ class World {
     this.drawFeatures(t);
     GL.draw(m.clouds, I, this.track.theme.night ? [.32, .26, .55] : [1, 1, 1], 1, this.track.theme.night ? .25 : .55, GL.MAT.PLAIN, false);
     if (m.veil && m.veil.count) GL.draw(m.veil, I, [1, 1, 1], .55, .75, GL.MAT.PLAIN, false);
-    if (this.track.theme.key !== 'sat' && this.track.theme.key !== 'moon') { // flocks of birds circling over the track (not in space)
+    if (!['sat', 'moon', 'aurora', 'deep'].includes(this.track.theme.key)) { // flocks of birds circling over the track (not in space)
       const T2 = this.track, cx = T2.w * CELL / 2, cz = T2.h * CELL / 2;
       for (let f = 0; f < 3; f++) {
         const ang = t * (.05 + f * .015) * (f % 2 ? -1 : 1) + f * 2.1, rad = 120 + f * 70, fx0 = cx + Math.cos(ang) * rad, fz0 = cz + Math.sin(ang) * rad, fy = T2.midY + 35 + f * 12;
@@ -3554,19 +3632,7 @@ class World {
         }
       }
     }
-    if (this.track.theme.key === 'haunt') { // will-o'-the-wisps drifting beside the road
-      const S2 = this.track.S, N2 = S2.length;
-      for (let k = 0; k < 16; k++) { const p = S2[Math.floor((k + .5) / 16 * (N2 - 1))], sg = k % 2 ? 1 : -1, lat = sg * (p.E + 4 + Math.sin(t * .7 + k) * 3);
-        const x = p.x + p.tz * lat + Math.sin(t * .5 + k * 2) * 3, z = p.z - p.tx * lat + Math.cos(t * .6 + k) * 3, y = p.y + 2.5 + Math.sin(t * 1.3 + k) * 1.2, c = k % 3 ? '#7fffd4' : '#c58aff';
-        GL.puff(x, y, z, 1.3, 1.3, c, .8, 1, 0, k); GL.puff(x, y, z, 4.5, 4.5, c, .16, 1, 0, k + 20); }
-    }
-    if (this.track.grill) { // the barbecue: a zone's bars glow as it heats up, then flames roar up between them
-      const T2 = this.track, g = T2.grill;
-      for (let i = g.i0; i <= g.i1; i++) { const q = T2.S[i], h = T2.grillHeat(T2.grillZone(q.s), t); if (h === 0) continue;
-        GL.draw('box', M4.TRS(q.x, q.y + .05, q.z, q.ang, q.E * 2 - 1.2, .05, 1.4), h < 0 ? '#ff5a12' : '#ffb02a', h < 0 ? -h * .7 : .8, 1, 0, false);
-        if (h === 1 && i % 2 === 0) for (let j = -3; j <= 3; j++) { const lat = j / 3 * (q.E - 1.6), f = (t * 2.2 + j * .37 + i * .21) % 1;
-          GL.puff(q.x + q.tz * lat, q.y + .5 + f * 2.8, q.z - q.tx * lat, 1.3 + f * 1.2, 1.9 + f * 1.6, f < .35 ? '#ffd27a' : '#ff6a1f', .85 * (1 - f * .6), 2, f * 3, i * 7 + j); } }
-    }
+    if (this.track.theme.key === 'aurora' || this.track.theme.key === 'deep') this.drawSeaLife(t);
     if (m.glass.count && !noRoof) GL.draw(m.glass, I, [1, 1, 1], .42, .25, GL.MAT.GLOSS, false);
     if (this.earth) { // space: Earth's thin blue atmosphere, a nebula across the sky, the sun blazing
       const E = this.earth, eye = (G.cam && G.cam.eye) || [E.x, 0, E.z];

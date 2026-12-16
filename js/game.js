@@ -725,7 +725,7 @@ const RETICLE = {
   net: '<rect x="-14" y="-14" width="28" height="28" class="o"/><path d="M-14 0h28M0-14v28" class="t"/>',
   grenade: '<path d="M-14 4l14-12 14 12" class="o"/><path d="M-8 12h16M-5 18h10" /><circle r="1.6" class="f"/>',
   sticky: '<circle r="8" class="o"/><path d="M-14 4l14-12 14 12" class="o"/><circle r="1.6" class="f"/>',
-  fifty: '<circle r="14" class="o"/><path d="M0-26v10M0 16v10M-26 0h10M16 0h10M-6-6l-5-5M6-6l5-5M-6 6l-5 5M6 6l5 5"/><circle r="2" class="f"/>',
+  minigun: '<circle r="14" class="o"/><path d="M0-26v10M0 16v10M-26 0h10M16 0h10M-6-6l-5-5M6-6l5-5M-6 6l-5 5M6 6l5 5"/><circle r="2" class="f"/>',
   flamer: '<path d="M-20-14L0 18 20-14" class="o"/><circle r="1.6" class="f"/>',
   rail: '<path d="M-30 0h22M8 0h22M0-30v22M0 8v22"/><circle r="5" class="o"/><circle r="1" class="f"/>',
   strike: '<rect x="-18" y="-6" width="36" height="12" class="o"/><path d="M-10 0h4M-2 0h4M6 0h4"/><circle r="1.4" class="f"/>',
@@ -900,8 +900,7 @@ function worldSounds(f) {
     if (A.cat[k] !== undefined && A.cat[k] !== key && c.kind === 'ship' && W.track.ship) SFX.shipBoom(dist(W.track.ship.x, W.track.ship.z));
     A.cat[k] = key;
     const hitNow = sh.u >= sh.F;
-    if (hitNow && A.hit[k] === false && sh.tg && c.kind === 'bolt') { const d = dist(sh.tg[0], sh.tg[2]); SFX.thunder(d); G.nukeFlash = Math.max(G.nukeFlash || 0, d < 60 ? .45 : .22); }
-    else if (hitNow && A.hit[k] === false && sh.tg && c.kind !== 'lava') SFX.impact(dist(sh.tg[0], sh.tg[2]));
+    if (hitNow && A.hit[k] === false && sh.tg && c.kind !== 'lava') SFX.impact(dist(sh.tg[0], sh.tg[2]));
     A.hit[k] = hitNow;
   });
   (W.krakens || []).forEach((kr, k) => {
@@ -1011,7 +1010,7 @@ function carEffects(dt) {
       if (d > .7) {
         G.skids.push({ x: (p[0] + l[0]) / 2, y: (p[1] + l[1]) / 2 + .05, z: (p[2] + l[2]) / 2, yaw: Math.atan2(-(p[2] - l[2]), p[0] - l[0]), len: d, a: car.slip[i] });
         car.lastMark[i] = p;
-        if (Math.random() < .35) G.particles.push({ x: p[0], y: p[1] + .4, z: p[2], vx: (Math.random() - .5) * 2, vy: .8 + Math.random() * 1.2, vz: (Math.random() - .5) * 2, life: .8, max: .8, col: car.smoke === 'rainbow' ? hueCol(Math.random()) : SMOKE_COL[car.smoke] || '#cfd3d8', s: .6, g: -1, grow: 2.2 });
+        if (Math.random() < .35) G.particles.push({ x: p[0], y: p[1] + .4, z: p[2], vx: (Math.random() - .5) * 2, vy: .8 + Math.random() * 1.2, vz: (Math.random() - .5) * 2, life: .8, max: .8, col: SMOKE_COL[car.smoke] || '#cfd3d8', s: .6, g: -1, grow: 2.2 });
       }
     }
     if (G.skids.length > 450) G.skids.splice(0, G.skids.length - 450);
@@ -1632,7 +1631,7 @@ function render(dt) {
   }
   show('mirror', showMirror); document.body.classList.toggle('mirror', showMirror);
   const th = G.world.track.theme;
-  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? (th.key === 'sat' ? 1100 : th.key === 'haunt' ? 70 : 180) : 600, fogF: racing ? (th.key === 'sat' ? 2900 : th.key === 'haunt' ? 560 : 800) : 2200, hazeY: th.key === 'sat' ? -1e5 : G.world.track.minY - 25, night: th.night || 0, moon: th.key === 'haunt' ? [-.48, .3, -.825, .9975] : null, views, look: G.cam.look });
+  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? (th.key === 'sat' ? 1100 : th.key === 'aurora' ? 260 : th.key === 'deep' ? 30 : 180) : th.key === 'deep' ? 120 : 600, fogF: racing ? (th.key === 'sat' ? 2900 : th.key === 'aurora' ? 1500 : th.key === 'deep' ? 360 : 800) : th.key === 'deep' ? 900 : 2200, hazeY: th.key === 'sat' || th.key === 'aurora' || th.key === 'deep' ? -1e5 : G.world.track.minY - 25, night: th.night || 0, moon: th.key === 'aurora' ? [.52, .28, -.806, .9988] : null, fx: th.key === 'aurora' ? 1 : th.key === 'deep' ? 2 : 0, views, look: G.cam.look });
   const sp = racing && G.follow ? speedOf(G.follow) : 0;
   const sl = $('speedlines'); sl.style.opacity = (Math.max(0, Math.min(.6, (sp - 34) / 22)) * (G.fpMode ? .3 : 1) * (G.world.track.theme.night ? .35 : 1)).toFixed(2);   // (subtle, and barely there on the dark night maps)   // much lighter in first person sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
   const t = racing || G.phase === 'results' ? G.hz : G.clock;
