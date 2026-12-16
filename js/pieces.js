@@ -133,7 +133,12 @@ const Haz = {
   zapLive(p, t, i, j) { const n = Haz.zapIdx(p, t), u = (t + p.ph) % 1.2; return u > .25 && (i * 2 + j + n) % 3 === 0; },   // a short warning, then live
   zapCell(p, lx, lz) { const c = p.lw / 3, i = Math.floor((lx + p.lw / 2) / c), j = Math.floor((lz + p.ld / 2) / c); return i >= 0 && i < 3 && j >= 0 && j < 3 ? [i, j] : null; },
   sawX(p, t) { return Math.sin(t * 1.2 + p.ph) * (p.lw / 2 - 2.6); },
-  spikeH(p, t) { const u = (t + p.ph) % 3; return u < 1.6 ? 1 : u < 1.8 ? 1 - (u - 1.6) / .2 : u > 2.6 ? .22 : 0; },
+  // spike trap: up 1.4 s, then down for 1.8 s (the last .5 s the tips peek out and the lights flash: they're coming)
+  spikeH(p, t) { const u = (t + p.ph) % 3.4; return u < 1.4 ? 1 : u < 1.6 ? 1 - (u - 1.6 + .2) / .2 : u < 2.9 ? 0 : u < 3.2 ? .22 : .22 + .78 * (u - 3.2) / .2; },
+  spikeWarn(p, t) { const u = (t + p.ph) % 3.4; return u > 2.7 && u < 3.4; },
+  // tyre shredder: the spike strip flips up for 1.6 s, then folds flat into the road for 2 s so you can cross (lights warn before it flips up)
+  shredH(p, t) { const u = (t + p.ph * 1.3) % 3.8; return u < 1.6 ? 1 : u < 1.8 ? 1 - (u - 1.6) / .2 : u < 3.6 ? 0 : (u - 3.6) / .2; },
+  shredWarn(p, t) { const u = (t + p.ph * 1.3) % 3.8; return u > 3 && u < 3.8; },
   crushY(p, t) {
     const u = (t + p.ph) % 3.4;
     if (u < 2.2) return 6; if (u < 2.32) return 6 - (u - 2.2) / .12 * 5.3;
@@ -161,10 +166,18 @@ const Haz = {
     if (p.crT == null) return ['ok', 0];
     const d = t - p.crT;
     if (d < 0) return ['ok', 0];
-    if (d < .35) return ['shake', d / .35];
-    if (d < 7) return ['gone', (d - .35) / 6.65];
-    if (d < 8.2) return ['rise', (d - 7) / 1.2];
+    if (d < 1) return ['shake', d];   // a second of rumbling and cracking: the car that set it off can make it across
+    if (d < 7.5) return ['gone', (d - 1) / 6.5];
+    if (d < 8.7) return ['rise', (d - 7.5) / 1.2];
     return ['ok', 0];
+  },
+  // one slab of crumbling road: how far it has dropped (and its tumble). Drawing AND the ground use this, so you only fall
+  // where you can see a hole, and the road only holds you again once the slab is really back
+  crumbleSlab(p, t, i, j) {
+    const [st, k] = Haz.crumble(p, t), h = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1);
+    if (st === 'gone') { const f = Math.max(0, k * 6.5 - h * .5); return { y: -f * f * 13, rx: f * (h - .5) * 4, rz: f * (h + .2) * 3 }; }
+    if (st === 'rise') return { y: -(1 - k) * 14, rx: 0, rz: 0 };
+    return { y: 0, rx: 0, rz: 0 };
   },
   twister(p, t) { const u = t + p.ph; return [Math.sin(u * .9) * (p.lw / 2 - 3), Math.sin(u * .33) * (p.ld / 2 - 4)]; },
   door(p, t) { const u = (t + p.ph) % 4.4; return u < 1.9 ? 0 : u < 2.1 ? (u - 1.9) / .2 : u < 4 ? 1 : u < 4.25 ? 1 - (u - 4) / .25 : 0; },   // 0 shut, 1 wide open
@@ -330,7 +343,8 @@ class World {
       if (Math.abs(al) < Lt.len / 2 + .4 && Math.abs(lt) < Lt.w + .3) { const c = this.track.cage(lt > 0 ? 1 : 0, this.track.time); if (y === undefined || y > c.y - 1.5) h = Math.max(h, c.y); } }
     for (const p of this.near(x, z)) {
       if (p.type === 'pit') { if (isFinite(h) && inRect(p, x, z)) return -Infinity; continue; }
-      if (p.type === 'crumble') { if (isFinite(h) && Haz.crumble(p, this.track.time)[0] === 'gone' && inRect(p, x, z, -.3)) return -Infinity; continue; }
+      if (p.type === 'crumble') { if (isFinite(h) && inRect(p, x, z, -.3)) { const [lx, lz] = toLocal(p, x, z), i = Math.max(0, Math.min(3, Math.floor((lx / p.lw + .5) * 4))), j = Math.max(0, Math.min(2, Math.floor((lz / p.ld + .5) * 3)));
+        if (Haz.crumbleSlab(p, this.track.time, i, j).y < -.5) return -Infinity; } continue; }
       if (p.type === 'trapdoor') { if (isFinite(h) && Haz.door(p, this.track.time) > .3 && inRect(p, x, z, -.2)) return -Infinity; continue; }
       const top = RAMPY[p.type]; if (!top) continue;
       const [lx, lz] = toLocal(p, x, z);
@@ -531,7 +545,7 @@ class World {
         case 'flame': if (ahead && Haz.flame(p, t) && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + 1.5) return 'TOASTED'; break;
         case 'minefield': if (ahead && Haz.mines(p).some(([mx, mz]) => Math.hypot(lx - mx, lz - mz) < 2.4)) return 'MINED'; break;
         case 'gate': if (ahead && Haz.gate(p, t) < .5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < 2.5) return 'GATED'; break;
-        case 'shredder': if (ahead && ry < 1.5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + 1) return 'SHREDDED'; break;
+        case 'shredder': if (ahead && ry < 1.5 && Haz.shredH(p, t) > .5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + 1) return 'SHREDDED'; break;
         case 'crusher': if (Haz.crushY(p, t) < 2.2 && ry < 2.2 && Math.abs(lx) < p.lw / 2 - .4 && Math.abs(lz) < p.ld / 2 - .4) return 'CRUSHED'; break;
         case 'crumble': if (ahead && Haz.crumble(p, t)[0] !== 'ok' && Math.abs(lx) < p.lw / 2 + 1 && Math.abs(lz) < p.ld / 2 + 1) return 'CRUMBLED'; break;
         case 'tornado': if (ahead) { const [tx, tz] = Haz.twister(p, t); if (Math.hypot(lx - tx, lz - tz) < 8) return 'TWISTED'; } break;
@@ -561,7 +575,7 @@ class World {
       }
       if (p.type === 'spikes' && ry < 1.8 && Haz.spikeH(p, t) > .5 && Math.abs(lx) < p.lw / 2 + .6 && Math.abs(lz) < p.ld / 2 + .6 && ready(p, .9))
         out.push({ dmg: 32, slow: .45, why: 'SPIKED', pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2), dv: [0, 6, 0] });
-      if (p.type === 'shredder' && ry < 1.5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + .6 && ready(p, 1.5))
+      if (p.type === 'shredder' && ry < 1.5 && Haz.shredH(p, t) > .5 && Math.abs(lx) < p.lw / 2 && Math.abs(lz) < p.ld / 2 + .6 && ready(p, 1.5))
         out.push({ dmg: 15, slow: .6, why: 'SHREDDED', pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2) });
     }
     for (const p of this.near(car.x, car.z)) {
@@ -1023,7 +1037,7 @@ class World {
             const k = w * w * r * dt * .8; car.vel = [car.vel[0] + dx / (r || 1) * k, car.vel[1], car.vel[2] + dz / (r || 1) * k]; } }
           break;
         case 'crumble':
-          if (p.crT == null && inRect(p, car.x, car.z) && ry < 2 && !p.crSent) { p.crSent = t; fx && fx('crumble', p, car); }
+          if (Haz.crumble(p, t)[0] === 'ok' && inRect(p, car.x, car.z) && ry < 2 && (!p.crSent || t - p.crSent > 2)) { p.crSent = t; fx && fx('crumble', p, car); }   // (it re-arms once it has rebuilt)
           if (p.crSent && t - p.crSent > 2 && p.crT == null) p.crSent = 0;   // never heard back: try again
           break;
         case 'tornado': {
@@ -3255,6 +3269,7 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       stripes(D, L, p.lw, hd - .1, .3, .14, 10); stripes(D, L, p.lw, -hd + .1, .3, .14, 10);
       for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++)
         D('cone', L(i * (p.lw - 1.4) / 6, h * .8, j * (p.ld - 1.4) / 4, .8, h * 1.6 + .02, .8), h > .5 ? '#e6ebf2' : '#8a93a3', h > .5 ? .1 : 0, 1, 4);
+      if (Haz.spikeWarn(p, t) && (now * 8 | 0) % 2) for (const sx of [-1, 1]) for (const sz of [-1, 1]) D('sphere', L(sx * (hw - .3), .35, sz * (hd - .3), .5, .5, .5), PAL.red, 1, 1, 0);   // they're coming up
       break;
     }
     case 'crusher': {
@@ -3309,10 +3324,9 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       for (const [sx, sz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) D('box', L(sx * hw, -5, sz * hd, sx ? .4 : p.lw, 10, sz ? .4 : p.ld), '#5a4030');
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
         const h = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1, x = -hw + sw * (i + .5), z = -hd + sd * (j + .5);
-        let y = -.2, rx = 0, rz = 0;
-        if (st === 'shake') { y += Math.sin(now * 60 + i * 3 + j) * .06 * k; rx = (h - .5) * .05 * k; }
-        else if (st === 'gone') { const f = Math.max(0, k * 6.65 - Math.abs(h) * .4); y -= f * f * 13; rx = f * (h - .5) * 4; rz = f * (h + .2) * 3; if (y < -60) continue; }
-        else if (st === 'rise') { y -= (1 - k) * 14; }
+        const sl = Haz.crumbleSlab(p, t, i, j); let y = -.2 + sl.y, rx = sl.rx, rz = sl.rz;
+        if (st === 'shake') { y += Math.sin(now * 60 + i * 3 + j) * .08 * (.4 + k) - k * .12; rx = (h - .5) * .08 * k; }
+        if (y < -60) continue;
         D('box', M4.mul(base, M4.chain(M4.T(x, y, z), M4.RX(rx), M4.RZ(rz), M4.S(sw - .12, .4, sd - .12))), '#4a4f59', 0, 1, 4);
         if (st !== 'gone') for (let c = 0; c < 2; c++) D('box', M4.mul(base, M4.chain(M4.T(x + (h - .5) * sw * .5, y + .21, z + (c - .5) * sd * .4), M4.RY(h * 3 + c), M4.S(sw * .6, .02, .08))), '#16181d');
       }
@@ -3662,10 +3676,14 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       D('cyl', L(0, .5 + h, 0, p.lw - .4, .35, p.ld - .4), '#3ddc84', .2 + sq * .6, 1, 4);
       break;
     }
-    case 'shredder': {
+    case 'shredder': { // a hinged spike strip: flat in the road, then flips up; warning lights along it flash before it does
+      const sh = Haz.shredH(p, t), warn = Haz.shredWarn(p, t), on = warn && (now * 8 | 0) % 2;
       D('box', L(0, .08, 0, p.lw, .16, p.ld), '#2b2f38', 0, 1, 4);
       stripes(D, L, p.lw, hd + .05, .12, .2, 14); stripes(D, L, p.lw, -hd - .05, .12, .2, 14);
-      for (let i = 0; i < 18; i++) for (const j of [-.7, 0, .7]) D('cone', L(-hw + .4 + i * (p.lw - .8) / 17, .45, j, .35, .7, .35), '#dfe5ec', 0, 1, 4);
+      for (let i = 0; i < 18; i++) for (const j of [-.7, 0, .7]) { const x = -hw + .4 + i * (p.lw - .8) / 17;
+        D('cone', B(M4.T(x, .16, j), M4.RX((1 - sh) * 1.45), M4.T(0, .35, 0), M4.S(.35, .7, .35)), sh > .5 ? '#dfe5ec' : '#8a93a3', 0, 1, 4); }
+      for (let i = 0; i < 6; i++) D('box', L(-hw + .6 + i * (p.lw - 1.2) / 5, .2, hd + .3, .5, .12, .3), on ? PAL.red : '#4a1412', on ? 1 : 0, 1, 0);
+      for (let i = 0; i < 6; i++) D('box', L(-hw + .6 + i * (p.lw - 1.2) / 5, .2, -hd - .3, .5, .12, .3), on ? PAL.red : '#4a1412', on ? 1 : 0, 1, 0);
       break;
     }
     case 'turret': {

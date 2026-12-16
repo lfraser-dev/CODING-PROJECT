@@ -565,7 +565,9 @@ const Weap = (() => {
       }
       if ((c.fireT > 0 || r < .2) && Math.random() < dt * 40) {
         const p = v3.add(c.pos, qrot(c.q, [rnd(-.8, .8), .5, rnd(-1.5, 1.8)]));
-        G.particles.push({ x: p[0], y: p[1], z: p[2], vx: rnd(-1, 1), vy: rnd(3, 6), vz: rnd(-1, 1), life: .45, max: .45, col: Math.random() < .5 ? '#ff6a1f' : '#ffd23a', s: .45, emis: 1, g: -3 });
+        // flames: they ride along with the car (mostly), flicker up off the bonnet and the wreck, and burn out into smoke
+        G.particles.push({ x: p[0], y: p[1], z: p[2], vx: c.vel[0] * .9 + rnd(-.4, .4), vy: rnd(.5, 1.2), vz: c.vel[2] * .9 + rnd(-.4, .4), life: rnd(.35, .6), max: .6, col: '#ff7418', s: rnd(.55, .95) * (r < .12 || c.fireT > 0 ? 1.2 : 1), emis: 1, g: -.8, fire: 1 });
+        if (Math.random() < .25) G.particles.push({ x: p[0], y: p[1] + 1.2, z: p[2], vx: c.vel[0] * .6 + rnd(-.5, .5), vy: rnd(1.5, 2.5), vz: c.vel[2] * .6 + rnd(-.5, .5), life: 1.4, max: 1.4, col: '#2a2b2f', s: .7, g: -.4, grow: 1.6, a: .45 });   // and a trail of black smoke
       }
       if (c.pop && speedOf(c) > 6) for (let i = 0; i < 4; i++) if (c.pop[i] && c.contact[i] && c.cpt && c.cpt[i] && Math.random() < dt * 30) {
         const p = c.cpt[i];

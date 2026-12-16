@@ -282,16 +282,30 @@ const GL = (() => {
   void main(){ float cr = cos(uSz.z), sr = sin(uSz.z); vec2 p = vec2(aPos.x*cr - aPos.y*sr, aPos.x*sr + aPos.y*cr);
     vec3 w = uC + uR*p.x*uSz.x*2. + uU*p.y*uSz.y*2.; q = aPos.xy*2.; vW = w; gl_Position = uVP*vec4(w, 1.); }`;
   const PTF = `#version 300 es
-  precision highp float; in vec2 q; in vec3 vW; uniform vec4 uCol; uniform int uKind; uniform float uSeed, uFogN, uFogF, uLit;
+  precision highp float; in vec2 q; in vec3 vW; uniform vec4 uCol; uniform int uKind; uniform float uSeed, uFogN, uFogF, uLit, uT;
   uniform vec3 uCam, uSun, uSkyHor, uLightS; out vec4 o;
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
   void main(){
-    float r = length(q); if (r > 1.) discard;
     float fog = smoothstep(uFogN, uFogF, length(vW - uCam));
+    if (uKind == 2) { // a tongue of flame: wide and white-hot at the base, licking up to a flickering orange-red tip
+      float y = q.y*.5 + .5;                                                   // 0 at the base, 1 at the tip
+      float t = uT*3.2 + uSeed*13.;
+      float wob = (vn(vec2(y*3. - t*1.7, uSeed*5.)) - .5)*.5*y + (vn(vec2(y*7. - t*3.1, uSeed*9. + 3.)) - .5)*.18*y;
+      float x = q.x - wob;
+      float wid = .8*pow(max(1. - y, 0.), .55)*(.75 + .25*smoothstep(0., .3, y));   // a teardrop: round base, pointed top
+      float tear = vn(vec2(q.x*3. + uSeed*4., y*4. - t*2.3));                          // ragged, breaking-up edges near the top
+      float e = abs(x)/max(wid, .001) + (tear - .5)*.55*y;
+      float body = smoothstep(1., .55, e)*smoothstep(0., .12, y + .02);
+      if (body <= 0.003) discard;
+      float core = smoothstep(.55, 0., e)*smoothstep(.85, .1, y);                       // the hottest part: low and in the middle
+      vec3 c = mix(uCol.rgb, vec3(1., .93, .7), core*.8);
+      float a = body*uCol.a*(1. - fog);
+      o = vec4(c*a*(.5 + .75*core), a*.6); return; }   // (premultiplied: it adds light AND dims what's behind a little, so it stays orange on a bright sky)
+    float r = length(q); if (r > 1.) discard;
     if (uKind == 1) { // glow: a hot core fading out, added on top
       float a = pow(1. - r, 2.4); vec3 c = uCol.rgb*(.8 + 1.1*pow(1. - r, 5.));
-      o = vec4(c*a*uCol.a*.75*(1. - fog), 1.); return; }
+      o = vec4(c*a*uCol.a*.75*(1. - fog), 0.); return; }
     // a puff: lumpy round edges, lit from the sun's side, darker underneath
     vec2 s = q*1.6 + uSeed*7.3;
     float n = vn(s)*.6 + vn(s*2.3 + 3.)*.4;
@@ -517,7 +531,7 @@ const GL = (() => {
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
     prog = program(VS, FS); dprog = program(DVS, DFS);
     sprog = program(SVS, SFS); pprog = program(PTV, PTF);
-    ['uVP', 'uC', 'uR', 'uU', 'uSz', 'uCol', 'uKind', 'uSeed', 'uFogN', 'uFogF', 'uLit', 'uCam', 'uSun', 'uSkyHor', 'uLightS'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
+    ['uVP', 'uC', 'uR', 'uU', 'uSz', 'uCol', 'uKind', 'uSeed', 'uFogN', 'uFogF', 'uLit', 'uCam', 'uSun', 'uSkyHor', 'uLightS', 'uT'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
     ['uVP', 'uM', 'uUV', 'uTex', 'uMode', 'uAlpha', 'uFogN', 'uFogF', 'uLight', 'uSun', 'uCam', 'uSkyHor'].forEach(n => SU[n] = gl.getUniformLocation(sprog, n));
     quadMesh = upload({ p: [-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0], n: Array(18).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), c: Array(18).fill(1) });
     ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf','uTime','uWave','uTimeV'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
@@ -661,14 +675,14 @@ const GL = (() => {
     gl.useProgram(pprog);
     gl.uniformMatrix4fv(PU.uVP, false, vp); gl.uniform3f(PU.uCam, ...cam); gl.uniform3f(PU.uSun, ...f.sun); gl.uniform3f(PU.uSkyHor, ...f.skyHor);
     gl.uniform3f(PU.uLightS, ls[0] / ll, ls[1] / ll, 0); gl.uniform1f(PU.uFogN, f.fogN); gl.uniform1f(PU.uFogF, f.fogF);
-    gl.uniform3f(PU.uR, rx, 0, rz); gl.uniform3f(PU.uU, ux, uy, uz);
+    gl.uniform3f(PU.uR, rx, 0, rz); gl.uniform3f(PU.uU, ux, uy, uz); gl.uniform1f(PU.uT, (performance.now() / 1000) % 1000);
     gl.bindVertexArray(quadMesh.vao); gl.disable(gl.CULL_FACE);
     const soft = puffs.filter(p => !p[7]).sort((a, b) => ((b[0] - cam[0]) ** 2 + (b[1] - cam[1]) ** 2 + (b[2] - cam[2]) ** 2) - ((a[0] - cam[0]) ** 2 + (a[1] - cam[1]) ** 2 + (a[2] - cam[2]) ** 2));
     const one = p => { const c = typeof p[5] === 'string' ? hexRGB(p[5]) : p[5];
       gl.uniform3f(PU.uC, p[0], p[1], p[2]); gl.uniform3f(PU.uSz, p[3], p[4], p[8]); gl.uniform4f(PU.uCol, c[0], c[1], c[2], p[6]); gl.uniform1i(PU.uKind, p[7]); gl.uniform1f(PU.uSeed, p[9]); gl.drawArrays(gl.TRIANGLES, 0, 6); };
     gl.uniform1f(PU.uLit, 1); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     for (const p of soft) one(p);
-    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);   // glows add (alpha 0); flames add and dim the background a little
     for (const p of puffs) if (p[7]) one(p);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.CULL_FACE); gl.useProgram(prog);

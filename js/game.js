@@ -1311,7 +1311,9 @@ function boom(x, y, z, col, n) {
   // a proper explosion: a bright flash, a rolling fireball that cools into a dark smoke column, sparks, and chunks of the car
   G.particles.push({ x, y: y + .5, z, vx: 0, vy: 0, vz: 0, life: .18, max: .18, col: '#fff2c0', s: 4.5, g: 0, emis: 1 });
   for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28, r = Math.random() * 1.6;
-    G.particles.push({ x: x + Math.cos(a) * r, y: y + .4 + Math.random(), z: z + Math.sin(a) * r, vx: Math.cos(a) * 3, vy: 2 + Math.random() * 4, vz: Math.sin(a) * 3, life: .45 + Math.random() * .4, max: .85, col: i % 3 ? '#ff7a1a' : '#ffc24a', s: 2 + Math.random() * 1.4, g: -3, emis: 1 }); }
+    G.particles.push({ x: x + Math.cos(a) * r, y: y + .2 + Math.random() * .6, z: z + Math.sin(a) * r, vx: Math.cos(a) * 3.5, vy: 2 + Math.random() * 4, vz: Math.sin(a) * 3.5, life: .55 + Math.random() * .45, max: 1, col: '#ff7a1a', s: 1.6 + Math.random() * 1.2, g: -2, emis: 1, fire: 2 }); }
+  for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28;   // flames left licking the wreck for a moment
+    G.particles.push({ x: x + Math.cos(a) * 1.2, y: y + .1, z: z + Math.sin(a) * 1.2, vx: 0, vy: .5, vz: 0, life: .9 + Math.random() * .8, max: 1.7, col: '#ff7a1a', s: .9 + Math.random() * .5, g: -.6, emis: 1, fire: 1 }); }
   for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, sp = 1 + Math.random() * 3;
     G.particles.push({ x: x + (Math.random() - .5) * 2, y: y + .5 + Math.random(), z: z + (Math.random() - .5) * 2, vx: Math.cos(a) * sp, vy: 2.5 + Math.random() * 3.5, vz: Math.sin(a) * sp, life: 1.6 + Math.random() * 1.4, max: 3, col: i % 2 ? '#2a2b2f' : '#3d3f45', s: 1.6 + Math.random() * .9, g: -.6, grow: 2.4, a: .9 }); }
   for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, sp = 10 + Math.random() * 18;
@@ -1319,10 +1321,18 @@ function boom(x, y, z, col, n) {
   for (let i = 0; i < n * .6; i++) { const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 14;   // chunks: body colour and black bits
     G.particles.push({ x, y, z, vx: Math.cos(a) * sp, vy: 4 + Math.random() * 14, vz: Math.sin(a) * sp, life: .8 + Math.random() * 1, max: 1.8, col: Math.random() < .6 ? col : '#25272c', s: .25 + Math.random() * .5, emis: 0 }); }
 }
+// the colour of a flame as it ages (0 just born .. 1 gone): white-yellow, orange, red, a dull ember red
+const FIRE_RAMP = ['#ffe08a', '#ffb23a', '#ff7418', '#e5431a', '#8f2010'].map(hexRGB);
+function fireCol(age) {
+  const f = Math.max(0, Math.min(.999, age)) * (FIRE_RAMP.length - 1), i = Math.floor(f), k = f - i, a = FIRE_RAMP[i], b = FIRE_RAMP[i + 1];
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
 function puff(x, y, z) {
   for (let i = 0; i < 10; i++) G.particles.push({ x, y, z, vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 3, vz: (Math.random() - .5) * 5, life: .8, max: .8, col: '#eef0f2', s: .8, g: -2, grow: 2.4, a: .6 });
 }
 function updateParticles(dt) {
+  for (const p of G.particles) if (p.fire && p.life > 0 && p.life - dt <= 0 && Math.random() < .3 && G.particles.length < 600)   // the flame burns out into a wisp of smoke
+    G.particles.push({ x: p.x, y: p.y + p.s * 1.6, z: p.z, vx: p.vx * .5, vy: 1.5 + Math.random(), vz: p.vz * .5, life: 1.6, max: 1.6, col: '#2e2f33', s: p.s * .8, g: -.5, grow: 1.6, a: .45 });
   for (const p of G.particles) { p.vy -= (p.g ?? 25) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt; if (p.grow) p.s += p.grow * dt; }
   G.particles = G.particles.filter(p => p.life > 0);
   if (G.particles.length > 600) G.particles.splice(0, G.particles.length - 600);
@@ -1594,6 +1604,9 @@ function render(dt) {
     if (p.grow) {   // smoke / steam / dust
       const a = Math.min(1, u * 1.6) * Math.min(1, (1 - u) * 6 + .25) * (p.a ?? .5), r = Math.min(4.5, p.s * .8);
       GL.puff(p.x, p.y, p.z, r, r, p.col, a, 0, seed * 6 + (1 - u) * .6, seed);
+    } else if (p.fire) {   // flame: born white-yellow, cooling through orange to a deep red as it rises and shrinks away
+      const age = 1 - u, w = p.s * (.6 + .6 * Math.min(1, age * 5)) * (1 - age * .45), h = w * (p.fire === 2 ? .95 : 1.15);   // fireballs are round, flames a little taller than wide
+      GL.puff(p.x, p.y + h * .4, p.z, w, h, fireCol(age * (p.fire === 2 ? .8 : 1)), Math.min(1, u * 3) * .9, 2, 0, seed);
     } else if ((p.emis || 0) >= .5) {   // fire, sparks, muzzle and impact flashes: a glow, stretched a little along fast motion
       const sp = Math.hypot(p.vx, p.vy, p.vz), st = Math.min(3, 1 + sp * .06), r = Math.min(4, p.s * 1.2 * (.55 + u * .6));
       GL.puff(p.x, p.y, p.z, r, r * st, p.col, Math.min(1, u * 2.2), 1, Math.atan2(-p.vx, p.vy) * (sp > 6 ? 1 : 0), seed);
