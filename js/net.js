@@ -8,7 +8,10 @@
 
 const Net = (() => {
   const MQTT_LIBS = ['https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js', 'https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js'];
-  const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  // several free public servers: we use every one that works, so one being down or overloaded doesn't stop the game
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  // a server that accepts the connection and then never answers mustn't hang the game: give each step a deadline
+  const within = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
   const PEER_LIBS = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
   const PEER_PREFIX = 'roadworks-v2-';
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' },
@@ -67,7 +70,6 @@ const Net = (() => {
     const id = 'h' + rid(), base = 'roadworks/v2/' + code + '/', cls = [], via = new Map(), known = new Set();
     const roomMsg = () => JSON.stringify({ host: id, t: Date.now() });
     const attach = async cl => {
-      const j = cls.length; cls.push(cl);
       cl.on('message', (topic, msg) => {
         let o; try { o = JSON.parse(text(msg)); } catch (e) { return; }
         if (!o || o.from === id || o.r) return;   // (o.r: our own relay of someone else's message)
@@ -81,17 +83,18 @@ const Net = (() => {
         }
       });
       cl.on('connect', () => cl.publish(base + 'room', roomMsg(), { retain: true, qos: 1 }));
-      await sub(cl, base + 'h'); await sub(cl, base + 'st');
-      await new Promise(res => cl.publish(base + 'room', roomMsg(), { retain: true, qos: 1 }, res));
+      await within((async () => { await sub(cl, base + 'h'); await sub(cl, base + 'st'); await new Promise((res, rej) => cl.publish(base + 'room', roomMsg(), { retain: true, qos: 1 }, e => e ? rej(e) : res())); })(), 7000);
+      if (closed) throw new Error('closed');
+      cls.push(cl);   // only servers that really work carry the game
+      return cl;
     };
     let closed = false;
     const will = { topic: base + 'room', payload: '', retain: true, qos: 1 };
-    const tries = BROKERS.map((url, i) => mqttConnect(url, id + '_' + i, will));
-    // carry on as soon as one server is up; the others join in the background as they connect
+    // connect to every server at once and get each one ready (subscribed, room posted); carry on as soon as one is fully
+    // ready, the rest join in the background. A server that fails or hangs is just dropped
+    const tries = BROKERS.map((url, i) => mqttConnect(url, id + '_' + i, will).then(c => attach(c).catch(e => { try { c.end(true); } catch (x) { /* ignore */ } throw e; })));
     const first = await new Promise(resolve => { let left = tries.length; tries.forEach(p => p.then(c => resolve(c)).catch(() => { if (--left === 0) resolve(null); })); });
-    if (!first) throw new Error("Couldn't reach the online server. Your network might be blocking it: try another wifi.");
-    await attach(first);
-    tries.forEach(p => p.then(c => { if (c !== first && !closed) attach(c).catch(() => {}); else if (closed) try { c.end(true); } catch (e) { /* ignore */ } }).catch(() => {}));
+    if (!first) throw new Error("Couldn't reach any of the online servers. Your network might be blocking them: try another wifi or a phone hotspot.");
     const pubAll = (topic, o, qos = 1) => { for (const c of cls) if (c.connected) c.publish(topic, JSON.stringify(o), { qos }); };
     T = {
       kind: 'mqtt', role: 'host', myId: id,
@@ -113,7 +116,9 @@ const Net = (() => {
     let reached = 0;
     const tries = BROKERS.map((url, i) => mqttConnect(url, id + i, will).then(async c => {
       reached++;
-      if (await roomThere(c, base)) return c;
+      try {
+        if (await roomThere(c, base)) { await within(Promise.all([sub(c, base + 'all'), sub(c, base + 'c/' + id), sub(c, base + 'st')]), 6000); return c; }
+      } catch (e) { /* this server has the room but isn't answering properly: try the others */ }
       try { c.end(true); } catch (e) { /* ignore */ }
       return null;
     }).catch(() => null));
@@ -146,7 +151,6 @@ const Net = (() => {
       else if (topic === base + 'c/' + id) H.onMsg('host', o.m);
       else if (topic === base + 'st') H.onMsg(o.from, o.m);
     });
-    await sub(cl, base + 'all'); await sub(cl, base + 'c/' + id); await sub(cl, base + 'st');
     cl.on('connect', () => H.onBack && H.onBack());   // (already connected, so this only fires when it reconnects after a blip: say hello again)
     cl.on('offline', () => H.onDrop && H.onDrop()); cl.on('close', () => H.onDrop && H.onDrop());
     const pub = (topic, o, qos = 1) => { if (cl.connected) cl.publish(topic, JSON.stringify(o), { qos }); };
