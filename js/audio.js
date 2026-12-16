@@ -335,6 +335,7 @@ const SFX = (() => {
     splash(k = .5) { noise(.35 + k * .4, .18 + k * .3, 1800, 0, 'lowpass', .7, sfxBus, 250); noise(.25, .1 * k, 5000, .04, 'highpass', .6, sfxBus, 2500); for (let i = 0; i < 4; i++) tone(500 + Math.random() * 900, .06, 'sine', .03 * k, 200 + Math.random() * 200, .08 + i * .05); },
     // a ship's cannon out at sea: a deep boom, delayed and dulled by the distance
     shipBoom(d) { far(d, (k, dl) => { tone(70, 1.1, 'sine', .55 * k, 28, dl); noise(1.2, .5 * k, 900 * (.4 + k * .6), dl, 'lowpass', 1, sfxBus, 50); noise(.15, .3 * k * k, 3000, dl, 'bandpass', 1, sfxBus, 800); }); },
+    firework(d, at = 0) { far(d, (k, dl) => { tone(900, .9, 'sine', .04 * k, 300, at + dl); thump(.6 * k, at + 1 + dl); noise(.5, .25 * k, 3000, at + 1.05 + dl, 'highpass', .7, sfxBus, 6000); for (let i = 0; i < 6; i++) noise(.04, .12 * k, 5000, at + 1.15 + dl + i * .07 + Math.random() * .05, 'highpass', 1, sfxBus); }); },
     whizz(d) { far(d, (k, dl) => tone(1400, .5, 'sine', .05 * k, 500, dl)); },
     impact(d) { far(d, (k, dl) => { thump(1.1 * k, dl); noise(.6, .4 * k, 1200, dl, 'lowpass', 1, sfxBus, 70); rattle(.6 * k, 4); }); },
     // the kraken's tentacle slapping down on the road, and sliding back into the sea

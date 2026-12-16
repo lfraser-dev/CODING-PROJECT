@@ -464,6 +464,7 @@ class World {
       }
     }
     if (this.track.traffic && this.track.traffic.length) for (const v of this.trafficNow(this.track.time)) {   // the motorway traffic is solid (always: the damage has a cooldown, the bodywork doesn't)
+      if (v.fade < 1) continue;   // (still fading in at the far end: a ghost until it's properly there)
       const dx = x - v.x, dz = z - v.z; if (dx * dx + dz * dz > 64) continue;
       const al = dx * v.tx + dz * v.tz, lt = dx * v.tz - dz * v.tx, hl = v.len / 2 + .2, hw = (v.kind === 'car' ? 1 : 1.35) + .1;
       if (Math.abs(al) < hl && Math.abs(lt) < hw && y > v.y - 1 && y < v.y + (v.kind === 'car' ? 2.2 : 3.8)) {
@@ -734,8 +735,9 @@ class World {
     if (this.track.traffic && this.track.traffic.length && !(car.cd.traffic > t)) { // the oncoming traffic
       const T = this.track, inf = T.info(car.x, car.z);
       if (inf && inf.p.traffic) for (const v of this.trafficNow(t)) {
+        if (v.fade < 1) continue;
         const q = T.sampleAt(v.s), lat = v.lane * q.w * .62, dl = (inf.lat - lat), ds = inf.s - v.s;
-        if (Math.abs(ds) < v.len / 2 + 2.2 * (car.size || 1) && Math.abs(dl) < 1.4 + 1.1 * (car.size || 1) && Math.abs(car.y - q.y) < 4) {
+        if (Math.abs(ds) < v.len / 2 + 1.9 * (car.size || 1) && Math.abs(dl) < (v.kind === 'car' || v.kind === 'van' ? 1 : 1.3) + .95 * (car.size || 1) && Math.abs(car.y - q.y) < 4) {   // (the real outline: no hits from a near miss)
           const kb = car.kb || 1, fwd = car.vel[0] * q.tx + car.vel[2] * q.tz, sd = Math.sign(dl) || 1, keep = Math.max(-6, fwd * .25 - v.v * .5 * kb);   // shunted aside, most of your speed gone
           car.vel = [q.tx * keep + q.tz * sd * 11 * kb, 6 * kb, q.tz * keep - q.tx * sd * 11 * kb];
           car.w = v3.add(car.w, [(Math.random() - .5) * 4, (Math.random() - .5) * 6, (Math.random() - .5) * 4]);
@@ -1256,7 +1258,9 @@ class World {
         else if (Math.abs(s - 8) < 1) col = white;
         else if (a.kick) col = (Math.floor(s / 2) % 2) ? yel : blk;
         else if (a.bouncy) col = bc[(Math.floor(s / 4) + Math.floor((lat + 40) / 5)) % 4];
-        else col = mixc(asphalt, asphalt, 0, .05 + .04 * nz);
+        else { col = mixc(asphalt, asphalt, 0, .05 + .04 * nz);   // tarmac: darker, polished bands where the tyres run, a dusty lighter edge
+          const wear = Math.max(0, 1 - Math.abs(al - w * .3) / 1.1) * .13 + Math.max(0, 1 - Math.abs(al - w * .66) / 1.2) * .1, dust = Math.max(0, (al - (w - 3.5)) / 1.4) * .07;
+          col = [col[0] * (1 - wear) + dust, col[1] * (1 - wear) + dust, col[2] * (1 - wear) + dust * .9]; }
         if (a.pipe && al < w && Math.floor(s / 10) % 2 && al > w * .3 && al < w * .34) col = H('#ff3b4f');
         quad(al > w || a.surf ? Gd : R, A0, B0, B1, A1, col, [0, 1, 0]);
       }
@@ -2933,7 +2937,7 @@ class World {
       for (const v of this.trafficNow(t)) { // the oncoming traffic: a handful of boxes each, and nothing out of sight
         const q = this.track.sampleAt(v.s), x = v.x, z = v.z, y = v.y;
         if (eye && (x - eye[0]) ** 2 + (z - eye[2]) ** 2 > 260 * 260) continue;
-        const B = M4.chain(M4.T(x, y, z), M4.RY(q.ang + Math.PI)), V = (m, col, e = 0, mat = 4) => GL.draw('box', M4.mul(B, m), col, 1, e, mat);
+        const fa = v.fade, B = M4.chain(M4.T(x, y - (1 - fa) * 1.5, z), M4.RY(q.ang + Math.PI)), V = (m, col, e = 0, mat = 4) => GL.draw('box', M4.mul(B, m), col, fa < 1 ? fa * .85 : 1, e, fa < 1 ? 0 : mat, fa >= 1);   // fading in (rising up the slip road) at the far end
         const L2 = v.len / 2, big = v.kind === 'lorry' || v.kind === 'bus', body = v.kind === 'bus' ? '#ffcf2a' : v.kind === 'lorry' ? '#c83a2a' : v.kind === 'van' ? '#e8edf5' : ['#2f8cff', '#3ddc84', '#a14bff', '#f4f4f4'][v.id % 4];
         if (v.kind === 'lorry') { V(M4.TRS(0, 2.3, L2 - 1.4, 0, 2.5, 2.6, 2.6), body); V(M4.TRS(0, 2.6, -1.2, 0, 2.6, 3.4, v.len - 3), '#e8edf5'); }
         else if (v.kind === 'bus') V(M4.TRS(0, 2.1, 0, 0, 2.6, 3.4, v.len), body);

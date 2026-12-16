@@ -243,12 +243,25 @@ const GL = (() => {
     c += (texture(t, uv + px*1.385).rgb + texture(t, uv - px*1.385).rgb)*.316;
     c += (texture(t, uv + px*3.231).rgb + texture(t, uv - px*3.231).rgb)*.07; o = vec4(c, 1.); }`;
   const COMP = `#version 300 es
-  precision highp float; in vec2 uv; uniform sampler2D t, b1, b2; uniform float bloom, vig; uniform vec2 res; out vec4 o;
+  precision highp float; in vec2 uv; uniform sampler2D t, b1, b2; uniform float bloom, vig, sunTh; uniform vec2 res; uniform vec3 sunP; out vec4 o;
   float sh(float x){ return x < .78 ? x : .78 + .22*(1. - exp(-(x - .78)/.22)); }            // a filmic shoulder: highlights roll off instead of clipping
   void main(){
     vec3 c = texture(t, uv).rgb;
     vec3 bl = texture(b1, uv).rgb*.55 + texture(b2, uv).rgb*.75;
     c += bl*bloom;
+    if (sunP.z > 0.) { // the sun in the lens: only if it's really in view (bright where it should be, so not when it's behind a mountain)
+      vec3 sc = texture(t, sunP.xy).rgb + texture(t, sunP.xy + vec2(.004, 0)).rgb + texture(t, sunP.xy - vec2(.004, 0)).rgb;
+      float vis = smoothstep(sunTh, sunTh*1.6, dot(sc, vec3(.33))/3.)*sunP.z;
+      if (vis > 0.) {
+        vec2 a = vec2(res.x/res.y, 1.), d = (uv - sunP.xy)*a; float r = length(d);
+        c += vec3(1., .86, .62)*vis*(exp(-r*9.)*.35 + exp(-r*2.5)*.06);                                  // glare round the sun
+        c += vec3(1., .9, .75)*vis*exp(-abs(d.y)*180.)*exp(-abs(d.x)*3.)*.12;                         // a horizontal streak
+        vec2 dir = vec2(.5) - sunP.xy;
+        for (int i = 0; i < 4; i++) { float k = float(i)*.45 + .45, rr = .02 + .025*float(i%3);        // ghosts along the line through the middle of the screen
+          vec2 gp = sunP.xy + dir*k*2.; float g = smoothstep(rr, rr*.6, length((uv - gp)*a));
+          c += mix(vec3(.4,.7,1.), vec3(1.,.6,.35), float(i)/3.)*g*vis*.05; }
+      }
+    }
     c = vec3(sh(c.r), sh(c.g), sh(c.b));
     float l = dot(c, vec3(.2126, .7152, .0722));
     c = mix(c, c*vec3(.95, .99, 1.06), (1. - l)*.35);                                       // cool, clean shadows
@@ -508,6 +521,12 @@ const GL = (() => {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, P.t2a); gl.uniform1i(cu('b1'), 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, P.t3a); gl.uniform1i(cu('b2'), 2);
     gl.uniform1f(cu('bloom'), .42); gl.uniform1f(cu('vig'), .22); gl.uniform2f(cu('res'), P.w, P.h);
+    { // where the sun is on screen (if it's in front of us), for the lens flare
+      const f = frame, c = f.cam, L = LIGHT, p = [c[0] + L[0] * 1000, c[1] + L[1] * 1000, c[2] + L[2] * 1000], m = f.vp;
+      const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+      const sx = x / w * .5 + .5, sy = y / w * .5 + .5, on = w > 0 && !f.night && sx > -.1 && sx < 1.1 && sy > -.1 && sy < 1.1 ? 1 : 0;
+      gl.uniform3f(cu('sunP'), sx, sy, on); gl.uniform1f(cu('sunTh'), P.float ? 1.6 : .93);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);

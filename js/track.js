@@ -436,7 +436,7 @@ function buildTrack(def) {
       for (let j = 0; j < 3; j++) { const v = 14 + j * 2.5, gap = j === 1 ? 210 : 135, n = Math.ceil(Ls / gap);
         for (let m = 0; m < n; m++) { let d = (Math.max(0, t) * v + m * gap + j * 37 + tr.k * 23) % (n * gap); const s = tr.s1 + 20 - d; if (s < tr.s0 - 30 || s > tr.s1 + 20) continue;
           const kind = ['lorry', 'bus', 'car', 'car', 'lorry', 'van'][(m * 3 + j * 5 + tr.k) % 6];
-          out.push({ s, lane: j - 1, v, kind, len: kind === 'lorry' ? 10 : kind === 'bus' ? 11 : kind === 'van' ? 5.5 : 4.6, id: tr.k * 100 + j * 20 + m }); } } }
+          out.push({ s, lane: j - 1, v, kind, len: kind === 'lorry' ? 10 : kind === 'bus' ? 11 : kind === 'van' ? 5.5 : 4.6, id: tr.k * 100 + j * 20 + m, fade: Math.min(1, (tr.s1 + 20 - s) / 55) }); } } }   // fade: 0 just appeared at the far end .. 1 fully there (only then is it solid)
     return out; };
   // the lift cages: k = 0 the left-hand one, 1 the right. A 12 s cycle each, half a cycle apart
   T.lift = null;

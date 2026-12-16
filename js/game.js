@@ -1030,6 +1030,7 @@ function finish(car, time) {
   car.finished = true; car.finishT = time;
   G.finishers.push(car);
   G.finishers.sort((a, b) => a.finishT - b.finishT);   // ordered by race time, not by when the message got here: every screen agrees on who won
+  fireworks(G.finishers.length === 1 ? 7 : 3);   // a salvo over the finish line (a big one for the winner)
   if (car.human) { SFX.cheer(); big(`FINISHED!<small>${ordinal(G.finishers.length)} place · ${time.toFixed(1)}s</small>`); G.msgT = 2.5; SFX.finish(); earn(25 + [20, 10, 5, 0][G.finishers.length - 1], 'finished'); }
   else SFX.tick();
 }
@@ -1327,10 +1328,26 @@ function fireCol(age) {
   const f = Math.max(0, Math.min(.999, age)) * (FIRE_RAMP.length - 1), i = Math.floor(f), k = f - i, a = FIRE_RAMP[i], b = FIRE_RAMP[i + 1];
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
+// fireworks over the finish line: rockets climb on a sparkly trail, then burst into a ball of coloured sparks that fall and fade
+const FW_COLS = ['#ff3b4f', '#ffd23a', '#3ddc84', '#2f8cff', '#c77dff', '#ff8a1f', '#ffffff'];
+function fireworks(n) {
+  const S = G.world.track.S, q = S[S.length - 3]; if (!q) return;
+  for (let i = 0; i < n; i++) { const side = (Math.random() - .5) * 2, lat = side * (q.E + 6);
+    G.particles.push({ x: q.x + q.tz * lat - q.tx * (8 + Math.random() * 30), y: q.y + 1, z: q.z - q.tx * lat - q.tz * (8 + Math.random() * 30), vx: (Math.random() - .5) * 4, vy: 30 + Math.random() * 12, vz: (Math.random() - .5) * 4,
+      life: .9 + Math.random() * .5 + i * .12, max: 1.6, col: '#ffe9b0', s: .35, emis: 1, g: 14, rocket: FW_COLS[(Math.random() * FW_COLS.length) | 0] }); }
+  if (G.eye) for (let i = 0; i < Math.min(n, 4); i++) SFX.firework(Math.hypot(q.x - G.eye[0], q.z - G.eye[2]) * .6, i * .18);
+}
 function puff(x, y, z) {
   for (let i = 0; i < 10; i++) G.particles.push({ x, y, z, vx: (Math.random() - .5) * 5, vy: 2 + Math.random() * 3, vz: (Math.random() - .5) * 5, life: .8, max: .8, col: '#eef0f2', s: .8, g: -2, grow: 2.4, a: .6 });
 }
 function updateParticles(dt) {
+  for (const p of G.particles) if (p.rocket && p.life > 0 && p.life - dt <= 0) {   // the rocket bursts
+    for (let i = 0; i < 46; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.28, r = Math.sqrt(1 - u * u), sp = 16 + Math.random() * 4;
+      G.particles.push({ x: p.x, y: p.y, z: p.z, vx: r * Math.cos(a) * sp, vy: u * sp + 2, vz: r * Math.sin(a) * sp, life: 1.3 + Math.random() * .6, max: 1.9, col: i % 9 ? p.rocket : '#ffffff', s: .7, emis: 1, g: 5, drag: 1.6 }); }
+    G.particles.push({ x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, life: .25, max: .25, col: p.rocket, s: 9, g: 0, emis: 1 });   // the flash
+  }
+  for (const p of G.particles) if (p.rocket && Math.random() < .6) G.particles.push({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - .5), vy: -2, vz: (Math.random() - .5), life: .35, max: .35, col: '#ffcf7a', s: .18, emis: 1, g: 4 });   // its trail
+  for (const p of G.particles) if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; p.vz *= k; }
   for (const p of G.particles) if (p.fire && p.life > 0 && p.life - dt <= 0 && Math.random() < .3 && G.particles.length < 600)   // the flame burns out into a wisp of smoke
     G.particles.push({ x: p.x, y: p.y + p.s * 1.6, z: p.z, vx: p.vx * .5, vy: 1.5 + Math.random(), vz: p.vz * .5, life: 1.6, max: 1.6, col: '#2e2f33', s: p.s * .8, g: -.5, grow: 1.6, a: .45 });
   for (const p of G.particles) { p.vy -= (p.g ?? 25) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt; if (p.grow) p.s += p.grow * dt; }
@@ -1590,7 +1607,7 @@ function render(dt) {
   const th = G.world.track.theme;
   GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, night: th.night || 0, views, look: G.cam.look });
   const sp = racing && G.follow ? speedOf(G.follow) : 0;
-  const sl = $('speedlines'); sl.style.opacity = (Math.max(0, Math.min(.85, (sp - 30) / 18)) * (G.fpMode ? .3 : 1)).toFixed(2);   // much lighter in first person sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
+  const sl = $('speedlines'); sl.style.opacity = (Math.max(0, Math.min(.6, (sp - 34) / 22)) * (G.fpMode ? .3 : 1) * (G.world.track.theme.night ? .35 : 1)).toFixed(2);   // (subtle, and barely there on the dark night maps)   // much lighter in first person sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
   const t = racing || G.phase === 'results' ? G.hz : G.clock;
   drawWorld(t);
   if (G.phase === 'place') drawPlacement(t);
