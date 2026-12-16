@@ -81,6 +81,8 @@ const Shop = (() => {
     // let it settle onto its springs for a moment, just like on the track, so it sits on the floor (not in it)
     for (let k = 0; k < 360; k++) { stepCar(car, { throttle: 0, steer: 0 }, G.world, 1 / 240, 0); car.vel = [0, car.vel[1], 0]; car.w = [0, car.w[1] * 0, 0]; }
     car.vel = [0, 0, 0]; car.sway = null;
+    // the showroom floats high above the track, so no bit of the race track can poke up through its floor
+    const LIFT = 420; car.floorY = G.world.groundAt(s.x, s.z) + LIFT; car.pos[1] += LIFT;
     car.x = car.pos[0]; car.y = car.pos[1]; car.z = car.pos[2];
     G.preview = car;
   }

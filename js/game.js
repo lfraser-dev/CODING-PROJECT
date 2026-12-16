@@ -1357,13 +1357,15 @@ function updateParticles(dt) {
 
 // the garage showroom: a dark studio dome round the car, a glossy turntable with a glowing rim, and soft spotlights
 function drawShowroom(c) {
-  const x = c.x, y = c.y - (c.rideH || .45) - .02, z = c.z, t = G.clock, sc = carScale(c.style || 0) * (MODELS[c.style || 0].wz ? 1.25 : 1);
-  GL.draw('sphere', M4.TRS(x, y + 3, z, t * .02, -34 * sc, 22 * sc, 34 * sc), '#0a0d15', 1, .35, 0, false);   // the dome (inside out)
-  GL.draw('cyl', M4.TRS(x, y - .05, z, 0, 70 * sc, .1, 70 * sc), '#0b0e15', 1, .05, GL.MAT.GLOSS, false);    // the studio floor
-  GL.draw('cyl', M4.TRS(x, y, z, t * .3, 7.6 * sc, .14, 7.6 * sc), '#1f2533', 1, 0, GL.MAT.GLOSS);           // the turntable
-  GL.draw('cyl', M4.TRS(x, y - .02, z, 0, 7.9 * sc, .1, 7.9 * sc), '#2f8cff', 1, 1, 0, false);              // a thin glowing rim
-  for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2 + t * .3; GL.draw('box', M4.TRS(x + Math.cos(a) * 3.55 * sc, y + .075, z + Math.sin(a) * 3.55 * sc, -a, .35 * sc, .01, .05), '#3a4256', 1, .2, 0, false); }
-  for (let k = 0; k < 2; k++) { const a = k * 3.14 + .9; GL.draw('cone', M4.TRS(x + Math.cos(a) * 6 * sc, y + 10 * sc, z + Math.sin(a) * 6 * sc, 0, 6 * sc, 10 * sc, 6 * sc), '#9fc4ff', .04, 1, 0, false); }   // spotlight beams
+  const x = c.x, y = (c.floorY ?? c.y - .87) - .01, z = c.z, t = G.clock, sc = carScale(c.style || 0) * (MODELS[c.style || 0].wz ? 1.25 : 1);
+  GL.draw('sphere', M4.TRS(x, y + 3, z, t * .02, -40 * sc, 26 * sc, 40 * sc), '#0a0d15', 1, .35, 0, false);   // the dome (inside out)
+  GL.draw('cyl', M4.TRS(x, y - .12, z, 0, 80 * sc, .2, 80 * sc), '#0d1018', 1, .04, GL.MAT.GLOSS);           // a glossy studio floor
+  GL.draw('cyl', M4.TRS(x, y - .07, z, t * .3, 7.6 * sc, .14, 7.6 * sc), '#1f2533', 1, 0, GL.MAT.GLOSS);     // the turntable, its top exactly at the tyres
+  GL.draw('cyl', M4.TRS(x, y - .06, z, 0, 7.9 * sc, .1, 7.9 * sc), '#2f8cff', 1, 1, 0, false);              // a thin glowing rim
+  for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2 + t * .3; GL.draw('box', M4.TRS(x + Math.cos(a) * 3.55 * sc, y + .002, z + Math.sin(a) * 3.55 * sc, -a, .35 * sc, .01, .05), '#3a4256', 1, .2, 0, false); }
+  for (let k = 0; k < 3; k++) { const a = k * 2.094 + .9; GL.draw('cone', M4.TRS(x + Math.cos(a) * 6 * sc, y + 10 * sc, z + Math.sin(a) * 6 * sc, 0, 6 * sc, 10 * sc, 6 * sc), '#9fc4ff', .035, 1, 0, false); }   // spotlight beams
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; GL.draw('box', M4.TRS(x + Math.cos(a) * 15 * sc, y + 9 * sc, z + Math.sin(a) * 15 * sc, -a, .3, .3, 3.6 * sc), '#cfe2ff', 1, 1, 0, false); }   // a halo of ceiling lights
+  for (let k = 0; k < 2; k++) GL.draw('cyl', M4.TRS(x, y - .015 - k * .001, z, 0, (12 + k * 6) * sc, .01, (12 + k * 6) * sc), k ? '#141a26' : '#182030', 1, .1, 0, false);   // floor rings
 }
 
 // ---------------- camera ----------------

@@ -1241,7 +1241,10 @@ class World {
         const nz = (() => { const X = mx / 9, Z = mz / 9, i0 = Math.floor(X), j0 = Math.floor(Z), fx = X - i0, fz = Z - j0, ex = fx * fx * (3 - 2 * fx), ez = fz * fz * (3 - 2 * fz);
           return (hash2(i0, j0) * (1 - ex) + hash2(i0 + 1, j0) * ex) * (1 - ez) + (hash2(i0, j0 + 1) * (1 - ex) + hash2(i0 + 1, j0 + 1) * ex) * ez; })();
         const mixc = (c1, c2, f, j) => [0, 1, 2].map(n => (c1[n] + (c2[n] - c1[n]) * f) * (1 + (hk - .5) * j));   // smooth patches with a little grain, not a checkerboard
-        if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : mixc(g1, g2, nz, .06);
+        if (sat && a.panel) { // a solar wing: dark blue cells in a silver grid, a silver frame round the edge
+          const cx2 = Math.floor((al + 60) / 2.4), cz2 = Math.floor(s / 2.4), edgeF = al > a.E - 1.2, frame = cz2 % 5 === 0;
+          col = edgeF ? H('#c9d0db') : frame ? H('#7d8696') : (cx2 + cz2) % 2 ? H('#17306f') : H('#1e3d8a'); }
+        else if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : mixc(g1, g2, nz, .06);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
         else if (al > w - 1.4 && a.pin) col = (Math.floor(s / 3) % 2) ? H('#c9d0db') : H('#6b7280');   // chrome kerbs on the tables
         else if (sat && al > w - 1.4) col = (Math.floor(s / 2.5) % 2) ? yel : blk;   // hazard-striped edges
@@ -1584,7 +1587,7 @@ class World {
             for (let k = 0; k < 8; k++) { const a2 = hash2(k, i) * 6.28, h = .5 + hash2(i, k) * .55, lean = .15 + hash2(k + 3, i) * .45;   // a clump of fine blades, splayed out
               add('blade', M4.chain(M4.T(x + Math.cos(a2) * .18, y + h * .45, z + Math.sin(a2) * .18), M4.RY(-a2), M4.RZ(lean), M4.S(.07, h, .07)), k % 3 ? c : shade(c, 1.25)); }
           }
-          if (TK === 'jungle' && plain && i % 18 === (sg > 0 ? 0 : 9) && i > 10 && i < N - 10) { // bamboo torches lining the road
+          if (TK === 'sat') { /* no street lamps in space */ } else if (TK === 'jungle' && plain && i % 18 === (sg > 0 ? 0 : 9) && i > 10 && i < N - 10) { // bamboo torches lining the road
             const [x, y, z] = edge(a, sg * (a.E - .7));
             add('cyl', M4.TRS(x, y + 1.5, z, 0, .22, 3, .22), '#b59a5a'); for (let j = 0; j < 3; j++) add('cyl', M4.TRS(x, y + .6 + j * .9, z, 0, .27, .08, .27), '#6e5a32');
             add('cone', M4.TRS(x, y + 3.05, z, Math.PI, .55, .35, .55), '#4a3a2a');
@@ -2291,7 +2294,7 @@ class World {
     }
     // ---- the satellite: a truss under the deck, Earth far below, the sun blazing
     if (TK === 'sat') {
-      for (let i = 2; i < N - 2; i += 4) { const p = S[i], q = S[i + 4]; if (!q || p.gap || q.gap || p.spin >= 0 || q.spin >= 0 || p.db >= 0) continue;
+      for (let i = 2; i < N - 2; i += 4) { const p = S[i], q = S[i + 4]; if (!q || p.gap || q.gap || p.spin >= 0 || q.spin >= 0 || p.db >= 0 || p.panel || q.panel) continue;
         for (const sg of [-1, 1]) { const [x0, y0, z0] = edge(p, sg * p.E * .7), [x1, y1, z1] = edge(q, sg * q.E * .7);
           span(d, [x0, y0 - 6.5, z0], [x1, y1 - 6.5, z1], 0, .5, .5, '#9aa1ab');                       // the bottom chord
           span(d, [x0, y0 - 2.3, z0], [x1, y1 - 6.5, z1], 0, .3, .3, '#b8bfc9');                       // diagonals
@@ -2306,6 +2309,41 @@ class World {
         add('lowsphere', M4.chain(M4.T(x, y, z), M4.RY(-a), M4.RZ(tilt), M4.S(520 + k * 40, 70, 330)), k % 3 ? '#3a6b36' : '#b59a62'); }   // continents
       for (let k = 0; k < 16; k++) { const r = 150 + k * 95, a = k * 2.7, [x, y, z] = onEarth(r, a, 12), tilt = Math.asin(r / ER);
         add('lowsphere', M4.chain(M4.T(x, y, z), M4.RY(-a), M4.RZ(tilt), M4.S(380, 22, 190)), '#f2f6ff'); }   // cloud swirls
+    }
+    // ---- the space station the track laps: a hub, a spine with modules, docking arms; every solar wing hangs off it on a boom
+    if (TK === 'sat') {
+      const cx = T.w * CELL / 2, cz = T.h * CELL / 2, cy = T.midY + 10;
+      this.station = { x: cx, y: cy, z: cz };
+      const W1 = '#e6eaf0', W2 = '#c9d0db', GR = '#8e97a6', GOLD = '#c9a24a', K = 1.7;   // K: everything at the middle is big
+      add('cyl', M4.TRS(cx, cy, cz, 0, 120 * K, 70 * K, 120 * K), W1);                                    // the hub
+      for (const dy of [-30, -12, 12, 30]) add('cyl', M4.TRS(cx, cy + dy * K, cz, 0, 122 * K, 3 * K, 122 * K), GR);
+      for (let k = 0; k < 36; k++) { const a = k / 36 * 6.283; addTo(glow, 'box', M4.TRS(cx + Math.cos(a) * 60.6 * K, cy + 2 * K, cz + Math.sin(a) * 60.6 * K, -a, 1.2, 4 * K, 6 * K), '#ffe2a0'); }   // windows
+      add('sphere', M4.TRS(cx, cy + 35 * K, cz, 0, 116 * K, 60 * K, 116 * K), W2); add('sphere', M4.TRS(cx, cy - 35 * K, cz, 0, 116 * K, 60 * K, 116 * K), W2);
+      add('cyl', M4.TRS(cx, cy + 140 * K, cz, 0, 22 * K, 200 * K, 22 * K), W2); add('cyl', M4.TRS(cx, cy - 150 * K, cz, 0, 22 * K, 220 * K, 22 * K), W2);     // the spine
+      for (const [dy, dd, c] of [[90, 46, GOLD], [150, 38, W1], [210, 30, GOLD], [-100, 46, W1], [-170, 40, GOLD], [-240, 30, W1]]) {   // modules along it
+        add('cyl', M4.TRS(cx, cy + dy * K, cz, 0, dd * K, 34 * K, dd * K), c); add('cyl', M4.TRS(cx, cy + (dy + 17.5) * K, cz, 0, dd * .8 * K, 2 * K, dd * .8 * K), GR); }
+      add('cone', M4.chain(M4.T(cx, cy + 262 * K, cz), M4.RX(Math.PI), M4.S(70 * K, 18 * K, 70 * K)), W1); add('cyl', M4.TRS(cx, cy + 275 * K, cz, 0, 2 * K, 30 * K, 2 * K), GR);   // the big dish on top
+      for (let k = 0; k < 6; k++) { const a = k * 1.047 + .5;                                  // docking arms with a little ship on some
+        const ex = cx + Math.cos(a) * 95 * K, ez = cz + Math.sin(a) * 95 * K; span(d, [cx + Math.cos(a) * 58 * K, cy - 20 * K, cz + Math.sin(a) * 58 * K], [ex, cy - 20 * K, ez], 0, 8 * K, 8 * K, W2);
+        add('sphere', M4.TRS(ex, cy - 20 * K, ez, 0, 16 * K, 16 * K, 16 * K), W1);
+        if (k % 2 === 0) { add('cyl', M4.chain(M4.T(ex + Math.cos(a) * 22 * K, cy - 20 * K, ez + Math.sin(a) * 22 * K), M4.RY(-a + 1.57), M4.RZ(1.57), M4.S(10 * K, 30 * K, 10 * K)), W1); add('cone', M4.chain(M4.T(ex + Math.cos(a) * 42 * K, cy - 20 * K, ez + Math.sin(a) * 42 * K), M4.RY(-a + 1.57), M4.RZ(-1.57), M4.S(10 * K, 12 * K, 10 * K)), W2); } }
+      for (let k = 0; k < 10; k++) addTo(glow, 'sphere', M4.TRS(cx + Math.cos(k * .63) * 61 * K, cy + 36 * K, cz + Math.sin(k * .63) * 61 * K, 0, 3, 3, 3), k % 2 ? '#ff2a2a' : '#3ddc84');
+      this.station.R = 300; this.station.hub = 60 * K;
+      // a boom from the hub out to the inner edge of each solar wing, so the panels you race on really are the station's wings
+      const done = new Set();
+      for (let i = 0; i < N; i++) { const p = S[i]; if (!p.panel || done.has(p.panel)) continue;
+        let e = i; while (e + 1 < N && S[e + 1].panel === p.panel) e++; done.add(p.panel);
+        for (const m of [S[Math.round(i + (e - i) * .25)], S[Math.round(i + (e - i) * .75)]]) {
+          const toC = Math.hypot(cx - m.x, cz - m.z), ux = (cx - m.x) / toC, uz = (cz - m.z) / toC, sgn = Math.sign(ux * m.tz - uz * m.tx) || 1;
+          const [ix, iy, iz] = edge(m, sgn * (m.E - .2)), hx = cx - ux * this.station.hub, hz = cz - uz * this.station.hub;
+          for (const dy of [-1.2, -6.5]) span(d, [ix, iy + dy, iz], [hx, cy + (dy > -2 ? 0 : -10), hz], 0, 2.6, 2.6, W2);          // two chords
+          const n = 16; for (let k = 0; k < n; k++) { const u0 = k / n, u1 = (k + 1) / n, P = (u, dy) => [ix + (hx - ix) * u, iy + dy + (cy + (dy > -2 ? 0 : -10) - iy - dy) * u, iz + (hz - iz) * u];
+            span(d, P(u0, -1.2), P(u1, -6.5), 0, 1, 1, GR); span(d, P(u1, -1.2), P(u1, -6.5), 0, .8, .8, GR); }                                                                      // zig-zag webbing
+          add('box', M4.TRS(ix, iy - 2.4, iz, m.ang, 3, 4, 6), GR);                                                                  // the joint onto the wing
+        }
+        // the back of each wing: gold, with a silver frame
+        for (let k = i; k <= e; k += 3) { const q = S[k]; add('box', M4.TRS(q.x, q.y - 2.5, q.z, q.ang, q.E * 2, .3, 6.2), k % 2 ? GOLD : '#b08a3a'); }
+      }
     }
     // ---- the Moon: Earth hanging in the black sky
     if (TK === 'moon') { const ex = T.w * CELL / 2 + 650, ez = T.h * CELL / 2 - 500;
@@ -3265,14 +3303,12 @@ class World {
       }
     }
     if (m.glass.count && !noRoof) GL.draw(m.glass, I, [1, 1, 1], .42, .25, GL.MAT.GLOSS, false);
-    if (this.track.theme.key === 'sat') { // the satellite's main solar arrays: huge wings either side, slowly turning to follow the sun
-      const T2 = this.track, cx = T2.w * CELL / 2, cz = T2.h * CELL / 2, yy = T2.midY + 30;
-      for (let k = 0; k < 4; k++) { const ox = (k < 2 ? -1 : 1) * 520, oz = (k % 2 ? -1 : 1) * 160, rot = t * .08 + k * .4;
-        const B = M4.chain(M4.T(cx + ox, yy, cz + oz), M4.RX(rot));
-        GL.draw('box', M4.mul(B, M4.S(380, 2, 2)), '#c9d0db', 1, 0, GL.MAT.GLOSS);
-        for (let j = -5; j <= 5; j++) if (j) GL.draw('box', M4.mul(B, M4.TRS(j * 33, 0, 0, 0, 31, .6, 90)), '#1d3678', 1, .05, GL.MAT.GLOSS);
-      }
-      GL.draw('box', M4.TRS(cx, yy, cz, 0, 1100, 4, 4), '#9aa1ab', 1, 0, 0);   // the spine they hang off
+    if (this.station) { // the station's habitat ring, slowly turning, on four spokes
+      const st = this.station, rot = t * .04, R = st.R || 175;
+      for (let k = 0; k < 36; k++) { const a = k / 36 * 6.283 + rot, a2 = a + 6.283 / 72;
+        GL.draw('box', M4.TRS(st.x + Math.cos(a2) * R, st.y, st.z + Math.sin(a2) * R, -a2, 22, 26, 2 * Math.PI * R / 36 + .6), k % 2 ? '#e6eaf0' : '#d6dbe3', 1, 0, GL.MAT.GLOSS);
+        if (k % 3 === 0) GL.draw('box', M4.TRS(st.x + Math.cos(a2) * (R + 11.2), st.y + 3, st.z + Math.sin(a2) * (R + 11.2), -a2, .4, 4, 30), '#ffe2a0', 1, 1, 0, false); }
+      for (let k = 0; k < 4; k++) { const a = k * 1.5708 + rot; GL.draw('box', M4.TRS(st.x + Math.cos(a) * (R + 100) / 2, st.y, st.z + Math.sin(a) * (R + 100) / 2, -a, R - 100, 9, 9), '#c9d0db', 1, 0, GL.MAT.GLOSS); }
     }
     this.track.spins.forEach((sp, k) => {
       const saved = this.track.time; this.track.time = t;
