@@ -180,6 +180,17 @@ const Nature = (() => {
       for (let j = 0; j < 7; j++) { const a = rot + j * .9, len = (1.6 + h3(k, j, 8) * 1.2) * s, tip = [x + Math.cos(a) * len, y + .5 * s, z + Math.sin(a) * len];
         tri(d, [x, y + .1, z], [x + Math.cos(a + .25) * len * .55, y + .9 * s, z + Math.sin(a + .25) * len * .55], tip, [0, 1, 0], dark, L[1], L[2]);
         tri(d, [x, y + .1, z], tip, [x + Math.cos(a - .25) * len * .55, y + .9 * s, z + Math.sin(a - .25) * len * .55], [0, 1, 0], dark, L[2], L[1]); }
+    } else if (kind === 'dead') {   // a bare, twisted dead tree: a leaning trunk and crooked branches, no leaves at all
+      const H = (6 + h3(k, 75, 1) * 3) * s, tc = trunk, tl = [lean[0] * 3, lean[1] * 3];
+      cylinder(d, x, y, z, .45 * s, .18 * s, H, tc, tl, 6);
+      for (let j = 0; j < 5; j++) { const f = .45 + j * .11, a = rot + j * 2.3, len = (2.6 - j * .3) * s, bx = x + tl[0] * H * f, by = y + H * f, bz = z + tl[1] * H * f, out = [Math.cos(a) * .8, Math.sin(a) * .8];
+        cylinder(d, bx, by, bz, .17 * s, .05 * s, len, tc, out, 4);
+        const tx = bx + out[0] * len, ty = by + len, tz = bz + out[1] * len, a2 = a + (h3(k, j, 3) - .5) * 2;
+        cylinder(d, tx, ty, tz, .06 * s, .02 * s, len * .6, tc, [Math.cos(a2) * 1.1, Math.sin(a2) * 1.1], 3); }
+    } else if (kind === 'blade') {   // a clump of giant grass blades (you're the size of an ant here)
+      const n = 5 + (h3(k, 76, 1) * 3 | 0);
+      for (let j = 0; j < n; j++) { const a = rot + j * 2.4, r = h3(k, j, 4) * 1.6 * s, H = (9 + h3(k, j, 5) * 9) * s, ln = .12 + h3(j, k, 6) * .18;
+        cylinder(d, x + Math.cos(a) * r, y, z + Math.sin(a) * r, .55 * s, .03 * s, H, '#' + L[j % 3].map(v => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join(''), [Math.cos(a) * ln, Math.sin(a) * ln], 3); }
     } else if (kind === 'poplar') {
       const H = (6 + h3(k, 75, 1) * 2) * s;
       cylinder(d, x, y, z, .35 * s, .2 * s, H * .5, trunk, lean);

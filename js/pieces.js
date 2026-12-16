@@ -48,6 +48,10 @@ const PIECES = {
   laser:    { name: 'Laser Fence',  icon: '🟥', lw: 18, ld: 3,  kind: 'deadly', weight: 3, desc: 'A red laser sweeps up and down between two posts. Time it, or it slices your car.' },
   zapfloor: { name: 'Electric Floor', icon: '🔌', lw: 15, ld: 15, kind: 'deadly', weight: 3, desc: 'Nine floor panels that go live in turns. Touch a live one and your engine fries.' },
   warp:     { name: 'Warp Pad',     icon: '🌀', lw: 8,  ld: 8,  kind: 'knock',  weight: 3, desc: 'Drive over it and it zaps you 70 metres back down the track. Very rude.' },
+  axe:      { name: 'Pendulum Axes', icon: '🪓', lw: 18, ld: 9, kind: 'deadly', weight: 3, desc: 'Three giant blades swing across the road one after another. Slip through the gaps or lose a wheel.' },
+  roller:   { name: 'Spiked Roller', icon: '🪵', lw: 18, ld: 4, kind: 'deadly', weight: 3, desc: 'A huge spiked log rolls from side to side across the road and eats tyres.' },
+  hammer:   { name: 'Giant Hammer',  icon: '⚒️', lw: 18, ld: 5, kind: 'deadly', weight: 3, desc: 'A massive mallet stands by the road, then slams down flat across it. The lights flash first.' },
+  silo:     { name: 'Missile Silo',  icon: '📡', lw: 5,  ld: 5, kind: 'deadly', weight: 2, desc: 'Every few seconds the hatch opens and a homing missile chases the nearest car.', block: true },
   bomb:     { name: 'Bomb',         icon: '💣', lw: 14, ld: 14, kind: 'bomb',   weight: 2, desc: 'Clears every piece it lands on.' },
 };
 const MAX_PIECES = 22;
@@ -87,7 +91,7 @@ function fitToRoad(p, T) {
   return p;
 }
 // traps that stretch right across the road wherever they're put on it, so you can't just steer round them: time them or take the hit
-const SPAN = new Set(['piston', 'laser', 'conveyor', 'saw', 'spikes', 'shredder', 'crusher', 'flame', 'gate', 'dozer', 'trapdoor', 'crumble', 'minefield', 'lava', 'mud', 'sand', 'ice', 'glue', 'wrecking', 'tornado']);
+const SPAN = new Set(['axe', 'roller', 'hammer', 'piston', 'laser', 'conveyor', 'saw', 'spikes', 'shredder', 'crusher', 'flame', 'gate', 'dozer', 'trapdoor', 'crumble', 'minefield', 'lava', 'mud', 'sand', 'ice', 'glue', 'wrecking', 'tornado']);
 function spanFit(p, T) {
   if (!SPAN.has(p.type)) return p;
   const inf = T.info(p.x, p.z); if (!inf || !inf.inside) return p;
@@ -149,6 +153,15 @@ const Haz = {
   wreck(p, t) { const k = t * 1.2 + p.ph; return { a: Math.sin(k), w: 1.2 * Math.cos(k) }; },
   mill(p, t) { return p.spinDir * 1.25 * t + p.ph; },
   flame(p, t) { const u = (t + p.ph) % 3.4; return u > 2.1 ? 1 : u > 1.6 ? -1 : 0; },        // 1 burning, -1 about to
+  axeA(p, t, k) { return 1.2 * Math.sin(t * 1.6 + p.ph + k * 2.1); },          // each blade's swing angle (0 = hanging straight down)
+  axeR: 7.6, axeTop: 10,
+  rollX(p, t) { return Math.sin(t * .95 + p.ph) * (p.lw / 2 - 2.3); },
+  rollV(p, t) { return Math.cos(t * .95 + p.ph) * .95 * (p.lw / 2 - 2.3); },
+  // the hammer: 0 standing up, PI/2 flat across the road. Shakes before it falls, slams, lies there, lifts back up
+  hammer(p, t) { const u = (t + p.ph) % 4.6, E = k => k * k; return u < 3.1 ? 0 : u < 3.28 ? E((u - 3.1) / .18) * Math.PI / 2 : u < 3.9 ? Math.PI / 2 : Math.PI / 2 * (1 - (u - 3.9) / .7); },
+  hammerWarn(p, t) { const u = (t + p.ph) % 4.6; return u > 2.3 && u < 3.1; },
+  silo(p, t) { const u = (t + p.ph) % 7; return u < 5.4 ? 0 : u < 6 ? (u - 5.4) / .6 : u < 6.6 ? 1 : 1 - (u - 6.6) / .4; },   // how open the hatch is
+  siloIdx(p, t) { return Math.floor((t + p.ph - 6.2) / 7); },
   ram(p, t) { const u = (t + p.ph) % 3; return u < .12 ? u / .12 : u < .5 ? 1 : u < 1.5 ? 1 - (u - .5) : 0; },
   gate(p, t) { const u = (t + p.ph) % 5; return u < 2 ? 0 : u < 2.6 ? (u - 2) / .6 : u < 4.4 ? 1 : 1 - (u - 4.4) / .6; },   // 0 down, 1 up
   barrel(p, t, k) { const u = (t + p.ph + k * 1.6) % 3.2; return u < 3 ? u / 3 : -1; },
@@ -317,8 +330,38 @@ class World {
     this.pieces = this.pieces.filter(p => !list.includes(p));
     this.rebuild(list.some(p => HOLE.has(p.type)));
   }
+  // a giant picnic thing at (x, y, z), about s across
+  picnicThing(add, addTo, glow, kind, x, y, z, s, ya) {
+    const M = M4.chain(M4.T(x, y, z), M4.RY(ya)), P = (prim, m, c) => add(prim, M4.mul(M, m), c);
+    switch (kind % 7) {
+      case 0: // a mug of tea
+        P('cyl', M4.TRS(0, s * .9, 0, 0, s * 1.4, s * 1.8, s * 1.4), '#e8323f'); P('cyl', M4.TRS(0, s * 1.79, 0, 0, s * 1.25, .1, s * 1.25), '#8a5a2e');
+        for (let k = 0; k < 8; k++) { const an = -Math.PI / 2 + k / 7 * Math.PI; P('box', M4.chain(M4.T(s * .75 + Math.cos(an) * s * .45 + s * .2, s * .9 + Math.sin(an) * s * .5, 0), M4.RZ(an), M4.S(s * .15, s * .28, s * .2)), '#e8323f'); }
+        break;
+      case 1: // a birthday cake with candles
+        P('cyl', M4.TRS(0, s * .45, 0, 0, s * 2.2, s * .9, s * 2.2), '#f7d6e0'); P('cyl', M4.TRS(0, s * 1.2, 0, 0, s * 1.6, s * .7, s * 1.6), '#ff9ac2'); P('cyl', M4.TRS(0, s * .92, 0, 0, s * 2.24, s * .08, s * 2.24), '#ffffff');
+        for (let k = 0; k < 6; k++) { const an = k / 6 * 6.28; P('cyl', M4.TRS(Math.cos(an) * s * .5, s * 1.8, Math.sin(an) * s * .5, 0, s * .08, s * .5, s * .08), ['#33a8ff', '#ffd23a', '#3ddc84'][k % 3]); addTo(glow, 'cone', M4.mul(M, M4.TRS(Math.cos(an) * s * .5, s * 2.12, Math.sin(an) * s * .5, 0, s * .07, s * .16, s * .07)), '#ffb21f'); }
+        P('sphere', M4.TRS(0, s * 1.65, 0, 0, s * .25, s * .25, s * .25), '#d6141e'); break;
+      case 2: // an apple with a leaf
+        P('sphere', M4.TRS(0, s * .85, 0, 0, s * 1.8, s * 1.6, s * 1.8), '#d6262e'); P('cyl', M4.TRS(0, s * 1.75, 0, .3, s * .07, s * .45, s * .07), '#5a3a22'); P('sphere', M4.chain(M4.T(s * .2, s * 1.85, 0), M4.RZ(-.6), M4.S(s * .35, s * .06, s * .18)), '#3e9a32'); break;
+      case 3: // a sandwich on a plate
+        P('cyl', M4.TRS(0, s * .06, 0, 0, s * 2.6, s * .12, s * 2.6), '#f4f4f0'); P('cyl', M4.TRS(0, s * .13, 0, 0, s * 2.2, s * .04, s * 2.2), '#d9dde2');
+        for (const [yy, c, k2] of [[.25, '#e8c48a', 1], [.4, '#ffd23a', .98], [.48, '#e8302a', .9], [.56, '#5fbf3a', 1.04], [.72, '#e8c48a', 1]]) P('wedge', M4.TRS(0, s * yy, 0, 0, s * 1.4 * k2, s * (c === '#e8c48a' ? .22 : .08), s * 1.4 * k2), c);
+        break;
+      case 4: // a picnic basket
+        P('box', M4.TRS(0, s * .6, 0, 0, s * 2, s * 1.2, s * 1.3), '#b07a3a'); for (let k = 0; k < 5; k++) P('box', M4.TRS(0, s * (.2 + k * .22), s * .66, 0, s * 2.02, s * .06, .1), '#8a5a2a');
+        for (let k = 0; k < 9; k++) { const an = k / 8 * Math.PI; P('box', M4.chain(M4.T(Math.cos(an) * s * .8, s * 1.2 + Math.sin(an) * s * .8, 0), M4.RZ(an), M4.S(s * .1, s * .3, s * .1)), '#8a5a2a'); }
+        P('box', M4.TRS(0, s * 1.23, 0, 0, s * 2.05, s * .08, s * 1.35), '#e8323f'); break;
+      case 5: // a watermelon slice
+        P('wedge', M4.chain(M4.T(0, s * .5, 0), M4.S(s * 2.4, s * 1, s * .5)), '#ff4a5a'); P('box', M4.TRS(0, s * .05, 0, 0, s * 2.4, s * .12, s * .52), '#2f8a3a');
+        for (let k = 0; k < 6; k++) P('sphere', M4.TRS((k - 2.5) * s * .3, s * .35 + (k % 2) * s * .15, s * .26, 0, s * .05, s * .09, s * .03), '#1b1a1e'); break;
+      default: // a ketchup bottle lying next to a dollop
+        P('cyl', M4.chain(M4.T(0, s * .5, 0), M4.RZ(Math.PI / 2), M4.S(s, s * 2.2, s)), '#d6141e'); P('cyl', M4.chain(M4.T(s * 1.35, s * .5, 0), M4.RZ(Math.PI / 2), M4.S(s * .5, s * .5, s * .5)), '#f4f4f0');
+        P('lowsphere', M4.TRS(s * 2.2, s * .1, s * .2, 0, s * .8, s * .25, s * .6), '#c40e18'); break;
+    }
+  }
   resetForRace() {
-    this.balls = [];
+    this.balls = []; this.missiles = [];
     for (const p of this.pieces) { p.lastShot = null; p.exploded = false; p.fuse = 0; }
   }
 
@@ -432,6 +475,10 @@ class World {
       if (p.type === 'piston') { for (let k = 0; k < 3; k++) { const h = Haz.piston(p, this.track.time, k); if (h > .12) lbox((k - 1) * p.lw / 3, 0, 2.1, 1.5, h * 2.8); } continue; }
       if (p.type === 'laser') { for (const sg of [-1, 1]) lbox(sg * (p.lw / 2 - .4), 0, .45, .45, 4.6); continue; }
       if (p.type === 'gate') { lbox(-p.lw / 2 + .6, 0, .75, .75, 2); lbox(p.lw / 2 - .3, 0, .25, .25, 1.2); }
+      if (p.type === 'axe') { for (const sg of [-1, 1]) lbox(sg * (p.lw / 2 + .4), 0, .5, p.ld / 2 - .3, 11); continue; }
+      if (p.type === 'hammer') { lbox(-p.lw / 2 - .3, 0, .9, 1.3, 3); continue; }
+      if (p.type === 'roller') { for (const sg of [-1, 1]) lbox(sg * (p.lw / 2 + .2), 0, .45, 1.6, 2.6); continue; }
+      if (p.type === 'silo') { lbox(0, 0, 2.3, 2.3, 1.1); continue; }
       const c0 = circ.length;
       if (p.type === 'bumper') circ.push([p.x, p.z, 1.8, 2, p]);
       else if (p.type === 'cannon') circ.push([p.x, p.z, 1.6, 2.6]);
@@ -556,6 +603,9 @@ class World {
         case 'zapfloor': if (ahead) { const c = Haz.zapCell(p, lx, lz); if (c && Haz.zapLive(p, t, c[0], c[1])) return 'ZAPPED'; } break;
         case 'piston': if (ahead && Math.abs(lz) < 3) { const k = Math.round(lx / (p.lw / 3)) + 1; if (k >= 0 && k < 3 && Haz.piston(p, t, k) > .25 && Math.abs(lx - (k - 1) * p.lw / 3) < 2.8) return 'PISTONED'; } break;
         case 'tnt': if (ahead && !p.exploded && Math.hypot(lx, lz) < 4.5 && ry < 3) return 'BLOWN UP'; break;
+        case 'axe': if (ahead) for (let k = 0; k < 3; k++) { const a = Haz.axeA(p, t, k); if (Math.abs(lz - (k - 1) * 3) < 1.8 && Math.abs(lx - Math.sin(a) * Haz.axeR) < 2.4 && Haz.axeTop - Math.cos(a) * Haz.axeR < 3.6) return 'AXED'; } break;
+        case 'roller': if (ahead && Math.abs(lz) < 2.6 && Math.abs(lx - Haz.rollX(p, t)) < 3.2 && ry < 3) return 'ROLLED'; break;
+        case 'hammer': if (ahead && Math.abs(lz) < 3 && (Haz.hammer(p, t) > .6 || Haz.hammerWarn(p, t)) && ry < 3) return 'HAMMERED'; break;
       }
     }
     if (ahead) for (const b of this.balls) {
@@ -606,7 +656,11 @@ class World {
     for (let k = 0; k < (this.cats || []).length; k++) { // a catapult boulder landing on you
       const c = this.catShot(k, t); if (c.u < c.F || c.u > c.F + .3 || t < (cd['cat' + k] || 0)) continue;
       const dx = car.x - c.tg[0], dz = car.z - c.tg[2], dd = Math.hypot(dx, dz);
-      if (dd < 4.3 && Math.abs(car.y - c.tg[1]) < 4) { const kd = this.cats[k].kind; cd['cat' + k] = t + 1.5; out.push({ dmg: kd === 'ship' ? 30 : 38, why: kd === 'meteor' ? 'HIT BY A METEOR' : kd === 'ship' ? 'CANNONBALLED' : kd === 'lava' ? 'LAVA BOMBED' : 'CATAPULTED', dv: [dx / (dd + .3) * 9, 12, dz / (dd + .3) * 9] }); }
+      if (dd < 4.3 && Math.abs(car.y - c.tg[1]) < 4) { const kd = this.cats[k].kind; cd['cat' + k] = t + 1.5; out.push({ dmg: kd === 'ship' ? 30 : kd === 'bolt' ? 26 : 38, stun: kd === 'bolt' ? 1.8 : 0, why: kd === 'bolt' ? 'STRUCK BY LIGHTNING' : kd === 'meteor' ? 'HIT BY A METEOR' : kd === 'ship' ? 'CANNONBALLED' : kd === 'lava' ? 'LAVA BOMBED' : 'CATAPULTED', dv: [dx / (dd + .3) * 9, 12, dz / (dd + .3) * 9] }); }
+    }
+    if (this.track.grill && !(cd.grill > t)) { // on the barbecue while its grill bars are flaming
+      const inf = this.track.info(car.x, car.z), z = inf ? this.track.grillZone(inf.s) : -1;
+      if (z >= 0 && inf.al < inf.p.E && this.track.grillHeat(z, t) === 1 && Math.abs(car.y - inf.y) < 2.5) { cd.grill = t + 1; out.push({ dmg: 4, fire: 1.6, why: 'COOKED ON THE BARBECUE', dv: [0, 4, 0] }); }
     }
     for (let k = 0; k < (this.gates || []).length; k++) { // caught under a portcullis as it slams
       const g = this.gates[k], al = (car.x - g.x) * g.tx + (car.z - g.z) * g.tz, lt = (car.x - g.x) * g.tz - (car.z - g.z) * g.tx, o = this.track.portAt(k, t);
@@ -1064,6 +1118,34 @@ class World {
             fx && fx('grab', p, car);
           }
           break;
+        case 'axe': // a blade sweeping through you knocks you sideways the way it's swinging
+          for (let k = 0; k < 3; k++) {
+            const a = Haz.axeA(p, t, k), bx = Math.sin(a) * Haz.axeR, by2 = Haz.axeTop - Math.cos(a) * Haz.axeR, key = 'ax' + p.id + k;
+            if (Math.abs(lz - (k - 1) * 3) < 1.5 && Math.abs(lx - bx) < 1.9 && ry < by2 + 1 && ry > by2 - 3.4 && t > (car.cd[key] || 0)) {
+              const w = Math.cos(t * 1.6 + p.ph + k * 2.1) * 1.6 * 1.2, dir = Math.sign(w) || 1, sp = 8 + Math.abs(w) * 4;
+              car.vel = [car.vel[0] * .5 + p.cos * dir * sp * kb, Math.max(car.vel[1], 6 * kb), car.vel[2] * .5 - p.sin * dir * sp * kb];
+              car.w = [(Math.random() - .5) * 3, dir * 4, (Math.random() - .5) * 3];
+              car.cd[key] = t + 1; p.hitT = gameClock(); fx && fx('axe', p, car);
+            }
+          }
+          break;
+        case 'roller': { // spikes and a few tonnes of log: tyres go, and you get bowled along with it
+          const rx = Haz.rollX(p, t), v = Haz.rollV(p, t);
+          if (Math.abs(lz) < 2.2 && Math.abs(lx - rx) < 2.4 && ry < 3 && t > cd) {
+            const dir = Math.abs(v) > 1 ? Math.sign(v) : Math.sign(lx - rx) || 1;
+            car.vel = [car.vel[0] * .6 + p.cos * dir * 12 * kb, Math.max(car.vel[1], 7 * kb), car.vel[2] * .6 - p.sin * dir * 12 * kb];
+            car.cd[p.id] = t + 1.2; p.hitT = gameClock(); fx && fx('roller', p, car);
+          }
+          break;
+        }
+        case 'hammer': { // flattened under the head (or the handle) as it slams down
+          const a = Haz.hammer(p, t);
+          if (a > 1.1 && Math.abs(lz) < 2.4 && Math.abs(lx) < p.lw / 2 + 1 && ry < 3.2 && t > cd) {
+            car.vel = [car.vel[0] * .25, -4, car.vel[2] * .25]; car.w = [(Math.random() - .5) * 2, (Math.random() - .5) * 2, (Math.random() - .5) * 2];
+            car.cd[p.id] = t + 1.4; p.hitT = gameClock(); fx && fx('hammer', p, car);
+          }
+          break;
+        }
         case 'launcher':
           if (Math.abs(lx) < p.lw / 2 - .6 && Math.abs(lz) < p.ld / 2 - .5 && ry < 3 && t > cd) {
             car.pos = [p.x + p.sin * 2, Math.max(car.pos[1], p.by + 2.2), p.z + p.cos * 2];
@@ -1120,6 +1202,17 @@ class World {
           fx && fx('cannon', p, null, [x, p.by + 1.8, z]);
         }
       }
+      if (p.type === 'silo') { // a homing missile out of the hatch at the nearest car
+        const i = Haz.siloIdx(p, t);
+        if (p.lastShot === null || p.lastShot === undefined) p.lastShot = i;
+        if (i !== p.lastShot) {
+          p.lastShot = i;
+          let best = null, bd = 70;
+          for (const c of cars || []) { if (!c.alive || c.finished) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd && Math.abs(c.y - p.by) < 20) { bd = d; best = c; } }
+          if (best) { (this.missiles = this.missiles || []).push({ x: p.x, y: p.by + 1.5, z: p.z, vx: 0, vy: 26, vz: 0, to: best.id, life: 4.5, age: 0 }); fx && fx('silo', p, best); }
+        }
+        continue;
+      }
       if (p.type === 'tnt' && p.fuse > 0 && !p.exploded) { p.fuse -= dt; if (p.fuse <= 0) { p.exploded = true; fx && fx('tnt', p, null); } }
     }
     for (const b of this.balls) {
@@ -1128,6 +1221,20 @@ class World {
       const g = this.groundAt(b.x, b.z); if (isFinite(g)) b.y += (g + 1.6 - b.y) * Math.min(1, dt * 8); else b.y -= 20 * dt;
     }
     this.balls = this.balls.filter(b => b.life > 0);
+    for (const m of this.missiles || []) { // straight up out of the silo, then turns and hunts its car down
+      m.age += dt; m.life -= dt;
+      const c = (cars || []).find(q => q.id === m.to), sp = 34;
+      if (c && c.alive && m.age > .5) {
+        const d = [c.x - m.x, c.y + .5 - m.y, c.z - m.z], l = Math.hypot(...d) || 1, k = Math.min(1, dt * 3.2);
+        m.vx += (d[0] / l * sp - m.vx) * k; m.vy += (d[1] / l * sp - m.vy) * k; m.vz += (d[2] / l * sp - m.vz) * k;
+        if (l < 2.6) { m.life = 0; m.hit = true; fx && fx('missile', null, c, [m.x, m.y, m.z]); }
+      }
+      m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+      const g = this.groundAt(m.x, m.z);
+      if (m.age > .8 && isFinite(g) && m.y < g + .4) { m.life = 0; m.hit = true; fx && fx('missile', null, null, [m.x, g + .5, m.z]); }
+      if (m.life <= 0 && !m.hit && m.life > -1) { m.life = -2; fx && fx('missile', null, null, [m.x, m.y, m.z]); }
+    }
+    if (this.missiles) this.missiles = this.missiles.filter(m => m.life > 0);
   }
 
   distanceField() {
@@ -1146,7 +1253,7 @@ class World {
     }
     const ADD = { geyser: [3, 0], piston: [3, 1], conveyor: [2, 0], laser: [4, 1], zapfloor: [3, 0], warp: [7, 1], saw: [5, 3], spikes: [4, 2], crusher: [4, 2], tnt: [8, 4], pit: [0, 2], cannon: [0, 1.5], wrecking: [3, 1], windmill: [3, 1.5],
       fan: [1.2, 0], bumper: [0, 2], wall: [0, 1.2], wall2: [0, 1.2], mud: [2, 0], sand: [3, 0], ice: [2, 0], boost: [-.6, 0], ramp: [1.2, 0], spring: [-.2, 0],
-      shredder: [4, 1], flame: [4, 1], tesla: [0, 3], minefield: [5, 1], sideram: [3, 1], barrels: [2, 1.5], gate: [2, 0], turret: [0, 2.5], magnet: [0, 3], lava: [6, 1], glue: [3, 0], megaramp: [3, 0], bridge: [0, 0], launcher: [6, 0], trapdoor: [4, 1.5], claw: [3, 1], paint: [0, 2.5], dozer: [3, 1], turntable: [2, 0], crumble: [3, 1.5], tornado: [3, 1] };
+      shredder: [4, 1], flame: [4, 1], tesla: [0, 3], minefield: [5, 1], sideram: [3, 1], barrels: [2, 1.5], gate: [2, 0], turret: [0, 2.5], magnet: [0, 3], lava: [6, 1], glue: [3, 0], megaramp: [3, 0], bridge: [0, 0], launcher: [6, 0], trapdoor: [4, 1.5], claw: [3, 1], paint: [0, 2.5], dozer: [3, 1], turntable: [2, 0], crumble: [3, 1.5], tornado: [3, 1], axe: [5, 1], roller: [4, 1], hammer: [5, 1], silo: [0, 3] };
     for (const p of this.pieces) {
       const [inner, ring] = ADD[p.type] || [0, 0];
       for (const [c, r] of this.cellsUnder(p, 3)) cost[r][c] += ring;
@@ -1245,6 +1352,7 @@ class World {
         if (sat && a.panel) { // a solar wing: dark blue cells in a silver grid, a silver frame round the edge
           const cx2 = Math.floor((al + 60) / 2.4), cz2 = Math.floor(s / 2.4), edgeF = al > a.E - 1.2, frame = cz2 % 5 === 0;
           col = edgeF ? H('#c9d0db') : frame ? H('#7d8696') : (cx2 + cz2) % 2 ? H('#17306f') : H('#1e3d8a'); }
+        else if (a.grill && al <= w + 1.2) { const bar = (s % 1.3) < .55; col = al > w - .6 ? H('#9a2a22') : bar ? H('#2c2a2e') : H('#120a07'); }   // the barbecue grill: iron bars over the coals
         else if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : mixc(g1, g2, nz, .06);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
         else if (al > w - 1.4 && a.pin) col = (Math.floor(s / 3) % 2) ? H('#c9d0db') : H('#6b7280');   // chrome kerbs on the tables
@@ -1259,6 +1367,12 @@ class World {
         else if (jung) { // a packed-earth jungle road: patchy, with darker wheel ruts and fallen leaves
           const rut = Math.abs(al - w * .42) < 1.2 || Math.abs(al - w * .1) < .7;
           col = rut ? mixc(je3, je1, .3 + nz * .4, .06) : mixc(je1, je2, nz, .08); }
+        else if (th.key === 'haunt' && al > w - 1.4) col = mixc(H('#4a4652'), H('#3d3a45'), (Math.floor(s / 1.6) % 2) * .7, .1);   // old stone kerbs
+        else if (th.key === 'picnic' && al > w - 1.4) col = (Math.floor(s / .9) % 2) ? H('#b07a3a') : H('#8a5a2a');   // a wicker edge
+        else if (th.key === 'haunt' && !a.kick && !(s > T.L - 8)) { const cx3 = Math.floor((lat + 100) / 1.1 + (Math.floor(s / .9) % 2) * .5), cz3 = Math.floor(s / .9), hh = hash2(cx3, cz3);   // a cobbled road, mossy in places
+          col = mixc(H('#44414c'), H('#4e4a57'), hh, .08); if (nz > .7 && hh > .7) col = mixc(H('#3e4636'), H('#454d3c'), hh, .06); }
+        else if (th.key === 'picnic' && !a.kick && !(s > T.L - 8)) { const gx = Math.floor((lat + 100) / 2.2) % 2, gz = Math.floor(s / 2.2) % 2;   // the picnic blanket: red gingham
+          col = gx && gz ? H('#d43a40') : gx || gz ? H('#ec9da0') : H('#f6f0ea'); col = col.map(v => v * (.96 + hk * .06)); }
         else if (al > w - 1.4) col = sp >= 0 ? ((Math.floor(s / 4) % 2) ? tube1 : tube2) : a.bankMul > 1 ? ((Math.floor(s / 4) % 2) ? blue : white) : (Math.floor(s / 4) % 2) ? red : white;
         else if (a.pin) { // lacquered playfield: deep navy in long panels, with cyan inlane lines
           if (Math.abs(al - w * .56) < .22) col = H('#33e6ff');
@@ -1444,6 +1558,35 @@ class World {
         if (k % 4 === 0) { const [lx, ly, lz] = edge(p, sg * (p.w + 6)); for (const [i2, j2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add('cyl', M4.TRS(lx + i2 * .8, ly + 1.8, lz + j2 * .8, 0, .15, 3.6, .15), '#f4f4f4');
           add('box', M4.TRS(lx, ly + 3.8, lz, a, 2.4, 1.4, 2.4), '#ff4d5e'); add('wedge', M4.TRS(lx, ly + 4.9, lz, a, 2.8, .8, 2.8), '#f4f4f4'); }
         solid(.4, 3);
+      } else if (TK === 'haunt') { // a graveyard: crooked headstones, crosses, jack-o'-lanterns, iron railings and ghostly lanterns
+        const m = k % 5, stone = col(['#6b6872', '#5d5a64', '#77737d'], k), dx = -p.tz * sg, dz = p.tx * sg;   // (dx, dz): towards the road
+        if (m === 0 || m === 3) { for (let j = 0; j < 3; j++) { const o = (j - 1) * 2.4, [gx, gy, gz] = edge(p, sg * (p.w + 3.4 + (j % 2) * 1.8)), X = gx + p.tx * o, Z = gz + p.tz * o, tl = (hash2(k, j) - .5) * .35, h2 = 1.5 + hash2(j, k) * .9;
+            add('box', M4.chain(M4.T(X, gy + h2 / 2 - .2, Z), M4.RY(a), M4.RZ(tl), M4.S(.35, h2, 1.3)), stone);
+            add('cyl', M4.chain(M4.T(X, gy + h2 - .2, Z), M4.RY(a), M4.RZ(tl), M4.RZ(Math.PI / 2), M4.S(1.3, .35, 1.3)), stone);
+            add('box', M4.chain(M4.T(X + dx * .18, gy + h2 * .55, Z + dz * .18), M4.RY(a), M4.RZ(tl), M4.S(.02, .12, .7)), '#3a3842');
+            add('box', M4.TRS(X - dx * 1.3, gy + .12, Z - dz * 1.3, a, 1.1, .3, 2.2), '#2f2a24'); }   // the grave mound
+          solid(1.4, 2.4); }
+        else if (m === 1) { add('box', M4.TRS(x, y + 2, z, a, .4, 4, .4), stone); add('box', M4.TRS(x, y + 2.9, z, a, .42, .4, 2.2), stone); add('cyl', M4.chain(M4.T(x, y + 2.9, z), M4.RY(a), M4.RZ(Math.PI / 2), M4.S(1.4, .3, 1.4)), shade(stone, .9));
+          add('box', M4.TRS(x, y + .3, z, a, 1.4, .6, 1.4), shade(stone, .8)); solid(.6, 4); }
+        else if (m === 2) { for (let j = 0; j < 2; j++) { const o = (j - .5) * 2.6, X = x + p.tx * o, Z = z + p.tz * o, r2 = .9 + j * .3;
+            add('lowsphere', M4.TRS(X, y + r2 * .7, Z, k + j, r2 * 1.2, r2 * .9, r2 * 1.2), '#e86a14'); add('cyl', M4.TRS(X, y + r2 * 1.5, Z, 0, .18, .5, .18), '#4a6a2a');
+            for (const e of [-1, 1]) addTo(glow, 'cone', M4.chain(M4.T(X + dx * r2 * 1.15 + p.tx * e * .35 * r2, y + r2 * .9, Z + dz * r2 * 1.15 + p.tz * e * .35 * r2), M4.RY(Math.atan2(dx, dz)), M4.RX(Math.PI / 2), M4.S(.25 * r2, .1, .25 * r2)), '#ffb21f');
+            addTo(glow, 'box', M4.TRS(X + dx * r2 * 1.15, y + r2 * .45, Z + dz * r2 * 1.15, Math.atan2(dx, dz) + Math.PI / 2, .9 * r2, .16 * r2, .05), '#ffb21f'); }
+          solid(1.4, 2); }
+        else { for (let j = -3; j <= 3; j++) { const X = x + p.tx * j * .9, Z = z + p.tz * j * .9; add('box', M4.TRS(X, y + 1.2, Z, a, .1, 2.4, .1), '#1b1a20'); add('cone', M4.TRS(X, y + 2.55, Z, 0, .22, .35, .22), '#1b1a20'); }
+          for (const hh of [.5, 1.9]) add('box', M4.TRS(x, y + hh, z, a, .08, .1, 6.4), '#1b1a20');
+          const [lx, ly, lz] = edge(p, sg * (p.w + 2.2)); add('box', M4.TRS(lx, ly + 2, lz, a, .2, 4, .2), '#1b1a20'); add('box', M4.TRS(lx + dx * .5, ly + 3.9, lz + dz * .5, a, .1, .1, .1), '#1b1a20');
+          add('box', M4.TRS(lx + dx * .9, ly + 3.4, lz + dz * .9, a, .5, .7, .5), '#2a2630'); addTo(glow, 'box', M4.TRS(lx + dx * .9, ly + 3.4, lz + dz * .9, a, .36, .5, .36), col(['#7fffd4', '#b46bff'], k)); solid(.4, 4); }
+      } else if (TK === 'picnic') { // you're ant-sized: crumbs, a strawberry, sugar cubes, a crisp, blueberries and a bottle cap
+        const m = k % 5;
+        if (m === 0) { for (let j = 0; j < 6; j++) add('lowsphere', M4.TRS(x + (hash2(k, j) - .5) * 4, y + .4, z + (hash2(j, k) - .5) * 4, j + k, .5 + hash2(k, j + 3) * .8, .4 + hash2(j, k + 3) * .4, .6 + hash2(k, j + 5) * .7), col(['#d9a55a', '#c98f45', '#e8bc72'], j)); solid(1.6, 1); }
+        else if (m === 1) { add('cone', M4.TRS(x, y + 1.8, z, k, 3.2, 3.6, 3.2), '#e8222e'); add('sphere', M4.TRS(x, y + 2.6, z, 0, 2.2, 1.6, 2.2), '#e8222e');
+          for (let j = 0; j < 14; j++) { const an = j * 2.4, hh = .8 + (j % 5) * .5, rr = 1.6 - (hh - .8) * .35; add('sphere', M4.TRS(x + Math.cos(an) * rr, y + hh + .2, z + Math.sin(an) * rr, 0, .12, .18, .12), '#ffe27a'); }
+          for (let j = 0; j < 5; j++) add('box', M4.chain(M4.T(x, y + 3.5, z), M4.RY(j * 1.26), M4.RX(.5), M4.T(0, 0, .9), M4.S(.5, .08, 1.6)), '#3e9a32'); add('cyl', M4.TRS(x, y + 4, z, 0, .15, .8, .15), '#3e7a2a'); solid(1.6, 4); }
+        else if (m === 2) { for (let j = 0; j < 3; j++) add('box', M4.TRS(x + p.tx * (j - 1) * 2.4, y + 1 + (j === 1) * 2, z + p.tz * (j - 1) * 2.4 * (j === 1 ? 0 : 1), a + j * .4, 2, 2, 2), j % 2 ? '#fbfbf8' : '#f2f2ee'); solid(2.6, 4); }
+        else if (m === 3) { add('lowsphere', M4.chain(M4.T(x, y + .9, z), M4.RY(k), M4.RX(.5), M4.S(3.6, .25, 2.8)), '#f2c44a'); for (let j = 0; j < 5; j++) add('sphere', M4.TRS(x + (hash2(k, j) - .5) * 4, y + 1 + hash2(j, k) * .3, z + (hash2(j, k + 1) - .5) * 3, 0, .12, .06, .12), '#c98a2a'); solid(2.2, 1.8); }
+        else { for (let j = 0; j < 3; j++) { add('sphere', M4.TRS(x + p.tx * (j - 1) * 2.2, y + 1, z + p.tz * (j - 1) * 2.2, 0, 1.1, 1, 1.1), '#3b4a9a'); add('cyl', M4.TRS(x + p.tx * (j - 1) * 2.2, y + 2, z + p.tz * (j - 1) * 2.2, 0, .5, .14, .5), '#2a2f5a'); }
+          const [cx2, cy2, cz2] = edge(p, sg * (p.w + 6.5)); add('cyl', M4.TRS(cx2, cy2 + .4, cz2, 0, 3.4, .8, 3.4), '#d62a2a'); add('cyl', M4.TRS(cx2, cy2 + .82, cz2, 0, 3, .05, 3), '#f2f2f2'); solid(1.2, 2); }
       } else if (TK === 'sat') { // on the satellite's deck: comms masts with blinking beacons, thruster quads, little dishes, radiator fins
         const m = k % 4;
         if (m === 0) { add('cyl', M4.TRS(x, y + 4, z, 0, .25, 8, .25), '#c9d0db'); for (let j = 1; j < 4; j++) add('box', M4.TRS(x, y + j * 2, z, a, 1.6 - j * .3, .08, .08), '#c9d0db'); addTo(glow, 'sphere', M4.TRS(x, y + 8.2, z, 0, .45, .45, .45), '#ff2a2a'); solid(.4, 8); }
@@ -1565,7 +1708,7 @@ class World {
             if (TK === 'farm' || TK === 'falls' || TK === 'sky') for (let j = 0; j < 7; j++) { const a2 = hash2(i, j) * 6.28, rr = (.6 + hash2(j, i) * .6) * s;   // little blossoms dotted over it
               add('pebble', M4.TRS(x + Math.cos(a2) * rr, y + (1.1 + hash2(i, j + 9) * .5) * s, z + Math.sin(a2) * rr, 0, .2, .14, .2), ['#ff7fb6', '#ffe36a', '#ffffff', '#c58cff'][(i + j) % 4]); }
           } else if (r < .3) { // a little patch of flowers (or pebbles where nothing grows)
-            const [x, y, z] = edge(a, sg * (a.w + 1.8 + hash2(i, 33) * 3)), barren = TK === 'desert' || TK === 'snow' || TK === 'neon';
+            const [x, y, z] = edge(a, sg * (a.w + 1.8 + hash2(i, 33) * 3)), barren = TK === 'desert' || TK === 'snow' || TK === 'neon' || TK === 'haunt';
             for (let j = 0; j < (barren ? 6 : 11); j++) { const px = x + (hash2(i, j + 40) - .5) * 3, pz = z + (hash2(j + 40, i) - .5) * 3;
               if (barren) { const pc = hexRGB(TK === 'snow' ? '#dfe8f2' : '#b9774a'), ps = .18 + hash2(j, i + 7) * .2; Nature.blob(d, px, y + ps * .4, pz, ps * 1.2, ps * .7, ps, i * 3 + j, pc.map(v => Math.min(1, v * 1.1)), pc.map(v => v * .6), .35); }
               else { const h = .45 + hash2(i, j + 60) * .4, pc = ['#ff6fa8', '#ffd84a', '#ffffff', '#b98cff', '#ff9a3c'][(i + j) % 5];
@@ -1588,7 +1731,7 @@ class World {
             for (let k = 0; k < 8; k++) { const a2 = hash2(k, i) * 6.28, h = .5 + hash2(i, k) * .55, lean = .15 + hash2(k + 3, i) * .45;   // a clump of fine blades, splayed out
               add('blade', M4.chain(M4.T(x + Math.cos(a2) * .18, y + h * .45, z + Math.sin(a2) * .18), M4.RY(-a2), M4.RZ(lean), M4.S(.07, h, .07)), k % 3 ? c : shade(c, 1.25)); }
           }
-          if (TK === 'sat') { /* no street lamps in space */ } else if (TK === 'jungle' && plain && i % 18 === (sg > 0 ? 0 : 9) && i > 10 && i < N - 10) { // bamboo torches lining the road
+          if (TK === 'sat' || TK === 'haunt' || TK === 'picnic') { /* no street lamps in space, a graveyard or on a picnic blanket */ } else if (TK === 'jungle' && plain && i % 18 === (sg > 0 ? 0 : 9) && i > 10 && i < N - 10) { // bamboo torches lining the road
             const [x, y, z] = edge(a, sg * (a.E - .7));
             add('cyl', M4.TRS(x, y + 1.5, z, 0, .22, 3, .22), '#b59a5a'); for (let j = 0; j < 3; j++) add('cyl', M4.TRS(x, y + .6 + j * .9, z, 0, .27, .08, .27), '#6e5a32');
             add('cone', M4.TRS(x, y + 3.05, z, Math.PI, .55, .35, .55), '#4a3a2a');
@@ -1725,6 +1868,16 @@ class World {
     };
     T.dbs.forEach(db => {
       const a = S[db.i0], b = S[db.i1], m = S[(db.i0 + db.i1) >> 1], len = db.s1 - db.s0;
+      if (db.ghost) { // a phantom bridge over a bottomless chasm: iron graveyard gates at each end with ghost-fire lanterns
+        for (const q of [a, b]) for (const sg of [-1, 1]) { const [x, , z] = edge(q, sg * (q.E + 1.4)), y = db.y;
+          add('box', M4.TRS(x, y + 3, z, q.ang, 1.6, 6, 1.6), '#4a4652'); add('box', M4.TRS(x, y + 6.2, z, q.ang, 2.2, .5, 2.2), '#3a3742');
+          add('sphere', M4.TRS(x, y + 7.1, z, 0, 1.2, 1.2, 1.2), '#5d5a64');   // a stone orb on top
+          addTo(glow, 'cone', M4.TRS(x, y + 8.2, z, 0, .7, 1.6, .7), '#7fffd4'); addTo(glow, 'cone', M4.TRS(x, y + 8.1, z, 1, .4, 1, .4), '#e8fff8');
+          for (let j = 1; j < 5; j++) { const [ix, , iz] = edge(q, sg * (q.E + 1.4 - j * .55)); add('box', M4.TRS(ix, y + 4.2 + Math.sin(j / 5 * Math.PI) * .8, iz, q.ang, .1, 2.4, .1), '#1b1a20'); }   // a bit of iron gate swung open
+          this.addStatic(x, z, 1.2, y - 2, y + 8); }
+        trench(db, 70, db.y - 600, '#2a2630', '#1f1b24');   // no bottom you'd ever reach
+        return;
+      }
       if (db.clp) { // a crumbling stone bridge over a deep gorge: carved gateposts at each end, a river far below
         for (const q of [a, b]) {
           for (const sg of [-1, 1]) { const [x, , z] = edge(q, sg * (q.E + 1.6)), y = db.y;
@@ -1752,7 +1905,7 @@ class World {
     {
       this.stands = [];
       const ok = q => q && !q.gap && !q.pipe && q.spin < 0 && q.roller < 0 && q.db < 0 && !q.bouncy && !q.tunnel;
-      const want = this.track.theme.key === 'sat' ? [] : [14, Math.floor(N * .42), Math.floor(N * .74)];
+      const want = ['sat', 'haunt', 'picnic'].includes(this.track.theme.key) ? [] : [14, Math.floor(N * .42), Math.floor(N * .74)];
       want.forEach((i0, k) => {
         for (let d = 0; d < 60; d++) for (const i of [i0 + d, i0 - d]) {
           if (i < 6 || i > N - 12 || this.stands.length > k) continue;
@@ -2360,6 +2513,40 @@ class World {
       addTo(glow, 'sphere', M4.TRS(ex, 260, ez, 0, 150, 150, 150), '#2f6fd8');
       for (let k = 0; k < 6; k++) addTo(glow, 'sphere', M4.TRS(ex + Math.cos(k * 1.3) * 40, 260 + Math.sin(k * 2.1) * 45, ez + Math.sin(k * 1.3) * 40 - 10, k, 70 + k * 6, 45, 60), k % 2 ? '#3f9a4a' : '#eef4fa');
     }
+    // ---- the haunted mansion on its own hill, looming over the start
+    if (TK === 'haunt') {
+      const p = S[Math.min(N - 1, 14)], cxm = T.w * CELL / 2, czm = T.h * CELL / 2, sg = Math.sign((p.x - cxm) * p.tz - (p.z - czm) * p.tx) || 1;
+      const mx = p.x + p.tz * sg * 105, mz = p.z - p.tx * sg * 105, my = p.y + 14, ya = Math.atan2(p.x - mx, p.z - mz);
+      Nature.island(d, mx, my, mz, 62, 777, Object.assign({}, { grass: th.grass, dirt: th.dirt, rock: ['#3a3440', '#2e2a34', '#45404c', '#332e38'] }, { depth: 1.6 }));
+      const M = M4.chain(M4.T(mx, my, mz), M4.RY(ya)), W1 = '#3b3545', W2 = '#2f2a38', RF = '#1f1b26', WIN = ['#ffcf6a', '#ffb84a', '#b46bff'];
+      const box = (x, y, z, sx, sy, sz, c) => add('box', M4.mul(M, M4.TRS(x, y, z, 0, sx, sy, sz)), c);
+      box(0, 11, 0, 36, 22, 22, W1); add('wedge', M4.mul(M, M4.TRS(0, 26, 0, 0, 38, 8, 24)), RF);
+      for (const s2 of [-1, 1]) { box(s2 * 26, 8, -2, 16, 16, 18, W2); add('wedge', M4.mul(M, M4.TRS(s2 * 26, 19.5, -2, 0, 17, 7, 19)), RF);
+        add('cyl', M4.mul(M, M4.TRS(s2 * 34, 14, 7, 0, 9, 28, 9)), W1); add('cone', M4.mul(M, M4.TRS(s2 * 34, 33, 7, 0, 11, 12, 11)), RF);
+        add('box', M4.mul(M, M4.TRS(s2 * 12, 30, -4, 0, 2.4, 10, 2.4)), '#2a2530');   // chimneys
+        for (let f2 = 0; f2 < 2; f2++) for (let w = 0; w < 3; w++) { const lit = hash2(f2 + s2 * 3, w) < .5; addTo(lit ? glow : d, 'box', M4.mul(M, M4.TRS(s2 * (21 + w * 5), 5 + f2 * 6.5, 7.02, 0, 2.2, 3.4, .1)), lit ? WIN[(w + f2) % 3] : '#141118'); }
+        for (let f2 = 0; f2 < 3; f2++) addTo(glow, 'box', M4.mul(M, M4.TRS(s2 * 34, 8 + f2 * 7, 11.55, 0, 2, 3, .1)), WIN[(f2 + 1) % 3]); }
+      for (let f2 = 0; f2 < 3; f2++) for (let w = 0; w < 6; w++) { const lit = hash2(f2, w + 9) < .55; addTo(lit ? glow : d, 'box', M4.mul(M, M4.TRS(-12.5 + w * 5, 5 + f2 * 6.5, 11.02, 0, 2.2, 3.6, .1)), lit ? WIN[(w + f2) % 3] : '#141118'); }
+      box(0, 30, 2, 9, 16, 9, W2); add('cone', M4.mul(M, M4.TRS(0, 44, 2, 0, 10, 14, 10)), RF);   // the central tower, a round window glowing purple
+      addTo(glow, 'cyl', M4.mul(M, M4.chain(M4.T(0, 31, 6.55), M4.RX(Math.PI / 2), M4.S(4.4, .1, 4.4))), '#b46bff');
+      for (const s2 of [-1, 1]) add('cyl', M4.mul(M, M4.TRS(s2 * 4, 4, 13.5, 0, 1.2, 8, 1.2), ), '#4a4652');   // porch columns
+      box(0, 8.4, 13.5, 11, .8, 5, RF); addTo(glow, 'box', M4.mul(M, M4.TRS(0, 2.6, 11.05, 0, 3.6, 5.2, .1)), '#ff9a3a');
+    }
+    // ---- the picnic: the barbecue under the grill (kettle, lid up beside the road), and a few giant things right by the road
+    if (TK === 'picnic') {
+      if (T.grill) { const a = S[T.grill.i0], b = S[T.grill.i1], m = S[(T.grill.i0 + T.grill.i1) >> 1], len = T.grill.s1 - T.grill.s0;
+        for (let i = T.grill.i0; i <= T.grill.i1; i++) { const q = S[i]; for (const sg of [-1, 1]) { const [x, y, z] = edge(q, sg * (q.E + .4)); add('box', M4.TRS(x, y + .45, z, q.ang, .8, 1.4, 1.6), '#a82a22'); add('box', M4.TRS(x, y + 1.18, z, q.ang, 1, .12, 1.6), '#1b1a1e'); } }
+        add('cone', M4.chain(M4.T(m.x, m.y - 6.5, m.z), M4.RY(m.ang), M4.RX(Math.PI), M4.S(m.E * 2.7, 12.5, len * 1.15)), '#a82a22');   // the kettle under the grill
+        for (let k = 0; k < 3; k++) { const an = k * 2.1 + .5; add('box', M4.chain(M4.T(m.x + Math.cos(an) * m.E * .9, m.y - 16, m.z + Math.sin(an) * len * .4), M4.RZ(Math.cos(an) * .25), M4.S(1, 22, 1)), '#2a2a2e'); }   // its legs
+        const sg = 1, [lx, ly, lz] = edge(m, sg * (m.E + 5));
+        add('sphere', M4.chain(M4.T(lx, ly + m.E * 1.1, lz), M4.RY(m.ang), M4.S(3, m.E * 2.5, len * .95)), '#a82a22');   // the lid, propped open beside the road
+        add('cyl', M4.chain(M4.T(lx + m.tz * sg * 1.6, ly + m.E * 1.6, lz - m.tx * sg * 1.6), M4.RY(m.ang), M4.RZ(Math.PI / 2), M4.S(1.4, 1.2, 1.4)), '#1b1a1e');
+        this.addStatic(lx, lz, 3, ly - 2, ly + m.E * 2.4); }
+      const spots = [[.02, -1, 4], [.2, 1, 1], [.33, -1, 2], [.6, 1, 3], [.74, -1, 5], [.93, 1, 6]];
+      for (const [f2, sg, kind] of spots) { const p = S[Math.max(0, Math.min(N - 1, Math.round(f2 * (N - 1))))]; if (p.gap || p.db >= 0) continue;
+        const [x, y, z] = edge(p, sg * (p.E + 24)); Nature.island(d, x, y - .5, z, 26, 900 + kind, { grass: th.grass, dirt: th.dirt, rock: ['#8a7866', '#76695c', '#9a8672', '#655a50'], depth: 1 });
+        this.picnicThing(add, addTo, glow, kind, x, y - .5, z, 11, p.ang); this.addStatic(x, z, 12, y - 3, y + 30); }
+    }
     // ---- lava rivers crossing the road: a glowing channel either side (pouring off the island edge), the surge itself is drawn live
     this.flows = (T.flows || []).map(fl => {
       const p = S[fl.i], sg = fl.side;
@@ -2398,6 +2585,7 @@ class World {
       let rel, F, H;
       if (bm.kind === 'meteor') { const a = hash2(bm.i, 3) * 6.28; rel = [q0.x + Math.cos(a) * 110, q0.y + 190, q0.z + Math.sin(a) * 110]; F = 2.4; H = 6; }
       else if (bm.kind === 'ship' && T.ship) { rel = [T.ship.x, (T.sea ?? q0.y - 5) + 7, T.ship.z]; F = 1.8; H = 16; }
+      else if (bm.kind === 'bolt') { rel = [q0.x, q0.y + 150, q0.z]; F = 1.7; H = 0; }   // lightning: no shell, just a charge building on the road and then the strike
       else if (T.volcano) { const V = T.volcano; rel = [V.x, V.y + 4, V.z]; F = 3.2; H = 55; }
       else continue;
       this.cats.push({ vent: 1, kind: bm.kind, rel, tg, per: bm.per, ph: bm.ph, F, H });
@@ -2482,7 +2670,7 @@ class World {
     {
       for (let i = 4; i < Math.min(N - 1, 44); i += 2) for (const sg2 of [-1, 1]) {
         const q = S[i], [x, y, z] = edge(q, sg2 * (q.E - .15));
-        addTo(glow, 'cone', M4.chain(M4.T(x, y + 2.3, z), M4.RY(q.ang + Math.PI / 2), M4.RX(Math.PI), M4.S(.9, 1.1, .12)), ['#ff4d5e', '#ffd23a', '#2f8cff', '#3ddc84'][(i / 2 + (sg2 > 0 ? 1 : 0)) % 4]);
+        addTo(glow, 'cone', M4.chain(M4.T(x, y + 2.3, z), M4.RY(q.ang + Math.PI / 2), M4.RX(Math.PI), M4.S(.9, 1.1, .12)), (TK === 'haunt' ? ['#7fffd4', '#b46bff', '#ff8a1f', '#5a5470'] : ['#ff4d5e', '#ffd23a', '#2f8cff', '#3ddc84'])[(i / 2 + (sg2 > 0 ? 1 : 0)) % 4]);
         if (i % 8 === 4) add('cyl', M4.TRS(x, y + 1.4, z, 0, .14, 2.8, .14), '#9aa3b2');
       }
     }
@@ -2510,7 +2698,7 @@ class World {
     const cx = T.w * CELL / 2, cz = T.h * CELL / 2, R = Math.max(T.w, T.h) * CELL * .75;
     const nearRail = (x, z, r) => T.rail && T.rail.P.some(q => Math.hypot(q[0] - x, q[2] - z) < r);
     const ROCK = ['#6e6156', '#7b5a3c', '#5c544e', '#8a7a6a'];
-    const IOPT = { grass: th.grass, dirt: th.dirt, rock: TK === 'desert' ? ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'] : TK === 'moon' ? ['#8a8a90', '#7a7a80', '#9a9aa0', '#6a6a70'] : TK === 'city' ? ['#5a5e66', '#4a4d54', '#656971', '#3f4248'] : TK === 'beach' ? ['#b89a6a', '#a8885a', '#c8aa7a', '#987850'] : TK === 'volcano' ? ['#3a302c', '#2c2522', '#453a35', '#332a27'] : TK === 'neon' ? ['#3a3550', '#2c2840', '#4a4466', '#35304a'] : TK === 'snow' || TK === 'alpine' ? ['#7d8490', '#959ca8', '#6b717c', '#a7adb8'] : ['#8a7866', '#76695c', '#9a8672', '#655a50', '#83705c'], snow: TK === 'snow' };
+    const IOPT = { grass: th.grass, dirt: th.dirt, rock: TK === 'desert' ? ['#b95a32', '#c96e3e', '#a24a28', '#d58a55'] : TK === 'moon' ? ['#8a8a90', '#7a7a80', '#9a9aa0', '#6a6a70'] : TK === 'city' ? ['#5a5e66', '#4a4d54', '#656971', '#3f4248'] : TK === 'beach' ? ['#b89a6a', '#a8885a', '#c8aa7a', '#987850'] : TK === 'volcano' ? ['#3a302c', '#2c2522', '#453a35', '#332a27'] : TK === 'neon' ? ['#3a3550', '#2c2840', '#4a4466', '#35304a'] : TK === 'haunt' ? ['#3a3440', '#2e2a34', '#45404c', '#332e38'] : TK === 'snow' || TK === 'alpine' ? ['#7d8490', '#959ca8', '#6b717c', '#a7adb8'] : ['#8a7866', '#76695c', '#9a8672', '#655a50', '#83705c'], snow: TK === 'snow' };
     if (T.spire) { // the colossal rock spire the road corkscrews down, with a crown of trees on top
       const [sx, sz] = T.spire, top = S[0].y + 34, R0 = 58;
       Nature.island(d, sx, top, sz, R0, 77, Object.assign({}, IOPT, { depth: 5.2, K: 56 }));
@@ -2581,6 +2769,22 @@ class World {
           add('box', M4.TRS(bx, y + bh / 2, bz, ya, bw, bh, bw), ['#2a2f3a', '#323848', '#3a3a44', '#28303c'][k % 4]);
           for (let f = 1; f < bh / 3.2 - 1; f++) if (H(i * 7 + k, f) < .7) addTo(glow, 'box', M4.TRS(bx, y + f * 3.2, bz, ya, bw * 1.01, .9, bw * 1.01), ['#ffe2a0', '#cfe8ff', '#ffd890'][(f + k) % 3]);
           addTo(glow, 'sphere', M4.TRS(bx, y + bh + .6, bz, 0, .6, .6, .6), '#ff2a2a'); }
+        return;
+      }
+      if (TK === 'haunt') { // a dark island: dead trees, a few headstones, now and then a crypt or a ruined chapel with a lit window
+        Nature.island(d, x, y, z, sz, i + 1, Object.assign({}, IOPT, { depth: 1.5 }));
+        for (let k = 0; k < 4; k++) { const a = H(i, k + 50) * 6.28, r = sz * Math.sqrt(H(i, k + 51)) * .7; tree(d, x + Math.cos(a) * r, y, z + Math.sin(a) * r, sz * .06, 'dead', i * 7 + k); }
+        for (let k = 0; k < 6; k++) { const a = H(i, k + 80) * 6.28, r = sz * Math.sqrt(H(i, k + 81)) * .6, hs = sz * .03; add('box', M4.TRS(x + Math.cos(a) * r, y + hs, z + Math.sin(a) * r, a, hs * .4, hs * 2, hs * 1.3), '#6b6872'); }
+        if (i % 3 === 0) { const u = sz * .04, ya = H(i, 9) * 6.28, M = M4.chain(M4.T(x, y, z), M4.RY(ya));
+          add('box', M4.mul(M, M4.TRS(0, u * 4, 0, 0, u * 8, u * 8, u * 12)), '#4a4652'); add('wedge', M4.mul(M, M4.TRS(0, u * 10, 0, 0, u * 9, u * 4, u * 13)), '#2a2630');
+          add('box', M4.mul(M, M4.TRS(0, u * 11, u * 7, 0, u * 3, u * 14, u * 3)), '#4a4652'); add('cone', M4.mul(M, M4.TRS(0, u * 20, u * 7, 0, u * 3.6, u * 6, u * 3.6)), '#2a2630');
+          addTo(glow, 'box', M4.mul(M, M4.TRS(0, u * 5, u * 6.02, 0, u * 2, u * 3.4, .1)), '#ffcf6a'); addTo(glow, 'cyl', M4.mul(M, M4.chain(M4.T(0, u * 13, u * 8.52), M4.RX(Math.PI / 2), M4.S(u * 1.6, .1, u * 1.6))), '#b46bff'); }
+        return;
+      }
+      if (TK === 'picnic') { // grassy islands with giant picnic things on them: cups, cakes, apples, a sandwich, a watermelon slice
+        Nature.island(d, x, y, z, sz, i + 1, Object.assign({}, IOPT, { depth: 1.2 }));
+        for (let k = 0; k < 4; k++) { const a = H(i, k + 50) * 6.28, r = sz * (.55 + H(i, k + 51) * .3); tree(d, x + Math.cos(a) * r, y, z + Math.sin(a) * r, sz * .05, 'blade', i * 7 + k); }
+        this.picnicThing(add, addTo, glow, i % 7, x, y, z, sz * .42, H(i, 9) * 6.28);
         return;
       }
       if (TK === 'moon') { // a grey crater-pocked island, some with a launch pad and a rocket
@@ -2675,7 +2879,7 @@ class World {
     }
     for (let i = 0; i < (TK === 'sat' ? 0 : 70); i++) {
       const x = cx + (hash2(i, 11) - .5) * R * 3.2, z = cz + (hash2(i, 12) - .5) * R * 3.2, y = T.minY - 45 + hash2(i, 13) * 30, s = 12 + hash2(i, 14) * 22;
-      for (let k = 0; k < 3; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1) * s * .7, y + (k === 1 ? s * .15 : 0), z + hash2(i, k) * 6, 0, s * 1.3, s * .45, s), '#ffffff');
+      for (let k = 0; k < 3; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1) * s * .7, y + (k === 1 ? s * .15 : 0), z + hash2(i, k) * 6, 0, s * 1.3, s * .45, s), TK === 'haunt' ? '#3a3448' : '#ffffff');
     }
     // ---- waterfalls pouring off the islands (lots on the lush tracks, none on the neon one)
     {
@@ -2693,7 +2897,7 @@ class World {
     if (typeof Ads !== 'undefined' && TK !== 'neon') {
       const okB = i => { const q = S[i]; return q && !q.gap && !q.pipe && !q.pin && q.train < 0 && q.db < 0 && q.spin < 0 && q.roller < 0 && !q.tunnel && !q.bouncy && !q.updraft && !q.ledge && Math.abs(q.bank) < .15; };
       let last = -999, k = 0;
-      for (let i = 40; i < N - 40 && this.adBoards.length < 14 && TK !== 'sat'; i += 3) {
+      for (let i = 40; i < N - 40 && this.adBoards.length < 14 && TK !== 'sat' && TK !== 'haunt' && TK !== 'picnic'; i += 3) {
         const p = S[i]; if (i - last < 34 || !okB(i - 4) || !okB(i) || !okB(i + 4) || T.noBuildS(p.s)) continue;
         const sg = (k % 2 ? 1 : -1) * (hash2(i, 61) < .5 ? 1 : -1), [x, y, z] = edge(p, sg * (p.E + 7.5));
         if (nearRail(x, z, 6)) continue;
@@ -2812,7 +3016,7 @@ class World {
     for (let i = 0; i < (TK === 'moon' || TK === 'sat' ? 0 : 40); i++) { // puffy clouds at track height (none on the Moon), drifting between the islands
       const x = cx + (hash2(i, 61) - .5) * R * 2.6, z = cz + (hash2(i, 62) - .5) * R * 2.6, y = T.midY - 10 + hash2(i, 63) * 60, s2 = 8 + hash2(i, 64) * 14;
       const inf = T.info(x, z); if ((inf && inf.al < inf.p.E + 30) || nearRail(x, z, 30)) continue;
-      for (let k = 0; k < 4; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1.5) * s2 * .6, y + (k % 2 ? s2 * .18 : 0), z + hash2(i, k + 3) * 5, 0, s2 * (1.1 + hash2(i, k) * .4), s2 * .55, s2 * .9), '#ffffff');
+      for (let k = 0; k < 4; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1.5) * s2 * .6, y + (k % 2 ? s2 * .18 : 0), z + hash2(i, k + 3) * 5, 0, s2 * (1.1 + hash2(i, k) * .4), s2 * .55, s2 * .9), TK === 'haunt' ? '#4a4458' : '#ffffff');
     }
     this.meshes.decor = GL.upload(d);
     this.meshes.wat = GL.upload(wat); this.meshes.sea = GL.upload(sea);
@@ -3088,6 +3292,22 @@ class World {
     }
     for (let k = 0; k < (this.cats || []).length; k++) { // catapults: the arm, the boulder in flight, and where it'll land
       const c = this.cats[k], sh = this.catShot(k, t), u = sh.u, per = sh.per;
+      if (c.kind === 'bolt') { // lightning: the spot crackles purple as the charge builds, then the strike, then a smoking scorch
+        const tg = sh.tg;
+        if (u < sh.F) { const f = u / sh.F, pulse = .5 + .5 * Math.sin(t * (10 + f * 30)), rr = 4.3 * (1.25 - f * .25);
+          for (let j = 0; j < 12; j++) { const an = j / 12 * Math.PI * 2 + t * 2; GL.draw('box', M4.chain(M4.T(tg[0] + Math.cos(an) * rr, tg[1] + .12, tg[2] + Math.sin(an) * rr), M4.RY(-an), M4.S(.3, .08, 2)), '#c58aff', .9, .6 + pulse * .4, 0, false); }
+          GL.draw('cyl', M4.TRS(tg[0], tg[1] + .08, tg[2], 0, rr * 2, .04, rr * 2), '#a06bff', .18 + pulse * .2 * f, .6, 0, false);
+          if (f > .4) for (let j = 0; j < 3; j++) { const an = hash2(k, j + (t * 12 | 0)) * 6.28, l2 = 1 + hash2(j, k + (t * 12 | 0)) * 2.5; GL.draw('box', M4.chain(M4.T(tg[0] + Math.cos(an) * l2, tg[1] + .2, tg[2] + Math.sin(an) * l2), M4.RY(an), M4.S(.06, .06, 1.6)), '#e8dcff', 1, 1, 0, false); }
+          GL.puff(tg[0], tg[1] + 70, tg[2], 30 + 30 * f, 18, '#8a6aff', .25 * f, 1, 0, k);
+        } else if (u < sh.F + .5) { const v = (u - sh.F) / .5; let prev = [tg[0], tg[1] + 130, tg[2]];
+          for (let j = 1; j <= 10; j++) { const f = j / 10, P = j === 10 ? [tg[0], tg[1] + .3, tg[2]] : [tg[0] + (hash2(k * 7 + sh.n, j) - .5) * 14 * (1 - f * .6), tg[1] + 130 * (1 - f), tg[2] + (hash2(j, k * 7 + sh.n) - .5) * 14 * (1 - f * .6)];
+            const d = v3.sub(P, prev), l = v3.len(d), mid = v3.mul(v3.add(P, prev), .5), R = M4.chain(M4.T(...mid), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))));
+            GL.draw('box', M4.mul(R, M4.S(.4, .4, l)), '#ffffff', 1 - v * .6, 1, 0, false); GL.draw('box', M4.mul(R, M4.S(1.6, 1.6, l)), '#b48aff', .5 * (1 - v), 1, 0, false); prev = P; }
+          GL.draw('cyl', M4.TRS(tg[0], tg[1] + .1, tg[2], 0, 10 * (1 - v * .5), .05, 10 * (1 - v * .5)), '#efe6ff', .7 * (1 - v), 1, 0, false);
+        } else if (u < sh.F + 3) { const v = (u - sh.F - .5) / 2.5; GL.draw('cyl', M4.TRS(tg[0], tg[1] + .06, tg[2], 0, 5, .04, 5), '#15121c', .7 * (1 - v), 0, 0, false);
+          if (Math.random() < .3) G.particles.push({ x: tg[0] + (Math.random() - .5) * 3, y: tg[1] + .3, z: tg[2] + (Math.random() - .5) * 3, vx: 0, vy: 1.2, vz: 0, life: 1, max: 1, col: '#4a4458', s: .6, g: -.4, grow: 2, a: .5 }); }
+        continue;
+      }
       if (c.vent) { // a lava bomb from the crater, and the scorch where it'll hit
         const tg = sh.tg;
         if (u < sh.F) { const f = u / sh.F, x = c.rel[0] + (tg[0] - c.rel[0]) * f, z = c.rel[2] + (tg[2] - c.rel[2]) * f, y = c.rel[1] + (tg[1] + 1.2 - c.rel[1]) * f + 4 * c.H * f * (1 - f);
@@ -3238,6 +3458,21 @@ class World {
     const T = this.track;
     for (const w of this.water) GL.draw('box', M4.TRS(w.x, w.y, w.z, w.ang, w.w, .4, w.l), '#2a7aa6', .9, 0, GL.MAT.WATER, false);
     T.dbs.forEach((db, k) => { // two wooden leaves hinged at the ends, lifted on chains
+      if (db.ghost) { // phantom planks: solid and glowing, then flickering (warning), fading out of this world, and back
+        const SL = (db.s1 - db.s0) / db.n;
+        for (let j = 0; j < db.n; j++) {
+          const q = T.slab(k, j, t), p = T.sampleAt(db.s0 + SL * (j + .5)), W = p.E * 2;
+          let al = 1; if (q.st === 1) al = (t * 14 + j) % 2 < 1 ? 1 : .25; else if (q.st === 2) al = 1 - q.v; else if (q.st === 3) continue; else if (q.st === 4) al = q.v;
+          const H = M4.chain(M4.T(p.x, db.y, p.z), M4.RY(p.ang)), sh = .55 + .1 * Math.sin(t * 3 + j);
+          for (let c = 0; c < 5; c++) GL.draw('box', M4.mul(H, M4.TRS(0, -.15, (c - 2) * SL / 5, (c % 2 ? .01 : -.01), W, .3, SL / 5 - .18)), c % 2 ? '#3f9a8c' : '#357f76', al * .62, sh * .45 * al, 0, false);
+          for (const ex of [-.3, .3]) GL.draw('box', M4.mul(H, M4.TRS(ex * W, .02, 0, 0, .12, .04, SL)), '#bffff0', al * .7, 1, 0, false);   // glowing seams
+          for (const sg of [-1, 1]) { GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .15), .6, 0, 0, .14, 1.2, .14)), '#bffff0', al * .9, 1, 0, false); GL.draw('box', M4.mul(H, M4.TRS(sg * (W / 2 - .15), 1.2, 0, 0, .1, .1, SL)), '#bffff0', al * .8, 1, 0, false); }
+          if (q.st === 0) GL.puff(p.x + p.tz * Math.sin(t + j * 2) * W * .4, db.y - 1.5, p.z - p.tx * Math.sin(t + j * 2) * W * .4, 4, 2.4, '#7fffd4', .18, 1, 0, j);   // a ghostly glow underneath
+        }
+        if ((T.clpRisk(k, t) || T.clpRisk(k, t + 1.8)) && (t * 4 | 0) % 2) for (const q of [T.S[db.i0], T.S[db.i1]]) for (const sg of [-1, 1]) { const lat = sg * (q.E + 1.4);   // the gate lanterns flare red: it's about to fade
+          GL.draw('sphere', M4.TRS(q.x + q.tz * lat, db.y + 8.4, q.z - q.tx * lat, 0, 1.3, 1.3, 1.3), '#ff3b6a', 1, 1, 0, false); }
+        return;
+      }
       if (db.clp) { // the stone slabs: shake, crack, drop away tumbling, then grind back up
         const SL = (db.s1 - db.s0) / db.n;
         if ((T.clpRisk(k, t) || T.clpRisk(k, t + 1.8)) && (t * 4 | 0) % 2) for (const q of [T.S[db.i0], T.S[db.i1]]) for (const sg of [-1, 1]) {   // the gateposts' eyes flash red: it's going to go
@@ -3276,6 +3511,13 @@ class World {
     for (let k = 0; k < T.boulders.length; k++) {
       const b = this.boulderAt(k, t); if (!b) continue;
       const R = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(b.roll));
+      if (b.hay && this.track.theme.key === 'picnic') { // giant fruit rolling down the hill: an orange, a watermelon or a tomato
+        const kind = k % 3, H = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(-b.roll));
+        if (kind === 0) { GL.draw('sphere', M4.mul(H, M4.S(b.r * 2, b.r * 2, b.r * 2)), '#ff8a1f', 1, .05, 4); GL.draw('sphere', M4.mul(H, M4.TRS(0, b.r * .98, 0, 0, .5, .2, .5)), '#3e7a2a', 1, 0, 0); }
+        else if (kind === 1) { GL.draw('sphere', M4.mul(H, M4.S(b.r * 2.2, b.r * 2.1, b.r * 2.6)), '#2f8a3a', 1, .03, 4); for (let j = 0; j < 8; j++) GL.draw('sphere', M4.mul(H, M4.chain(M4.RZ(j * Math.PI / 8), M4.S(b.r * 2.22, b.r * .25, b.r * 2.62))), '#1d5a26', 1, 0, 0); }
+        else { GL.draw('sphere', M4.mul(H, M4.S(b.r * 2, b.r * 1.8, b.r * 2)), '#e8302a', 1, .08, 4); for (let j = 0; j < 5; j++) GL.draw('box', M4.mul(H, M4.chain(M4.T(0, b.r * .9, 0), M4.RY(j * 1.26), M4.T(.5, 0, 0), M4.S(1.2, .1, .3))), '#3e9a32', 1, 0, 0); }
+        continue;
+      }
       if (b.hay) { // a round hay bale, rolling end over end... well, rolling like a wheel, with its twine bands
         const H = M4.chain(M4.T(b.x, b.y, b.z), M4.RY(b.ang), M4.RX(-b.roll), M4.RZ(Math.PI / 2));
         GL.draw('cyl', M4.mul(H, M4.S(b.r * 2, 2.6, b.r * 2)), '#dcb24a', 1, 0, 0);
@@ -3306,11 +3548,24 @@ class World {
         for (let b = 0; b < 7; b++) {
           const row = Math.ceil(b / 2), side = b % 2 ? 1 : -1, ox = -row * 3.2, oz = b ? side * row * 2.6 : 0;
           const c = Math.cos(-head), sn = Math.sin(-head), x = fx0 + ox * Math.sin(head) + oz * Math.cos(head), z = fz0 + ox * Math.cos(head) - oz * Math.sin(head);
-          const flap = Math.sin(t * 9 + b * 1.3 + f) * .55, M = M4.chain(M4.T(x, fy + Math.sin(t * 2 + b) * .6, z), M4.RY(head));
-          GL.draw('box', M4.mul(M, M4.TRS(0, 0, 0, 0, .35, .3, 1.1)), '#2a2d33', 1, 0, 0, false);
-          for (const sg of [-1, 1]) GL.draw('box', M4.mul(M, M4.chain(M4.RZ(sg * flap), M4.T(sg * 1, 0, 0), M4.S(2, .08, .6))), '#3a3f4a', 1, 0, 0, false);
+          const bat = this.track.theme.key === 'haunt', flap = Math.sin(t * (bat ? 22 : 9) + b * 1.3 + f) * (bat ? .9 : .55), M = M4.chain(M4.T(x, fy + Math.sin(t * (bat ? 5 : 2) + b) * (bat ? 2 : .6), z), M4.RY(head + (bat ? Math.sin(t * 3 + b) * .4 : 0)));
+          GL.draw('box', M4.mul(M, M4.TRS(0, 0, 0, 0, .35, .3, 1.1)), bat ? '#120f16' : '#2a2d33', 1, 0, 0, false);
+          for (const sg of [-1, 1]) GL.draw(bat ? 'wedge' : 'box', M4.mul(M, M4.chain(M4.RZ(sg * flap), M4.T(sg * 1, 0, 0), M4.S(2, .08, bat ? 1 : .6))), bat ? '#1a1620' : '#3a3f4a', 1, 0, 0, false);
         }
       }
+    }
+    if (this.track.theme.key === 'haunt') { // will-o'-the-wisps drifting beside the road
+      const S2 = this.track.S, N2 = S2.length;
+      for (let k = 0; k < 16; k++) { const p = S2[Math.floor((k + .5) / 16 * (N2 - 1))], sg = k % 2 ? 1 : -1, lat = sg * (p.E + 4 + Math.sin(t * .7 + k) * 3);
+        const x = p.x + p.tz * lat + Math.sin(t * .5 + k * 2) * 3, z = p.z - p.tx * lat + Math.cos(t * .6 + k) * 3, y = p.y + 2.5 + Math.sin(t * 1.3 + k) * 1.2, c = k % 3 ? '#7fffd4' : '#c58aff';
+        GL.puff(x, y, z, 1.3, 1.3, c, .8, 1, 0, k); GL.puff(x, y, z, 4.5, 4.5, c, .16, 1, 0, k + 20); }
+    }
+    if (this.track.grill) { // the barbecue: a zone's bars glow as it heats up, then flames roar up between them
+      const T2 = this.track, g = T2.grill;
+      for (let i = g.i0; i <= g.i1; i++) { const q = T2.S[i], h = T2.grillHeat(T2.grillZone(q.s), t); if (h === 0) continue;
+        GL.draw('box', M4.TRS(q.x, q.y + .05, q.z, q.ang, q.E * 2 - 1.2, .05, 1.4), h < 0 ? '#ff5a12' : '#ffb02a', h < 0 ? -h * .7 : .8, 1, 0, false);
+        if (h === 1 && i % 2 === 0) for (let j = -3; j <= 3; j++) { const lat = j / 3 * (q.E - 1.6), f = (t * 2.2 + j * .37 + i * .21) % 1;
+          GL.puff(q.x + q.tz * lat, q.y + .5 + f * 2.8, q.z - q.tx * lat, 1.3 + f * 1.2, 1.9 + f * 1.6, f < .35 ? '#ffd27a' : '#ff6a1f', .85 * (1 - f * .6), 2, f * 3, i * 7 + j); } }
     }
     if (m.glass.count && !noRoof) GL.draw(m.glass, I, [1, 1, 1], .42, .25, GL.MAT.GLOSS, false);
     if (this.earth) { // space: Earth's thin blue atmosphere, a nebula across the sky, the sun blazing
@@ -3390,13 +3645,14 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       for (let i = 0; i < 14; i++) D('box', M4.chain(m, M4.RY(i / 14 * Math.PI * 2), M4.T(2.7, 0, 0), M4.RY(.6), M4.S(.7, .22, .45)), '#eef2f6', 0, 1, 4);
       break;
     }
-    case 'spikes': {
-      const h = Haz.spikeH(p, t);
-      plate(p.lw, p.ld);
+    case 'spikes': { // a steel grate; spears punch up through the holes
+      const h = Haz.spikeH(p, t), warn = Haz.spikeWarn(p, t);
+      plate(p.lw, p.ld, '#24282f');
       stripes(D, L, p.lw, hd - .1, .3, .14, 10); stripes(D, L, p.lw, -hd + .1, .3, .14, 10);
-      for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++)
-        D('cone', L(i * (p.lw - 1.4) / 6, h * .8, j * (p.ld - 1.4) / 4, .8, h * 1.6 + .02, .8), h > .5 ? '#e6ebf2' : '#8a93a3', h > .5 ? .1 : 0, 1, 4);
-      if (Haz.spikeWarn(p, t) && (now * 8 | 0) % 2) for (const sx of [-1, 1]) for (const sz of [-1, 1]) D('sphere', L(sx * (hw - .3), .35, sz * (hd - .3), .5, .5, .5), PAL.red, 1, 1, 0);   // they're coming up
+      for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) { const x = i * (p.lw - 1.4) / 6, z = j * (p.ld - 1.4) / 4;
+        D('cyl', L(x, .26, z, .9, .04, .9), '#0b0c0f');
+        if (h > 0) { D('cone', L(x, .25 + h * .9, z, .55, h * 1.8, .55), h > .5 ? '#e6ebf2' : '#8a93a3', h > .5 ? .08 : 0, 1, GL.MAT.GLOSS); D('cyl', L(x, .3 + h * .2, z, .7, h * .4 + .02, .7), '#3a3f4a', 0, 1, 4); } }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) D('sphere', L(sx * (hw - .3), .35, sz * (hd - .3), .5, .5, .5), warn && (now * 8 | 0) % 2 ? PAL.red : '#4a1412', warn && (now * 8 | 0) % 2 ? 1 : 0, 1, 0);
       break;
     }
     case 'crusher': {
@@ -3533,19 +3789,20 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       }
       break;
     }
-    case 'tnt': {
-      if (p.exploded) { D('cyl', L(0, .05, 0, 6, .1, 6), '#1a1512'); break; }
-      D('box', L(0, .15, 0, 6, .3, 6), '#7a5232'); D('box', L(0, .35, 0, 5.6, .1, 5.6), '#8e6440');
-      for (const s of [-1, 1]) D('box', L(s * 2.95, .5, 0, .12, .6, 6), '#5c3c22');
-      for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
-        const c = i === 0 && j === 0, h = c ? 3.4 : 2.2, y = h / 2;
-        D('cyl', L(i * 1.35, y + .3, j * 1.35, 1.9, h, 1.9), '#d6262e', 0, 1, 4);
-        D('cyl', L(i * 1.35, y + .3 + h / 2 + .03, j * 1.35, 1.5, .06, 1.5), '#f2e6c8');
-        D('cyl', L(i * 1.35, y + h * .3, j * 1.35, 1.95, .18, 1.95), '#1b1b1b');
-        D('cyl', L(i * 1.35, y - h * .3, j * 1.35, 1.95, .18, 1.95), '#1b1b1b');
-      }
-      D('cyl', L(0, 3.8, 0, .15, .9, .15), '#c9b07a');
-      D('sphere', L(0, 4.3, 0, .35, .35, .35), PAL.hot, (now * 6 | 0) % 2 ? 1 : .3);
+    case 'tnt': { // a crate of dynamite with a bundle on top, fuse fizzing
+      if (p.exploded) { D('cyl', L(0, .05, 0, 6, .1, 6), '#1a1512'); for (let k = 0; k < 6; k++) D('box', L(Math.sin(k * 2.1) * 2.4, .15, Math.cos(k * 1.7) * 2.4, .9, .12, .3, k), '#3a2a1a'); break; }
+      D('box', L(0, 1.05, 0, 4.2, 2.1, 4.2), '#a5733f', 0, 1, 0);
+      for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) D('box', L(i * 2.05, 1.05, j * 2.05, .28, 2.14, .28), '#6b4a2a', 0, 1, 0);
+      for (const y of [.12, 2.02]) for (const sg of [-1, 1]) { D('box', L(0, y, sg * 2.05, 4.2, .2, .2), '#6b4a2a'); D('box', L(sg * 2.05, y, 0, .2, .2, 4.2), '#6b4a2a'); }
+      // TNT stencilled on all four sides in red
+      for (let f2 = 0; f2 < 4; f2++) { const ry2 = f2 * Math.PI / 2, F = (x, y, w, h) => D('box', M4.chain(base, M4.RY(ry2), M4.TRS(x, 1.3 + y, 2.13, 0, w, h, .03)), '#d6262e', .05);
+        F(-1.05, .35, .9, .2); F(-1.05, -.1, .22, .7); F(1.05, .35, .9, .2); F(1.05, -.1, .22, .7); F(-.32, 0, .2, .9); F(.32, 0, .2, .9); D('box', M4.chain(base, M4.RY(ry2), M4.T(0, 1.3, 2.13), M4.RZ(.62), M4.S(.2, 1, .03)), '#d6262e', .05); }
+      for (let k = 0; k < 7; k++) { const an = k / 7 * 6.28, r2 = k === 6 ? 0 : .45; D('cyl', L(Math.cos(an) * r2, 2.75, Math.sin(an) * r2, .36, 1.3, .36), '#c4262e', 0, 1, 4); }
+      D('cyl', L(0, 2.7, 0, 1.35, .22, 1.35), '#2a2d33', 0, 1, 4);
+      D('box', L(1.3, 2.45, 1.3, .9, .7, .7), '#2a2d33', 0, 1, 4); D('box', L(1.3, 3.1, 1.3, .08, .9, .08), PAL.steel); D('box', L(1.3, 3.55, 1.3, .7, .1, .1), '#c4262e');
+      D('cyl', L(0, 3.55, 0, .08, .4, .08), '#c9b07a');
+      D('sphere', L(0, 3.8, 0, .3, .3, .3), (now * 12 | 0) % 2 ? '#fff0a0' : PAL.hot, 1, 1, 0);
+      if (Math.random() < .5) { const [wx, wz] = toWorld(p, 0, 0); G.particles.push({ x: wx, y: by + 3.8 * pop, z: wz, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 2, vz: (Math.random() - .5) * 3, life: .3, max: .3, col: '#ffcf5a', s: .1, emis: 1 }); }
       break;
     }
     case 'wrecking': {
@@ -3593,38 +3850,39 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       D('box', L(0, .6, -hd + 1.6, 3, 1.2, 2), PAL.dark);
       break;
     }
-    case 'flame': {
-      const st = Haz.flame(p, t);
+    case 'flame': { // a row of burner nozzles: pilot lights, a flicker of warning, then columns of fire
+      const st = Haz.flame(p, t), n = 6;
       plate(p.lw, p.ld);
       stripes(D, L, p.lw, hd - .05, .3, .14, 14); stripes(D, L, p.lw, -hd + .05, .3, .14, 14);
-      const n = 6;
+      D('box', L(0, .35, 0, p.lw - .6, .15, .5), '#5a3a2a', 0, 1, 4);   // the fuel line
       for (let i = 0; i < n; i++) {
-        const x = -hw + (i + .5) * p.lw / n;
-        D('cyl', L(x, .45, 0, 1.1, .5, 1.1), '#3a3f4a', 0, 1, 4);
-        D('cyl', L(x, .72, 0, .7, .08, .7), st === -1 ? '#ff8a1f' : '#15171c', st === -1 ? (now * 10 | 0) % 2 : 0);
-        if (st === 1) for (let k = 0; k < 5; k++) {
-          const f = ((now * 3 + k / 5 + i * .13) % 1), h = .8 + f * 6.5, r = (1.4 - f) * 1.3;
-          D('sphere', L(x + Math.sin(now * 13 + k + i) * .25 * f, h, Math.cos(now * 11 + k) * .2 * f, r, r * 1.3, r), f < .35 ? '#fff0a0' : f < .7 ? '#ffb02a' : '#ff5a14', 1, (1 - f) * .95, 0);
-        }
+        const x = -hw + (i + .5) * p.lw / n, [wx, wz] = toWorld(p, x, 0);
+        D('cyl', L(x, .5, 0, 1.3, .6, 1.3), '#3a3f4a', 0, 1, 4); D('cyl', L(x, .82, 0, 1, .06, 1), '#15171c');
+        for (let k = 0; k < 4; k++) D('box', L(x, .86, 0, .9, .04, .08, k * .785), '#5b6270');
+        GL.puff(wx, by + 1.05, wz, .35, .5, '#5fb0ff', alpha * .9, 2, 0, i);
+        if (st === -1) GL.puff(wx, by + 1.3, wz, .8, 1.3, '#ff9a3a', alpha * ((now * 10 | 0) % 2 ? .9 : .4), 2, 0, i + 3);
+        if (st === 1) for (let k = 0; k < 4; k++) { const f = (now * 2.2 + k / 4 + i * .13) % 1; GL.puff(wx + Math.sin(now * 9 + k + i) * .3 * f, by + 1.2 + f * 6.5, wz, 1.6 + f * 1.6, 2.4 + f * 1.6, f < .4 ? '#ffd27a' : '#ff6a1f', alpha * (1 - f * .7), 2, f * 3, i * 7 + k); }
       }
       break;
     }
-    case 'geyser': {
+    case 'geyser': { // a steaming vent in a crust of dark rock; it glows and rumbles, then blasts
       const st = Haz.geyser(p, t), sh = st === -1 ? Math.sin(now * 60) * .05 : 0;
-      for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; D('sphere', L(Math.cos(a) * 2.3 + sh, .3, Math.sin(a) * 2.3, 1.6, .8, 1.4, a), k % 2 ? '#8d877c' : '#a39d92', 0, 1, 0); }   // a crusty rock rim
-      D('cyl', L(0, .2, 0, 3.6, .1, 3.6), st === -1 ? '#c98a4a' : '#5a5246', st === -1 ? .3 + .3 * Math.sin(now * 20) : 0);
-      D('cyl', L(0, .26, 0, 1.6, .1, 1.6), '#1a1714');
+      for (let k = 0; k < 11; k++) { const an = k / 11 * Math.PI * 2, r2 = 2.3 + (k % 3) * .25; D('lowsphere', L(Math.cos(an) * r2 + sh, .25, Math.sin(an) * r2, 1.5 - (k % 2) * .3, .7 + (k % 3) * .15, 1.3, an), k % 2 ? '#4a4440' : '#5c5550', 0, 1, 0); }
+      D('cyl', L(0, .2, 0, 3.8, .12, 3.8), st === -1 ? '#ff7a2a' : '#3a2f28', st === -1 ? .5 + .4 * Math.sin(now * 20) : 0);
+      D('cyl', L(0, .28, 0, 2, .08, 2), '#120e0c'); D('cyl', L(0, .3, 0, 2.2, .06, 2.2), '#7a6a58', 0, .7);
       if (st === 0) for (let k = 0; k < 3; k++) { const f = (now * .5 + k / 3) % 1; D('sphere', L(Math.sin(k * 3) * .4, .6 + f * 3, 0, .6 + f, .6 + f, .6 + f), '#e8eef2', 0, .35 * (1 - f)); }
       if (st === 1) for (let k = 0; k < 14; k++) { const f = (now * 2.4 + k / 14) % 1, r = 1.4 + f * 2.6; D('sphere', L(Math.sin(now * 7 + k) * .4 * f, .5 + f * 14, Math.cos(now * 6 + k) * .4 * f, r, r * 1.2, r), f < .3 ? '#ffffff' : '#dfe7ec', .1, .85 - f * .5); }
       break;
     }
-    case 'piston': {
+    case 'piston': { // three hydraulic rams set in steel collars
       plate(p.lw, p.ld); stripes(D, L, p.lw, hd - .1, .3, .14, 12); stripes(D, L, p.lw, -hd + .1, .3, .14, 12);
       for (let k = 0; k < 3; k++) { const h = Haz.piston(p, t, k), x = (k - 1) * p.lw / 3, warn = ((t + p.ph + k * 1.1) % 3.3) > .9 && h === 0;
+        for (const [cx, cz, sx, sz] of [[0, 1.7, 4.8, .3], [0, -1.7, 4.8, .3], [2.3, 0, .3, 3.7], [-2.3, 0, .3, 3.7]]) D('box', L(x + cx, .36, cz, sx, .22, sz), '#5b6270', 0, 1, 4);
         D('box', L(x, .27, 0, 4.4, .06, 3.2), '#15171c');
-        if (h > 0) { D('box', L(x, h * 1.4, 0, 4.2, h * 2.8, 3), '#8a93a3', 0, 1, 4); D('box', L(x, h * 2.8 + .05, 0, 4.25, .12, 3.05), PAL.yellow, 0, 1, 4);
-          for (let j = -1; j <= 1; j++) D('box', L(x + j * 1.3, h * 2.8 - .3, 1.52, .5, .5, .05, .6), '#15171c'); }
-        D('sphere', L(x, .35, 1.75, .35, .35, .35), warn ? '#ff3b2f' : '#5a1a14', warn && (now * 8 | 0) % 2 ? 1 : .05, 1, 4); }
+        if (h > 0) { D('box', L(x, h * 1.4, 0, 4.2, h * 2.8, 3), '#8a93a3', 0, 1, 4); D('box', L(x, h * 2.8 + .05, 0, 4.25, .14, 3.05), PAL.yellow, 0, 1, 4);
+          for (let j = -2; j <= 2; j++) D('box', L(x + j * .85, h * 2.8 + .13, 0, .42, .04, 3.06), '#1b1b1b');
+          D('cyl', L(x, Math.max(.3, h * 1.4 - .4), 0, 1.4, Math.max(.1, h * 2.8 - .6), 1.4), PAL.steel, 0, 1, GL.MAT.GLOSS); }
+        D('sphere', L(x, .45, 1.9, .35, .35, .35), warn ? '#ff3b2f' : '#5a1a14', warn && (now * 8 | 0) % 2 ? 1 : .05, 1, 4); }
       break;
     }
     case 'conveyor': {
@@ -3637,12 +3895,16 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       for (const sg of [-1, 1]) D('cyl', M4.mul(base, M4.chain(M4.T(0, .2, sg * (hd - .1)), M4.RZ(Math.PI / 2), M4.S(.45, p.lw - 1.2, .45))), '#4a5160', 0, 1, 4);
       break;
     }
-    case 'laser': {
+    case 'laser': { // two emitter towers; a red beam sweeps up and down between them
       const y = Haz.laserY(p, t);
-      stripes(D, L, p.lw, 0, .05, .1, 14);
-      for (const sg of [-1, 1]) { D('box', L(sg * (hw - .4), 2.3, 0, .8, 4.6, .8), '#2a2d33', 0, 1, 4); D('box', L(sg * (hw - .4), 4.7, 0, 1, .2, 1), PAL.red, .6);
-        D('sphere', L(sg * (hw - .85), y, 0, .45, .45, .45), '#ff5a5a', 1); }
-      D('box', L(0, y, 0, p.lw - 1.7, .09, .09), '#ff2a2a', 1, 1, 0); D('box', L(0, y, 0, p.lw - 1.7, .3, .3), '#ff2a2a', .6, .35, 0);
+      D('box', L(0, .04, 0, p.lw, .06, .5), '#2a1014'); D('box', L(0, .06, 0, p.lw - 1.5, .03, .14), '#ff2a2a', .7, .6);
+      stripes(D, L, p.lw, 1.4, .05, .1, 14); stripes(D, L, p.lw, -1.4, .05, .1, 14);
+      for (const sg of [-1, 1]) { const x = sg * (hw - .4);
+        D('box', L(x, .3, 0, 1.4, .6, 1.4), '#2a2d33', 0, 1, 4); D('box', L(x, 2.5, 0, .8, 4.6, .8), '#3a3f4a', 0, 1, 4);
+        for (let k = 0; k < 4; k++) D('box', L(x - sg * .41, 1 + k * 1.1, 0, .02, .5, .5), '#ff3b3b', .6);
+        D('box', L(x, 4.9, 0, 1.1, .3, 1.1), PAL.red, .6); D('box', L(x - sg * .3, y, 0, .5, .7, .7), '#15171c', 0, 1, 4);
+        D('sphere', L(x - sg * .6, y, 0, .4, .4, .4), '#ff6a6a', 1); }
+      D('box', L(0, y, 0, p.lw - 1.9, .1, .1), '#ffe0e0', 1, 1, 0); D('box', L(0, y, 0, p.lw - 1.9, .34, .34), '#ff2a2a', 1, .45, 0); D('box', L(0, y, 0, p.lw - 1.9, .8, .8), '#ff2a2a', .6, .12, 0);
       break;
     }
     case 'zapfloor': {
@@ -3680,19 +3942,21 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       }
       break;
     }
-    case 'minefield': {
+    case 'minefield': { // a taped-off patch with seven half-buried mines, their lights blinking
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         D('cyl', L(sx * (hw - .3), 1.2, sz * (hd - .3), .18, 2.4, .18), '#9aa3b2');
-        D('box', L(sx * (hw - .3), 2.3, sz * (hd - .3), 1.4, 1, .06, sx * .4), PAL.red, .2);
+        D('cone', B(M4.T(sx * (hw - .3), 2.35, sz * (hd - .3)), M4.RY(sx * .6), M4.RX(Math.PI / 2), M4.S(1.6, .06, 1.4)), PAL.red, .25);
+        D('box', L(sx * (hw - .3), 2.15, sz * (hd - .3) + .05, .12, .5, .08), '#ffffff', .3);
       }
-      for (const sz of [-1, 1]) D('box', L(0, 1.6, sz * (hd - .3), p.lw - .6, .12, .04), PAL.yellow, .2);
-      for (const sx of [-1, 1]) D('box', L(sx * (hw - .3), 1.6, 0, .04, .12, p.ld - .6), PAL.yellow, .2);
+      for (const sz of [-1, 1]) for (let k = 0; k < 6; k++) D('box', L(-hw + .3 + (k + .5) * (p.lw - .6) / 6, 1.6, sz * (hd - .3), (p.lw - .6) / 6, .14, .04), k % 2 ? '#1b1b1b' : PAL.yellow, .15);
+      for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) D('box', L(sx * (hw - .3), 1.6, -hd + .3 + (k + .5) * (p.ld - .6) / 6, .04, .14, (p.ld - .6) / 6), k % 2 ? '#1b1b1b' : PAL.yellow, .15);
       Haz.mines(p).forEach(([mx, mz], i) => {
         const armed = !(p.armT && p.armT[i] > t);
         if (!armed) { D('cyl', L(mx, .04, mz, 3, .06, 3), '#1a1512'); return; }
-        D('lowsphere', L(mx, .05, mz, 1.6, .5, 1.6), '#6b4d33');
-        D('cyl', L(mx, .18, mz, .9, .14, .9), '#3a3f4a', 0, 1, 4);
-        D('sphere', L(mx, .3, mz, .22, .22, .22), (now * 2 + i * .3) % 1 < .2 ? '#ff3b2f' : '#5a1a14', (now * 2 + i * .3) % 1 < .2 ? 1 : 0);
+        D('lowsphere', L(mx, .02, mz, 2, .35, 2), '#5a4632');
+        D('cyl', L(mx, .2, mz, 1.3, .3, 1.3), '#3d4a32', 0, 1, 4); D('cyl', L(mx, .38, mz, 1, .08, 1), '#2a2d33', 0, 1, 4);
+        for (let k = 0; k < 4; k++) { const an = k * 1.5708 + .4; D('cone', L(mx + Math.cos(an) * .35, .48, mz + Math.sin(an) * .35, .14, .3, .14), '#8a93a3'); }
+        const on = (now * 2 + i * .3) % 1 < .2; D('sphere', L(mx, .5, mz, .2, .2, .2), on ? '#ff3b2f' : '#5a1a14', on ? 1 : 0);
       });
       break;
     }
@@ -3723,15 +3987,16 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       }
       break;
     }
-    case 'gate': {
-      const up = Haz.gate(p, t), a = up * Math.PI * .47;
-      D('box', L(-hw + .6, 1, 0, 1.4, 2, 1.4), '#3a3f4a', 0, 1, 4);
-      D('box', L(hw - .3, .6, 0, .4, 1.2, .4), '#9aa3b2');
-      beacon(-hw + .6, 2.1, 0, up > 0 && up < 1 && (now * 6 | 0) % 2);
-      const arm = B(M4.T(-hw + .6, 1.6, 0), M4.RZ(a));
+    case 'gate': { // a heavy boom barrier: a housing with a counterweight, the arm drops across the road
+      const up = Haz.gate(p, t), a = up * Math.PI * .47, moving = up > 0 && up < 1;
+      D('box', L(-hw + .6, 1.1, 0, 1.5, 2.2, 1.5), '#e8ebef', 0, 1, 4); D('box', L(-hw + .6, 1.6, 0, 1.55, .4, 1.55), '#e2262f', 0, 1, 4);
+      D('box', L(hw - .3, .6, 0, .45, 1.2, .45), '#9aa3b2'); D('box', L(hw - .3, 1.25, 0, .8, .12, .6), '#3a3f4a');
+      beacon(-hw + .6, 2.3, 0, moving && (now * 6 | 0) % 2);
+      const arm = B(M4.T(-hw + .6, 1.75, .85), M4.RZ(a));
+      GL.draw('box', M4.mul(arm, M4.TRS(-1.1, 0, 0, 0, 1.2, .9, .5)), '#3a3f4a', alpha, 0, 4);   // counterweight
       const n = 8;
-      for (let k = 0; k < n; k++) GL.draw('box', M4.mul(arm, M4.TRS((k + .5) * (p.lw - .8) / n, 0, 0, 0, (p.lw - .8) / n + .01, .45, .35)), k % 2 ? '#ffffff' : '#e2262f', alpha, .05, 4);
-      GL.draw('sphere', M4.mul(arm, M4.TRS(p.lw - .8, 0, 0, 0, .5, .5, .5)), '#ff3b2f', alpha, up < .1 ? 1 : .2, 4);
+      for (let k = 0; k < n; k++) GL.draw('box', M4.mul(arm, M4.TRS((k + .5) * (p.lw - .8) / n, 0, 0, 0, (p.lw - .8) / n + .01, .5, .3)), k % 2 ? '#ffffff' : '#e2262f', alpha, .05, 4);
+      for (let k = 0; k < 4; k++) GL.draw('sphere', M4.mul(arm, M4.TRS(1.5 + k * (p.lw - 2.4) / 3, .34, 0, 0, .2, .2, .2)), '#ff3b2f', alpha, up < .1 && (now * 3 + k | 0) % 2 ? 1 : .1, 0);
       break;
     }
     case 'bumper': {
@@ -3813,27 +4078,29 @@ function drawPiece(p, t, alpha = 1, now = 0) {
       for (let i = 0; i < 6; i++) D('box', L(-hw + .6 + i * (p.lw - 1.2) / 5, .2, -hd - .3, .5, .12, .3), on ? PAL.red : '#4a1412', on ? 1 : 0, 1, 0);
       break;
     }
-    case 'turret': {
-      const a = (p.aim ?? yaw) - yaw, fl = Math.max(0, 1 - (t - (p.flash ?? -9)) * 12);
-      plate(4, 4); D('cyl', L(0, 1, 0, 1.6, 1.6, 1.6), PAL.dark, 0, 1, 4);
-      const head = B(M4.T(0, 2.4, 0), M4.RY(a));
-      D('sphere', M4.mul(head, M4.S(2.3, 1.6, 2.3)), '#4a5160', 0, 1, 4);
-      D('box', M4.mul(head, M4.TRS(0, .1, .7, 0, 1.6, .5, .4)), PAL.red, .4);
-      for (const sx of [-.45, .45]) D('cyl', M4.chain(head, M4.T(sx, 0, 1.5), M4.RX(Math.PI / 2), M4.S(.35, 2, .35)), '#15171c', 0, 1, 4);
-      if (fl > 0) D('sphere', M4.mul(head, M4.TRS(0, 0, 2.8, 0, 1.2 * fl, 1.2 * fl, 1.6 * fl)), '#ffd27a', fl, 1, 0);
-      beacon(0, 3.3, 0, (now * 5 | 0) % 2);
+    case 'turret': { // an armoured sentry gun: a rotating gatling head that tracks you
+      const a = (p.aim ?? yaw) - yaw, fl = Math.max(0, 1 - (t - (p.flash ?? -9)) * 12), spin = (p.flash ?? -9) > t - .6 ? now * 30 : 0;
+      plate(4.4, 4.4); D('cyl', L(0, .6, 0, 3, .7, 3), '#3a3f4a', 0, 1, 4); D('cyl', L(0, .98, 0, 2.7, .1, 2.7), PAL.yellow, .05, 1, 4);
+      const head = B(M4.T(0, 1.8, 0), M4.RY(a));
+      D('cyl', M4.mul(head, M4.TRS(0, -.45, 0, 0, 1.9, .7, 1.9)), '#2a2d33', 0, 1, 4);
+      D('box', M4.mul(head, M4.TRS(0, .35, -.15, 0, 2.2, 1.3, 2.1)), '#5b6270', 0, 1, 4);
+      D('box', M4.mul(head, M4.TRS(0, .35, 1, 0, 1.9, 1.05, .3)), '#454b57', 0, 1, 4);
+      D('box', M4.mul(head, M4.TRS(0, 1.05, -.15, 0, 1.6, .15, 1.6)), '#3a3f4a', 0, 1, 4);
+      D('sphere', M4.mul(head, M4.TRS(0, .78, 1.17, 0, .3, .3, .16)), '#ff2a3d', 1, 1, 0);
+      D('box', M4.mul(head, M4.TRS(1.25, .25, -.25, 0, .45, .8, 1.1)), '#4a5a3a', 0, 1, 4);
+      for (const sx of [-.55, .55]) for (let k = 0; k < 4; k++) { const r = spin + k * 1.5708;
+        D('cyl', M4.chain(head, M4.T(sx + Math.cos(r) * .13, .25 + Math.sin(r) * .13, 2), M4.RX(Math.PI / 2), M4.S(.12, 1.8, .12)), '#15171c', 0, 1, 4); }
+      for (const sx of [-.55, .55]) D('cyl', M4.chain(head, M4.T(sx, .25, 2.75), M4.RX(Math.PI / 2), M4.S(.5, .25, .5)), '#2a2d33', 0, 1, 4);
+      if (fl > 0) for (const sx of [-.55, .55]) D('sphere', M4.mul(head, M4.TRS(sx, .25, 3.2, 0, .9 * fl, .9 * fl, 1.4 * fl)), '#ffd27a', fl, 1, 0);
+      beacon(0, 3.05, 0, (now * 5 | 0) % 2);
       break;
     }
-    case 'magnet': {
-      plate(5, 5);
-      D('cyl', L(0, 1.2, 0, 1.2, 2.4, 1.2), PAL.dark, 0, 1, 4);
-      const pulse = .5 + .5 * Math.sin(now * 6);
-      for (const sx of [-1, 1]) {
-        D('box', L(sx * 1.6, 4, 0, 1.4, 3.6, 1.6), '#e2262f', .1, 1, 4);
-        D('box', L(sx * 1.6, 1.85, 0, 1.45, .7, 1.65), '#dfe5ec', 0, 1, 4);
-      }
-      D('box', L(0, 6.2, 0, 4.6, 1.2, 1.6), '#e2262f', .1, 1, 4);
-      for (let k = 0; k < 4; k++) { const r = 4 + ((now * 6 + k * 2) % 8) * 2.5; D('cyl', L(0, .15, 0, r * 2, .04, r * 2), '#ff6a7a', .25 * (1 - (r - 4) / 20) * pulse, 1, 0); }
+    case 'magnet': { // a giant horseshoe magnet, field lines rippling in towards it
+      plate(5, 5); D('cyl', L(0, .8, 0, 2.2, 1.2, 2.2), '#3a3f4a', 0, 1, 4); D('cyl', L(0, 1.45, 0, 1.4, .3, 1.4), PAL.steel, 0, 1, 4);
+      for (const sx of [-1, 1]) { D('box', L(sx * 1.6, 3.3, 0, 1.3, 3.4, 1.5), '#e2262f', .08, 1, 4); D('box', L(sx * 1.6, 1.4, 0, 1.36, .6, 1.56), '#dfe5ec', .1, 1, GL.MAT.GLOSS); }
+      for (let j = 0; j <= 8; j++) { const an = Math.PI * j / 8; D('box', M4.chain(base, M4.T(Math.cos(an) * 1.6, 5 + Math.sin(an) * 1.6, 0), M4.RZ(an), M4.S(1.32, .76, 1.48)), '#e2262f', .08, 1, 4); }
+      for (let k = 0; k < 3; k++) { const f = ((now * .8 + k / 3) % 1), r = 14 * (1 - f) + 2; D('cyl', L(0, .14, 0, r * 2, .03, r * 2), '#6fb8ff', .6, .22 * f, 0); }
+      for (let k = 0; k < 10; k++) { const an = k / 10 * 6.28 + .3, f = (now * .9 + k * .37) % 1, r = 13 * (1 - f) + 2; D('box', L(Math.cos(an) * r, .5 + f * .8, Math.sin(an) * r, .12, .12, 1.2, Math.PI / 2 - an), '#bfe2ff', 1, .7 * f); }
       break;
     }
     case 'megaramp': case 'bridge': case 'launcher': case 'ramp-x': {
@@ -3862,6 +4129,67 @@ function drawPiece(p, t, alpha = 1, now = 0) {
         for (let k = 0; k < 3; k++) D('box', L(0, .35, -hd + 1.5 + k * 2.2, 2.4, .08, .5), PAL.cyan, ((now * 6 | 0) - k) % 3 === 0 ? 1 : .2);
         if (kick > 0) D('sphere', L(0, 3, hd + 2, 4 * kick, 4 * kick, 4 * kick), '#ffd27a', kick, 1, 0);
       }
+      break;
+    }
+    case 'axe': { // a steel gantry over the road, three great blades swinging under it in turn
+      const top = Haz.axeTop, R = Haz.axeR;
+      stripes(D, L, p.lw, hd - .2, .05, .1, 14); stripes(D, L, p.lw, -hd + .2, .05, .1, 14);
+      for (const sg of [-1, 1]) { const x = sg * (hw + .4);
+        D('box', L(x, .3, 0, 1.4, .6, p.ld), PAL.dark, 0, 1, 4);
+        for (const zz of [-hd + .6, hd - .6]) D('box', L(x, top / 2 + .3, zz, .4, top + .6, .4), '#3a3f4a', 0, 1, 4);
+        for (let k = 0; k < 5; k++) D('box', L(x, 1.4 + k * 2, 0, .16, .16, p.ld - 1.2, (k % 2 ? .5 : -.5)), '#6b7381', 0, 1, 4);   // cross-bracing
+        beacon(x, top + 1.2, 0, (now * 3 | 0) % 2 === (sg > 0 ? 1 : 0));
+      }
+      D('box', L(0, top + .55, 0, p.lw + 2, 1, 1.3), PAL.yellow, 0, 1, 4);
+      for (const zz of [-hd + .6, hd - .6]) D('box', L(0, top + .55, zz, p.lw + 2, .45, .45), '#3a3f4a', 0, 1, 4);
+      for (let k = 0; k < 3; k++) {
+        const a = Haz.axeA(p, t, k), m = B(M4.T(0, top, (k - 1) * 3), M4.RZ(a));
+        D('cyl', M4.mul(m, M4.chain(M4.RX(Math.PI / 2), M4.S(.8, 1.4, .8))), '#2a2d33', 0, 1, 4);
+        D('box', M4.mul(m, M4.TRS(0, -R / 2 + .6, 0, 0, .3, R - .6, .3)), '#8a93a3', 0, 1, 4);
+        for (let j = -4; j <= 4; j++) { const an = j * .36; D('box', M4.mul(m, M4.chain(M4.T(0, -R + .5, 0), M4.RZ(an), M4.T(0, -1.2, 0), M4.S(.95, 2.4, .16))), '#5f6876', 0, 1, 4); }   // a half-moon blade
+        D('box', M4.mul(m, M4.TRS(0, -R + .5, 0, 0, 3.2, .5, .26)), '#3a3f4a', 0, 1, 4);
+        for (let j = -5; j <= 5; j++) { const an = j * .29; D('box', M4.mul(m, M4.chain(M4.T(0, -R + .5, 0), M4.RZ(an), M4.T(0, -2.45, 0), M4.S(.82, .22, .1))), '#eef2f6', .15, 1, GL.MAT.GLOSS); }   // the sharp edge
+      }
+      break;
+    }
+    case 'roller': { // a spiked log rolling side to side along a pair of rails
+      const rx = Haz.rollX(p, t), m = B(M4.T(rx, 1.95, 0), M4.RZ(-rx / 1.1));
+      for (const sg of [-1, 1]) { D('box', L(0, .12, sg * 1.75, p.lw, .24, .4), '#5b6270', 0, 1, 4); D('box', L(0, .26, sg * 1.75, p.lw, .05, .18), '#9aa3b2');
+        D('box', L(sg * (hw + .2), 1.2, 0, .9, 2.4, 3.4), '#3a3f4a', 0, 1, 4); D('box', L(sg * (hw + .2), 2.45, 0, 1, .12, 3.5), PAL.yellow, 0, 1, 4);
+        beacon(sg * (hw + .2), 2.6, 1.2, (now * 4 | 0) % 2 === (sg > 0 ? 1 : 0)); }
+      for (const sg of [-1, 1]) { D('box', L(rx, .5, sg * 1.75, 1.4, .45, .6), '#2a2d33', 0, 1, 4); D('box', L(rx, 1.25, sg * 2.05, .35, 1.5, .22), PAL.yellow, 0, 1, 4); }
+      D('cyl', M4.mul(m, M4.chain(M4.RX(Math.PI / 2), M4.S(.5, 4.3, .5))), '#2a2d33', 0, 1, 4);
+      D('cyl', M4.mul(m, M4.chain(M4.RX(Math.PI / 2), M4.S(2.2, 3.4, 2.2))), '#6b4a2e', 0, 1, 0);
+      for (const sz of [-1.72, 1.72]) D('cyl', M4.mul(m, M4.chain(M4.T(0, 0, sz), M4.RX(Math.PI / 2), M4.S(2.1, .06, 2.1))), '#c99a63', 0, 1, 0);
+      for (let i = 0; i < 10; i++) for (let j = -1; j <= 1; j++) { const an = i / 10 * Math.PI * 2 + j * .31;
+        D('cone', M4.mul(m, M4.chain(M4.T(Math.cos(an) * 1.05, Math.sin(an) * 1.05, j * 1.1), M4.RZ(an - Math.PI / 2), M4.S(.34, .85, .34))), '#dfe5ec', 0, 1, GL.MAT.GLOSS); }
+      break;
+    }
+    case 'hammer': { // a giant mallet on a hinge by the road: it stands up, shakes, then slams down flat across the road
+      const a = Haz.hammer(p, t), warn = Haz.hammerWarn(p, t), sh = warn ? Math.sin(now * 70) * .05 : 0, Lh = p.lw * .78;
+      D('box', L(0, .04, 0, p.lw, .08, 3.4), '#1b1d22'); stripes(D, L, p.lw, 1.8, .06, .12, 14); stripes(D, L, p.lw, -1.8, .06, .12, 14);
+      D('box', L(-hw - .3, 1.4, 0, 1.9, 2.8, 2.7), '#3a3f4a', 0, 1, 4); stripes(D, L, 1.9, 1.38, 1.4, 2.4, 4);
+      beacon(-hw - .3, 2.9, -1, (warn || a > 1.2) && (now * 8 | 0) % 2); beacon(-hw - .3, 2.9, 1, (warn || a > 1.2) && (now * 8 | 0 + 1) % 2);
+      D('box', L(hw + .5, .35, 0, 1.4, .7, 3.2), '#2a2d33', 0, 1, 4);
+      const m = B(M4.T(-hw - .3 + sh, 1.4, 0), M4.RZ(-a));
+      D('cyl', M4.mul(m, M4.chain(M4.RX(Math.PI / 2), M4.S(1, 3, 1))), PAL.steel, 0, 1, 4);   // the hinge pin
+      D('box', M4.mul(m, M4.TRS(0, Lh / 2, 0, 0, .7, Lh, .7)), '#8a5a2e', 0, 1, 0);
+      for (const f of [.25, .5, .75]) D('box', M4.mul(m, M4.TRS(0, Lh * f, 0, 0, .78, .3, .78)), '#3a3f4a', 0, 1, 4);
+      D('cyl', M4.mul(m, M4.chain(M4.T(0, Lh, 0), M4.RZ(Math.PI / 2), M4.S(2.8, 4.4, 2.8))), '#454b57', 0, 1, 4);
+      for (const s2 of [-1, 1]) { D('cyl', M4.mul(m, M4.chain(M4.T(s2 * 2.25, Lh, 0), M4.RZ(Math.PI / 2), M4.S(3, .3, 3))), s2 > 0 ? PAL.yellow : '#2a2d33', 0, 1, 4); }
+      if (a > 1.5 && !(p.slamU > 0)) { p.slamU = 1; const [wx, wz] = toWorld(p, -hw + Lh, 0); for (let k = 0; k < 18; k++) { const an = k / 18 * 6.28; G.particles.push({ x: wx + Math.cos(an) * 2, y: by + .4, z: wz + Math.sin(an) * 2, vx: Math.cos(an) * 9, vy: 1 + Math.random() * 3, vz: Math.sin(an) * 9, life: .8, max: .8, col: '#bfb4a4', s: .9, g: -1, grow: 2.4, a: .7 }); }
+        if (G.eye && Math.hypot(wx - G.eye[0], wz - G.eye[2]) < 70) { SFX.thump ? SFX.thump(1) : SFX.crash(1); G.shake = Math.max(G.shake, .35); } }
+      if (a < 1) p.slamU = 0;
+      break;
+    }
+    case 'silo': { // a hatch in the road; a missile comes out of it
+      const o = Haz.silo(p, t), loaded = ((t + p.ph) % 7) < 6.2;
+      plate(5, 5); D('cyl', L(0, .6, 0, 4.3, 1, 4.3), '#4a5160', 0, 1, 4); D('cyl', L(0, 1.12, 0, 3.4, .06, 3.4), '#0b0c0f');
+      for (let k = 0; k < 14; k++) { const an = k / 14 * Math.PI * 2; D('box', L(Math.cos(an) * 1.95, 1.12, Math.sin(an) * 1.95, .55, .05, .26, -an), k % 2 ? PAL.yellow : '#1b1b1b'); }
+      if (loaded && o > 0) { D('cyl', L(0, .4 + o * .8, 0, .9, 1.4, .9), '#eef1f5', 0, 1, 4); D('cone', L(0, 1.4 + o * .8, 0, .9, 1, .9), '#e2262f', .1, 1, 4); }
+      for (const sg of [-1, 1]) D('box', B(M4.T(sg * 1.7, 1.15, 0), M4.RZ(sg * o * 1.9), M4.T(-sg * .85, .06, 0), M4.S(1.7, .14, 3.3)), '#6b7381', 0, 1, 4);
+      D('cyl', L(1.9, 1.7, 1.9, .2, 1.2, .2), '#2a2d33'); D('sphere', B(M4.T(1.9, 2.4, 1.9), M4.RY(now * 2), M4.RX(1.1), M4.S(1, .3, 1)), PAL.steel, 0, 1, 4);
+      beacon(-1.9, 1.15, -1.9, o > 0 && (now * 6 | 0) % 2);
       break;
     }
     case 'bomb': {

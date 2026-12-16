@@ -106,7 +106,7 @@ const GL = (() => {
   precision highp float;
   in vec3 vN; in vec3 vW; in vec3 vC; in vec4 vL; in float vH;
   uniform vec3 uColor, uLight, uCam, uSkyTop, uSkyHor, uSun;
-  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY, uNight, uTime; uniform int uMat, uPcf; uniform bool uShadowOn;
+  uniform float uAlpha, uEmis, uFogN, uFogF, uHazeY, uNight, uTime; uniform int uMat, uPcf; uniform bool uShadowOn; uniform vec4 uMoon;
   uniform highp sampler2D uShadow;
   out vec4 o;
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -116,6 +116,10 @@ const GL = (() => {
     float h = clamp(d.y*1.3+.08, 0., 1.);
     vec3 c = mix(uSkyHor, uSkyTop, pow(h, .6));
     if (d.y < 0.) c = mix(uSkyHor, uSkyHor*vec3(.82,.88,.98), clamp(-d.y*2.,0.,1.));
+    if (uMoon.w > 0.) { float md = dot(d, uMoon.xyz);   // a big full moon with a pale halo (painted on the sky, so the fog can't hide it)
+      c += vec3(.55,.6,.85)*pow(max(md, 0.), 90.)*.55 + vec3(.3,.32,.45)*pow(max(md, 0.), 12.)*.25;
+      float disc = smoothstep(uMoon.w - .0012, uMoon.w + .0004, md);
+      vec2 mq = (d.xz - uMoon.xz)*90.; c = mix(c, vec3(1.02,.98,.88) - (vnoise(mq)*.5 + vnoise(mq*2.3)*.3)*.22, disc); }
     if (d.y > .02) { // soft clouds painted on the dome
       vec2 q = d.xz/(d.y+.25)*1.6;
       float cl = vnoise(q*1.3)*.55 + vnoise(q*3.1)*.3 + vnoise(q*7.)*.15;
@@ -553,7 +557,7 @@ const GL = (() => {
     ['uVP', 'uC', 'uR', 'uU', 'uSz', 'uCol', 'uKind', 'uSeed', 'uFogN', 'uFogF', 'uLit', 'uCam', 'uSun', 'uSkyHor', 'uLightS', 'uT'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
     ['uVP', 'uM', 'uUV', 'uTex', 'uMode', 'uAlpha', 'uFogN', 'uFogF', 'uLight', 'uSun', 'uCam', 'uSkyHor'].forEach(n => SU[n] = gl.getUniformLocation(sprog, n));
     quadMesh = upload({ p: [-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0], n: Array(18).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), c: Array(18).fill(1) });
-    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf','uTime','uWave','uTimeV'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+    ['uVP','uM','uLVP','uColor','uLight','uCam','uSkyTop','uSkyHor','uSun','uAlpha','uEmis','uFogN','uFogF','uHazeY','uMat','uShadow','uShadowOn','uNight','uPcf','uTime','uWave','uTimeV','uMoon'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
     ['uLVP','uM'].forEach(n => DU[n] = gl.getUniformLocation(dprog, n));
     for (const k in prims) meshes[k] = upload(prims[k]);
     skyMesh = meshes.sphere;
@@ -662,7 +666,7 @@ const GL = (() => {
     gl.uniformMatrix4fv(U.uLVP, false, lightVP);
     gl.uniform3f(U.uCam, ...cam); gl.uniform3f(U.uLight, ...L); gl.uniform1f(U.uHazeY, f.hazeY ?? -60);
     gl.uniform3f(U.uSkyTop, ...f.skyTop); gl.uniform3f(U.uSkyHor, ...f.skyHor); gl.uniform3f(U.uSun, ...f.sun);
-    gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF); gl.uniform1f(U.uNight, f.night || 0); gl.uniform1i(U.uPcf, QUAL[Q].pcf); gl.uniform1f(U.uTime, (performance.now() / 1000) % 3600); gl.uniform1f(U.uTimeV, (performance.now() / 1000) % 3600); gl.uniform1f(U.uWave, 0);
+    gl.uniform1f(U.uFogN, f.fogN); gl.uniform1f(U.uFogF, f.fogF); gl.uniform1f(U.uNight, f.night || 0); { const mo = f.moon; gl.uniform4f(U.uMoon, mo ? mo[0] : 0, mo ? mo[1] : 1, mo ? mo[2] : 0, mo ? mo[3] : 0); } gl.uniform1i(U.uPcf, QUAL[Q].pcf); gl.uniform1f(U.uTime, (performance.now() / 1000) % 3600); gl.uniform1f(U.uTimeV, (performance.now() / 1000) % 3600); gl.uniform1f(U.uWave, 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U.uShadow, 0);
     gl.uniform1i(U.uShadowOn, 1);
     // sky dome

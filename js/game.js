@@ -184,13 +184,13 @@ function botCos() {
   const hats = Object.keys(HATS);
   const pick = o => { const k = Object.keys(o); return Math.random() < .45 ? k[0] : k[Math.random() * k.length | 0]; };
   return { style: Math.random() * CAR_STYLES.length | 0, paint: null, hat: hats[Math.random() * hats.length | 0], skin: Math.random() * SKINS.length | 0,
-    rim: pick(MODS.rim), livery: pick(MODS.livery), spoiler: pick(MODS.spoiler), aero: pick(MODS.aero), hood: pick(MODS.hood), roof: pick(MODS.roof), exhaust: pick(MODS.exhaust), accent: ACCENTS[Math.random() * ACCENTS.length | 0] };
+    ...Object.fromEntries(MOD_CATS.map(k => [k, pick(MODS[k])])), accent: ACCENTS[Math.random() * ACCENTS.length | 0] };
 }
 function cleanCos(c) {
   c = c || {};
   const mod = (cat, d) => typeof c[cat] === 'string' && MODS[cat][c[cat]] ? c[cat] : d;
   return { style: CAR_STATS[c.style | 0] ? c.style | 0 : 0, paint: PAINTS.includes(c.paint) ? c.paint : null, hat: HATS[c.hat] ? c.hat : 'helmet', skin: Math.max(0, Math.min(SKINS.length - 1, c.skin | 0)),
-    rim: mod('rim', 'std'), livery: mod('livery', 'none'), spoiler: mod('spoiler', 'none'), aero: mod('aero', 'none'), hood: mod('hood', 'stock'), roof: mod('roof', 'none'), exhaust: mod('exhaust', 'std'), accent: ACCENTS.includes(c.accent) ? c.accent : '#ffffff' };
+    ...Object.fromEntries(MOD_CATS.map(k => [k, mod(k, MOD_DEF[k])])), accent: ACCENTS.includes(c.accent) ? c.accent : '#ffffff' };
 }
 function startMatch(spec, map, target, skill) {
   G.mapIdx = map; G.target = target; G.skill = skill;
@@ -198,7 +198,7 @@ function startMatch(spec, map, target, skill) {
   G.cars = spec.map((s, i) => {
     const car = makeCar(i, s.name, s.color, s.owner === G.myId, skill), c = cleanCos(s);
     car.style = c.style; car.owner = s.owner; car.paint = c.paint; car.hat = c.hat; car.skin = SKINS[c.skin]; car.gun = null;
-    Object.assign(car, { rim: c.rim, livery: c.livery, spoiler: c.spoiler, aero: c.aero, hood: c.hood, roof: c.roof, exhaust: c.exhaust, accent: c.accent });
+    for (const k of MOD_CATS) car[k] = c[k]; car.accent = c.accent;
     car.hat2 = ['cap', 'none', 'party', 'cowboy', 'helmet'][(i * 7 + c.skin) % 5];
     if (s.owner !== 'ai') car.ai = null;
     setLocality(car);
@@ -305,7 +305,8 @@ function nextDraft() {
   const fin = G.finishers, rest = shuffle(G.cars.filter(c => !fin.includes(c)));
   const pickers = [...rest, ...fin.slice().reverse()].map(c => c.id);
   const note = !fin.length ? 'Nobody finished!' : fin.length === G.cars.length ? 'Too easy! Make it nastier' : 'Everyone builds · slowest picks first';
-  const guns = shuffle(Object.keys(GUNS)).slice(0, 3);
+  const light = shuffle(Object.keys(GUNS).filter(k => !GUNS[k].heavy)), heavy = shuffle(Object.keys(GUNS).filter(k => GUNS[k].heavy));
+  const guns = Math.random() < .55 ? [heavy[0], ...light.slice(0, 2)] : light.slice(0, 3);   // at most one heavy weapon a round
   act({ c: 'draft', round: G.round + 1, deck: dealDeck(), guns, pickers, note });
 }
 function goDraft(c) {
@@ -340,8 +341,8 @@ function renderDraft() {
   G.wdeck.forEach((d, i) => {
     const w = GUNS[d.type], el = document.createElement('div');
     const can = !d.taken && cur && cur.human;
-    el.className = 'card wcard' + (d.taken ? ' taken' : '') + (can ? ' can' : ' nope');
-    el.innerHTML = `${gunIcon(d.type)}<div class="nm">${w.name}</div><div class="ammo">${Array.from({ length: w.ammo }, () => roundIcon(d.type)).join('')}</div><div class="ds">${w.desc}</div>` +
+    el.className = 'card wcard' + (w.heavy ? ' heavy' : '') + (d.taken ? ' taken' : '') + (can ? ' can' : ' nope');
+    el.innerHTML = (w.heavy ? '<div class="hvy">HEAVY</div>' : '') + `${gunIcon(d.type)}<div class="nm">${w.name}</div><div class="ammo">${w.ammo > 12 ? roundIcon(d.type) + ' × ' + w.ammo : Array.from({ length: w.ammo }, () => roundIcon(d.type)).join('')}</div><div class="ds">${w.desc}</div>` +
       (d.taken ? `<div class="tk" style="color:${d.taken.color}">${esc(d.taken.name)}</div>` : '');
     if (can) { el.onclick = () => act({ c: 'wpick', car: cur.id, idx: i }); el.onmouseenter = () => SFX.hover(); }
     $('wcards').appendChild(el);
@@ -684,7 +685,9 @@ function aimFrame() {
   const me = human();
   G.aimPt = null;
   if (!me || !me.alive || me.finished || !me.gun || !G.iVP || G.phase !== 'race') { G.fireQ = false; G.shot = null; G.quickHeld = G.keys.has('KeyF'); return; }   // a click while you can't shoot never carries over into the next race
-  const quick = G.keys.has('KeyF') && !G.quickHeld; G.quickHeld = G.keys.has('KeyF');
+  const auto = !!GUNS[me.gun.type].auto && (me.gunCd || 0) <= 0;   // full-auto guns keep firing while the button's held
+  if (auto && (G.lmb || G.padFire)) G.fireQ = true;
+  const quick = G.keys.has('KeyF') && (!G.quickHeld || auto); G.quickHeld = G.keys.has('KeyF');
   let o, d;
   if (quick || (G.fireQ && !me.aiming)) { // no aiming: straight at the nearest car in front
     const fw = qrot(me.q, [0, 0, 1]); let best = null, bd = GUNS[me.gun.type].range;
@@ -703,13 +706,14 @@ function aimFrame() {
 
 // ---- HUD: health, your gun and its mag, and the gun icon by your co-driver ----
 function bulletsArc(type, ammo) {
-  const max = GUNS[type].ammo, R = 58, a0 = -158, a1 = -22;
+  const full = GUNS[type].ammo, max = Math.min(full, 16), R = 58, a0 = -158, a1 = -22;
+  ammo = Math.ceil(ammo / full * max);   // a big belt shows as 16 rounds that run down
   let h = `<svg class="arcbg" viewBox="0 0 160 110"><path d="M${80 + Math.cos(a0 * Math.PI / 180) * (R + 14)} ${66 + Math.sin(a0 * Math.PI / 180) * (R + 14)} A${R + 14} ${R + 14} 0 0 1 ${80 + Math.cos(a1 * Math.PI / 180) * (R + 14)} ${66 + Math.sin(a1 * Math.PI / 180) * (R + 14)}"/></svg>`;
   for (let i = 0; i < max; i++) {
     const deg = max === 1 ? -90 : a0 + (a1 - a0) * i / (max - 1), a = deg * Math.PI / 180;
     h += `<span class="rnd${i < ammo ? '' : ' gone'}" style="left:${80 + Math.cos(a) * R}px;top:${66 + Math.sin(a) * R}px;transform:translate(-50%,-50%) rotate(${deg + 90}deg)">${roundIcon(type, i >= ammo)}</span>`;
   }
-  return h + `<div class="gico">${gunIcon(type)}</div><div class="gname">${GUNS[type].name}<b>${ammo}</b></div>`;
+  return h + `<div class="gico">${gunIcon(type)}</div><div class="gname">${GUNS[type].name}<b>${full > 16 ? '' : ammo}</b></div>`;
 }
 const RETICLE = {
   pistol: '<circle r="9" class="o"/><path d="M0-20v8M0 12v8M-20 0h8M12 0h8"/><circle r="1.6" class="f"/>',
@@ -721,6 +725,11 @@ const RETICLE = {
   net: '<rect x="-14" y="-14" width="28" height="28" class="o"/><path d="M-14 0h28M0-14v28" class="t"/>',
   grenade: '<path d="M-14 4l14-12 14 12" class="o"/><path d="M-8 12h16M-5 18h10" /><circle r="1.6" class="f"/>',
   sticky: '<circle r="8" class="o"/><path d="M-14 4l14-12 14 12" class="o"/><circle r="1.6" class="f"/>',
+  fifty: '<circle r="14" class="o"/><path d="M0-26v10M0 16v10M-26 0h10M16 0h10M-6-6l-5-5M6-6l5-5M-6 6l-5 5M6 6l5 5"/><circle r="2" class="f"/>',
+  flamer: '<path d="M-20-14L0 18 20-14" class="o"/><circle r="1.6" class="f"/>',
+  rail: '<path d="M-30 0h22M8 0h22M0-30v22M0 8v22"/><circle r="5" class="o"/><circle r="1" class="f"/>',
+  strike: '<rect x="-18" y="-6" width="36" height="12" class="o"/><path d="M-10 0h4M-2 0h4M6 0h4"/><circle r="1.4" class="f"/>',
+  nuke: '<circle r="22" class="o d"/><circle r="10" class="o"/><path d="M0-10l8 14H-8z" class="t"/><circle r="1.6" class="f"/>',
   rpg: '<path d="M-18-10v20M18-10v20M-18-10h6M-18 10h6M18-10h-6M18 10h-6"/><circle r="2" class="f"/>',
   harpoon: '<path d="M-16-8q16-12 32 0M-16 8q16 12 32 0" class="o"/><circle r="1.6" class="f"/>',
 };
@@ -740,10 +749,10 @@ function updateHud() {
   if (gun) {
     const key = gun.type + gun.ammo;
     if (key !== G.wboxKey) {
-      if (G.wboxKey && G.wboxKey.startsWith(gun.type) && +G.wboxKey.slice(gun.type.length) > gun.ammo) ejectRound(gun.type);
+      if (G.wboxKey && G.wboxKey.startsWith(gun.type) && +G.wboxKey.slice(gun.type.length) > gun.ammo && (GUNS[gun.type].ammo <= 12 || gun.ammo % 6 === 0)) ejectRound(gun.type);
       G.wboxKey = key;
-      $('wbox').innerHTML = `<div class="wico">${gunIcon(gun.type)}</div><div><b>${GUNS[gun.type].name}</b><div class="ammo">${Array.from({ length: GUNS[gun.type].ammo }, (_, i) => roundIcon(gun.type, i >= gun.ammo)).join('')}</div>` +
-        `<small><kbd>Space</kbd>/right-click aim${G.mode === 'solo' ? ' (bullet time)' : ''} · click fire · <kbd>F</kbd> quick shot · <kbd>V</kbd> cockpit view to aim first-person</small></div>`;
+      $('wbox').innerHTML = `<div class="wico">${gunIcon(gun.type)}</div><div><b>${GUNS[gun.type].name}</b><div class="ammo">${GUNS[gun.type].ammo > 12 ? `<span class="abar"><i style="width:${gun.ammo / GUNS[gun.type].ammo * 100}%"></i></span> ${gun.ammo}` : Array.from({ length: GUNS[gun.type].ammo }, (_, i) => roundIcon(gun.type, i >= gun.ammo)).join('')}</div>` +
+        `<small><kbd>Space</kbd>/right-click aim${G.mode === 'solo' ? ' (bullet time)' : ''} · ${GUNS[gun.type].auto ? 'hold click to fire' : 'click fire'} · <kbd>F</kbd> quick shot · <kbd>V</kbd> cockpit view to aim first-person</small></div>`;
     }
   } else G.wboxKey = '';
   // the white gun icon, its rounds curving round it, by the co-driver as he leans out
@@ -891,7 +900,8 @@ function worldSounds(f) {
     if (A.cat[k] !== undefined && A.cat[k] !== key && c.kind === 'ship' && W.track.ship) SFX.shipBoom(dist(W.track.ship.x, W.track.ship.z));
     A.cat[k] = key;
     const hitNow = sh.u >= sh.F;
-    if (hitNow && A.hit[k] === false && sh.tg && c.kind !== 'lava') SFX.impact(dist(sh.tg[0], sh.tg[2]));
+    if (hitNow && A.hit[k] === false && sh.tg && c.kind === 'bolt') { const d = dist(sh.tg[0], sh.tg[2]); SFX.thunder(d); G.nukeFlash = Math.max(G.nukeFlash || 0, d < 60 ? .45 : .22); }
+    else if (hitNow && A.hit[k] === false && sh.tg && c.kind !== 'lava') SFX.impact(dist(sh.tg[0], sh.tg[2]));
     A.hit[k] = hitNow;
   });
   (W.krakens || []).forEach((kr, k) => {
@@ -934,6 +944,12 @@ function onFx(kind, p, car, at) {
     if (car.local && Math.random() < .7) Weap.applyHit(car, { d: 3.5, v: v3.mul(v3.norm(v3.sub(car.pos, at)), 1.2), why: 'TURRETED' });
   }
   else if (kind === 'tnt') { p.exploded = false; act({ c: 'tnt', piece: p.id }); }
+  else if (kind === 'axe') { SFX.crash(1); if (car.local) Weap.applyHit(car, { d: 26, pop: [Math.random() * 4 | 0], daze: .6, why: 'AXED' }); if (car === G.follow) G.shake = Math.max(G.shake, .7); splatFx([car.x, car.y + .6, car.z], '#ffcf5a'); }
+  else if (kind === 'roller') { SFX.crash(.9); SFX.pop(); if (car.local) Weap.applyHit(car, { d: 18, pop: [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, 2), why: 'SPIKE ROLLED' }); if (car === G.follow) G.shake = Math.max(G.shake, .6); }
+  else if (kind === 'hammer') { SFX.crash(1.3); if (car.local) Weap.applyHit(car, { d: 34, daze: 1, why: 'HAMMERED FLAT' }); if (car === G.follow) { G.shake = Math.max(G.shake, 1); big('FLATTENED!'); G.msgT = .8; } }
+  else if (kind === 'silo') { SFX.rpg(); if (car === G.follow) feed('🚀 A missile has locked on to you!'); }
+  else if (kind === 'missile') { boom(at[0], at[1], at[2], '#ff8a1f', 34); SFX.boom(); if (G.eye && Math.hypot(at[0] - G.eye[0], at[2] - G.eye[2]) < 40) G.shake = Math.max(G.shake, .5);
+    for (const c of G.cars) { if (!c.local || !c.alive || c.finished) continue; const d = Math.hypot(c.x - at[0], c.y - at[1], c.z - at[2]); if (d < 6) { const k = 1 - d / 6, n = v3.norm([c.x - at[0], 0, c.z - at[2]]); Weap.applyHit(c, { d: 12 + 22 * k, v: [n[0] * 14 * k, 9 + 6 * k, n[2] * 14 * k], spin: 2, daze: .6, why: 'MISSILED' }); } } }
   else if (kind === 'crumble') act({ c: 'crumble', piece: p.id });
   else if (kind === 'train') { SFX.crash(1.3); SFX.horn(4); if (car.local) Weap.applyHit(car, { d: 38, daze: 1.2, why: 'HIT BY A TRAIN' }); if (car === G.follow) G.shake = Math.max(G.shake, .9); }
   else if (kind === 'curtain') { SFX.splat(); if (car.local && car.human) car.splatT = Math.max(car.splatT || 0, .9); if (car === G.follow) G.shake = Math.max(G.shake, .35); }
@@ -995,7 +1011,7 @@ function carEffects(dt) {
       if (d > .7) {
         G.skids.push({ x: (p[0] + l[0]) / 2, y: (p[1] + l[1]) / 2 + .05, z: (p[2] + l[2]) / 2, yaw: Math.atan2(-(p[2] - l[2]), p[0] - l[0]), len: d, a: car.slip[i] });
         car.lastMark[i] = p;
-        if (Math.random() < .35) G.particles.push({ x: p[0], y: p[1] + .4, z: p[2], vx: (Math.random() - .5) * 2, vy: .8 + Math.random() * 1.2, vz: (Math.random() - .5) * 2, life: .8, max: .8, col: '#cfd3d8', s: .6, g: -1, grow: 2.2 });
+        if (Math.random() < .35) G.particles.push({ x: p[0], y: p[1] + .4, z: p[2], vx: (Math.random() - .5) * 2, vy: .8 + Math.random() * 1.2, vz: (Math.random() - .5) * 2, life: .8, max: .8, col: car.smoke === 'rainbow' ? hueCol(Math.random()) : SMOKE_COL[car.smoke] || '#cfd3d8', s: .6, g: -1, grow: 2.2 });
       }
     }
     if (G.skids.length > 450) G.skids.splice(0, G.skids.length - 450);
@@ -1467,6 +1483,7 @@ function updateCamera(dt, aspect) {
   G.cam.up = want.up || [0, 1, 0];
   G.cam.fov += (want.fov - G.cam.fov) * k;
   G.shake = Math.max(0, G.shake - dt * 1.5);
+  if (G.nukeFlash > 0 || G.nukeOn) { G.nukeFlash = Math.max(0, (G.nukeFlash || 0) - dt * .9); let el = $('nukeflash'); if (!el) { el = document.createElement('div'); el.id = 'nukeflash'; document.body.appendChild(el); } el.style.opacity = Math.min(1, G.nukeFlash * 1.2); G.nukeOn = G.nukeFlash > 0; }
   const sh = G.shake * G.shake * 1.4, e = G.cam.eye.map(v => v + (Math.random() - .5) * sh);
   const near = racing && G.camMode === 2 ? .08 : .5;
   const P = M4.persp(G.cam.fov * Math.PI / 180, aspect, near, 3000), V = M4.lookAt(e, G.cam.look, racing ? G.cam.up : [0, 1, 0]);
@@ -1492,6 +1509,13 @@ function drawWorld(t) {
   G.world.draw(t, G.phase === 'place');
   for (const p of G.world.pieces) drawPiece(p, t, 1, G.clock);
   for (const b of G.world.balls) GL.draw('sphere', M4.TRS(b.x, b.y, b.z, 0, 1.6, 1.6, 1.6), '#15171c', 1, 0, 4);
+  for (const m of G.world.missiles || []) { // silo missiles: a white body, red nose, fins and a flame
+    const l = Math.hypot(m.vx, m.vy, m.vz) || 1, R = M4.chain(M4.T(m.x, m.y, m.z), M4.RY(Math.atan2(m.vx, m.vz)), M4.RX(Math.PI / 2 - Math.asin(Math.max(-1, Math.min(1, m.vy / l)))));
+    GL.draw('cyl', M4.mul(R, M4.S(.5, 2.2, .5)), '#eef1f5', 1, 0, 4); GL.draw('cone', M4.mul(R, M4.TRS(0, 1.45, 0, 0, .5, .7, .5)), '#e2262f', 1, .1, 4);
+    for (let k = 0; k < 4; k++) GL.draw('box', M4.mul(R, M4.chain(M4.RY(k * Math.PI / 2), M4.TRS(.35, -.9, 0, 0, .5, .6, .05))), '#2a2d33', 1, 0, 4);
+    GL.draw('cone', M4.mul(R, M4.TRS(0, -1.6, 0, Math.PI, .45, 1 + Math.random() * .6, .45)), '#ffb02a', .9, 1, 0, false);
+    if (Math.random() < .7) G.particles.push({ x: m.x - m.vx / l, y: m.y - m.vy / l, z: m.z - m.vz / l, vx: 0, vy: .5, vz: 0, life: 1, max: 1, col: '#d8dde2', s: .5, g: -.5, grow: 2.2, a: .6 });
+  }
 }
 function drawPlacement(t) {
   const hp = humanPlacement();
@@ -1608,7 +1632,7 @@ function render(dt) {
   }
   show('mirror', showMirror); document.body.classList.toggle('mirror', showMirror);
   const th = G.world.track.theme;
-  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? (th.key === 'sat' ? 1100 : 180) : 600, fogF: racing ? (th.key === 'sat' ? 2900 : 800) : 2200, hazeY: th.key === 'sat' ? -1e5 : G.world.track.minY - 25, night: th.night || 0, views, look: G.cam.look });
+  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? (th.key === 'sat' ? 1100 : th.key === 'haunt' ? 70 : 180) : 600, fogF: racing ? (th.key === 'sat' ? 2900 : th.key === 'haunt' ? 560 : 800) : 2200, hazeY: th.key === 'sat' ? -1e5 : G.world.track.minY - 25, night: th.night || 0, moon: th.key === 'haunt' ? [-.48, .3, -.825, .9975] : null, views, look: G.cam.look });
   const sp = racing && G.follow ? speedOf(G.follow) : 0;
   const sl = $('speedlines'); sl.style.opacity = (Math.max(0, Math.min(.6, (sp - 34) / 22)) * (G.fpMode ? .3 : 1) * (G.world.track.theme.night ? .35 : 1)).toFixed(2);   // (subtle, and barely there on the dark night maps)   // much lighter in first person sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
   const t = racing || G.phase === 'results' ? G.hz : G.clock;
@@ -1673,9 +1697,9 @@ function bindInput() {
       return;
     }
     G.mouse = [e.clientX, e.clientY]; if (G.phase === 'place') G.cursor = screenToWorld(e.clientX, e.clientY); });
-  addEventListener('mouseup', e => { if (e.button === 2) G.rmb = false; });
+  addEventListener('mouseup', e => { if (e.button === 2) G.rmb = false; if (e.button === 0) G.lmb = false; });
   cv.addEventListener('mousedown', e => {
-    if (G.phase === 'race') { const me = human(); if (e.button === 2) { G.rmb = true; fpLock(); } else if (e.button === 0 && me && me.alive && !me.finished && me.gun) G.fireQ = true; return; }
+    if (G.phase === 'race') { const me = human(); if (e.button === 2) { G.rmb = true; fpLock(); } else if (e.button === 0 && me && me.alive && !me.finished && me.gun) { G.fireQ = true; G.lmb = true; } return; }
     if (G.phase !== 'place') return;
     G.cursor = screenToWorld(e.clientX, e.clientY);
     if (e.button === 2) { G.rot++; SFX.hover(); } else if (e.button === 0) tryHumanPlace();

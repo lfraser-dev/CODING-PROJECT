@@ -29,7 +29,20 @@ const MODS = {
   hood: { stock: ['Stock', 0], vents: ['Vented', 60], carbon: ['Carbon', 90], scoop: ['Scoop', 70] },
   roof: { none: ['None', 0], fin: ['Shark Fin', 40], scoop: ['Roof Scoop', 70], lights: ['Light Pod', 90], rack: ['Roof Rack', 50] },
   exhaust: { std: ['Standard', 0], twin: ['Big Twins', 50], quad: ['Quad Tips', 80], flames: ['Flame Pops', 90] },
+  bull: { none: ['None', 0], bar: ['Bull Bar', 60], plow: ['Ram Plough', 110], spikes: ['Spiked Bumper', 130] },
+  glow: { none: ['None', 0], cyan: ['Cyan Neon', 80], pink: ['Pink Neon', 80], green: ['Toxic Green', 80], red: ['Red Neon', 80], purple: ['Purple Neon', 80], gold: ['Gold Neon', 120], rainbow: ['Rainbow Cycle', 200] },
+  tint: { stock: ['Light Tint', 0], dark: ['Dark', 30], limo: ['Limo Black', 60], blue: ['Ice Blue', 60], mirror: ['Mirror Chrome', 90], gold: ['Gold Mirror', 120] },
+  smoke: { white: ['White', 0], black: ['Black', 40], pink: ['Pink', 60], blue: ['Blue', 60], green: ['Green', 60], rainbow: ['Rainbow', 150] },
+  flame: { orange: ['Orange', 0], blue: ['Blue', 60], green: ['Green', 70], purple: ['Purple', 70], white: ['White Hot', 90] },
 };
+const MOD_CATS = Object.keys(MODS), MOD_DEF = Object.fromEntries(MOD_CATS.map(k => [k, Object.keys(MODS[k])[0]]));
+const MOD_LABEL = { rim: 'RIMS', livery: 'LIVERY', spoiler: 'SPOILER', aero: 'AERO', hood: 'BONNET', roof: 'ROOF', exhaust: 'EXHAUST', bull: 'FRONT BUMPER', glow: 'UNDERGLOW', tint: 'WINDOW TINT', smoke: 'TYRE SMOKE', flame: 'BOOST FLAME' };
+// colours for the looks that are just a colour
+const GLOW_COL = { cyan: '#33e6ff', pink: '#ff3ccf', green: '#7dff3a', red: '#ff2a3d', purple: '#a14bff', gold: '#ffc533' };
+const TINT_COL = { stock: ['#8796ab', 0], dark: ['#3e4552', 0], limo: ['#101216', 0], blue: ['#5fb8ff', .05], mirror: ['#d4dce8', .08], gold: ['#d9ab45', .1] };
+const SMOKE_COL = { white: '#cfd3d8', black: '#25272c', pink: '#ff8ad8', blue: '#7ab8ff', green: '#8dff8a' };
+const FLAME_COL = { orange: ['#ff8a1f', '#ffd23a'], blue: ['#2f7dff', '#9fe7ff'], green: ['#2fdc4a', '#c8ff7a'], purple: ['#a14bff', '#ff8af0'], white: ['#dfe9ff', '#ffffff'] };
+const hueCol = h => { const f = n => { const k = (n + h * 12) % 12, v = .5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
 const ACCENTS = ['#ffffff', '#14171d', '#ff4d5e', '#ffd23a', '#3ddc84', '#2f8cff', '#ff8a1f', '#a14bff', '#c9d0db'];
 
 // ---- the models. body: [z, bottom y, top y, half width, top width fraction, roundness] keyframes, rear to front.
@@ -201,7 +214,7 @@ function newGroups() { const G2 = {}; return { G2, get: n => G2[n] || (G2[n] = {
 const COL = { dark: '#0d0e11', under: '#121317', trim: '#1b1d22', line: '#08090b', carbon: '#24262c', wheelwell: '#0a0b0d', white: '#f2f2f2', orange: '#ff8a1f', yellow: '#ffd23a', chrome: '#dfe5ee', black: '#14161a' };
 function carModel(car) {
   const style = car.style || 0, M = MODELS[style] || MODELS[0];
-  const key = [style, car.livery, car.spoiler, car.exhaust, car.aero, car.hood, car.roof, car.livery === 'number' ? car.id % 9 : 0, (car.dmg || 0) & 96].join('|');
+  const key = [style, car.livery, car.spoiler, car.exhaust, car.aero, car.hood, car.roof, car.bull, car.livery === 'number' ? car.id % 9 : 0, (car.dmg || 0) & 96].join('|');
   let mesh = MESH_CACHE.get(key);
   if (mesh) return mesh;
   const { G2, get } = newGroups();
@@ -405,6 +418,24 @@ function carModel(car) {
     const SEG = [[0, .12, .14, .03], [.065, .06, .03, .13], [.065, -.06, .03, .13], [0, -.12, .14, .03], [-.065, -.06, .03, .13], [-.065, .06, .03, .13], [0, 0, .14, .03]], ON = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f][n], s = r / .32;
     SEG.forEach(([x, zz, w, d], i) => { if (ON & (1 << i)) box('misc', x * 1.6 * s, y + .008, z - zz * 1.6 * s, w * 1.6 * s, .006, d * 1.6 * s, COL.black); });
   }
+  // front bumper mods: a bull bar, a ram plough or a row of spikes, bolted on ahead of the nose
+  const bull = car.bull || 'none';
+  if (bull !== 'none') {
+    const y = keyAt(M.body, M.front - .1)[1] + .2, zf = frontZ(M, 0, y + .05), hw = Math.min(.95, sideX(M, y + .1, M.front - .5) * .9);
+    if (bull === 'bar') {
+      for (const x of [-hw * .55, hw * .55]) rod('misc', [x, y - .05, zf - .2], [x, y + .5, zf + .2], .07, COL.black, 'cyl');
+      rod('misc', [-hw, y + .05, zf + .16], [hw, y + .05, zf + .16], .08, COL.chrome, 'cyl'); rod('misc', [-hw * .7, y + .45, zf + .22], [hw * .7, y + .45, zf + .22], .08, COL.chrome, 'cyl');
+      for (const x of [-hw, hw]) rod('misc', [x, y + .05, zf + .16], [x * .7, y + .45, zf + .22], .08, COL.chrome, 'cyl');
+      for (const x of [-hw * .35, hw * .35]) { cyl('misc', x, y + .45, zf + .3, .2, .08, COL.black, Math.PI / 2); cyl('head', x, y + .45, zf + .34, .15, .02, '#ffffff', Math.PI / 2); }
+    } else if (bull === 'plow') {
+      box('acc', 0, y + .1, zf + .32, hw * 2.3, .5, .08, null, -.55);
+      for (const x of [-hw, -hw * .33, hw * .33, hw]) box('misc', x * 1.05, y + .1, zf + .33, .05, .52, .1, COL.black, -.55);
+      for (const x of [-hw * .5, hw * .5]) rod('misc', [x, y - .02, zf - .1], [x, y + .05, zf + .3], .08, COL.black);
+    } else if (bull === 'spikes') {
+      box('misc', 0, y, zf + .08, hw * 2, .22, .18, COL.black);
+      for (let k = 0; k < 7; k++) { const x = -hw * .9 + k * hw * 1.8 / 6; GL.addPrim(get('chrome'), 'cone', M4.chain(M4.T(x, y, zf + .32), M4.RX(Math.PI / 2), M4.S(.12, .36, .12)), COL.chrome); }
+    }
+  }
   mesh = {};
   for (const [k, d] of Object.entries(G2)) mesh[k] = GL.upload(d);
   MESH_CACHE.set(key, mesh);
@@ -559,7 +590,16 @@ function drawCar(car, world) {
   if (mesh.chrome) GL.draw(mesh.chrome, base, '#ffffff', 1, 0, GL.MAT.GLOSS);
   if (mesh.head) GL.draw(mesh.head, base, '#fff6dc', 1, .95, 4);
   if (mesh.tail) GL.draw(mesh.tail, base, '#ff2a2a', 1, brake ? 1 : .45, 4);
-  if (mesh.glass && !fpIn) GL.draw(mesh.glass, base, '#8796ab', .92, 0, GL.MAT.GLASS, false);   // a nice dark tint. Totally legal tint.
+  const tn = TINT_COL[car.tint] || TINT_COL.stock;
+  if (mesh.glass && !fpIn) GL.draw(mesh.glass, base, tn[0], .92, tn[1], GL.MAT.GLASS, false);   // a nice dark tint. Totally legal tint.
+  if (car.glow && car.glow !== 'none' && world) { // neon underglow: a strip under each sill and a pool of light on the road
+    const gc = car.glow === 'rainbow' ? hueCol((G.clock * .25 + car.id * .2) % 1) : GLOW_COL[car.glow] || '#33e6ff', L2 = (MODELS[style] || MODELS[0]).front;
+    const g = world.groundAt(car.pos[0], car.pos[2], car.pos[1]), hgt = car.pos[1] - g;
+    for (const sg of [-1, 1]) GL.draw('box', M4.mul(base, M4.TRS(sg * .8, -.5, 0, 0, .06, .05, L2 * 1.5)), gc, 1, 1, 0, false);
+    if (isFinite(g) && hgt < 3) { const fw = qrot(car.q, [0, 0, 1]), k = Math.max(0, 1 - Math.max(0, hgt - .8) / 2);
+      GL.draw('cyl', M4.chain(M4.T(car.pos[0], g + .07, car.pos[2]), M4.RY(Math.atan2(fw[0], fw[2])), M4.S(3.4 * ks, .02, 6.2 * ks)), gc, .3 * k, 1, 0, false);
+      GL.draw('cyl', M4.chain(M4.T(car.pos[0], g + .08, car.pos[2]), M4.RY(Math.atan2(fw[0], fw[2])), M4.S(2.4 * ks, .02, 5 * ks)), gc, .35 * k, 1, 0, false); }
+  }
   drawCrew(car, base);
   // damage: scorch marks, missing bumpers, the bonnet or doors gone
   const parts = car.parts || 0, dmg = car.dmg || 0, B = (m, col, mat = 4) => GL.draw('box', m, col, 1, 0, mat), P = (x, y, z, sx, sy, sz) => M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz));
@@ -586,10 +626,11 @@ function drawCar(car, world) {
   }
   // exhaust flames and boost
   if (car.exhaust === 'flames' && car.popT > 0) for (const x of [-.42, .42]) { const y = keyAt(M.body, z0b + .1)[1] + .14, zr = rearZ(M, x, y);
-    GL.draw('cone', M4.chain(base, M4.T(x, y, zr - .45 - Math.random() * .2), M4.RX(-Math.PI / 2), M4.S(.28, .8 + Math.random() * .5, .28)), Math.random() < .5 ? '#ff8a1f' : '#ffd23a', .9, 1, 0, false); }
+    GL.draw('cone', M4.chain(base, M4.T(x, y, zr - .45 - Math.random() * .2), M4.RX(-Math.PI / 2), M4.S(.28, .8 + Math.random() * .5, .28)), (FLAME_COL[car.flame] || FLAME_COL.orange)[Math.random() < .5 ? 0 : 1], .9, 1, 0, false); }
   if (car.boostT > 0) for (const s of [-1, 1]) {
     const f = M4.chain(base, M4.T(s * .45, -.35, z0b - .3 - Math.random() * .4), M4.RX(-Math.PI / 2), M4.S(.5, 1.5 + Math.random() * .8, .5));
-    GL.draw('cone', f, '#ff8a1f', .9, 1, 0, false);
+    GL.draw('cone', f, (FLAME_COL[car.flame] || FLAME_COL.orange)[0], .9, 1, 0, false);
+    GL.draw('cone', M4.mul(f, M4.S(.5, .6, .5)), (FLAME_COL[car.flame] || FLAME_COL.orange)[1], 1, 1, 0, false);
   }
 }
 

@@ -188,6 +188,23 @@ function gunModel(M, type, fl) {
         if (fl) g('sphere', M4.TRS(0, .1, .3, 0, 1.2, .3, 1.2), '#9fe7ff', .6); break;
       case 'harpoon':
         g('cyl', M4.chain(M4.T(0, 0, .45), M4.RX(Math.PI / 2), M4.S(.14, 1.2, .14)), '#7a5232'); g('cone', M4.chain(M4.T(0, 0, 1.15), M4.RX(Math.PI / 2), M4.S(.22, .35, .22)), '#c9d1dc'); break;
+      case 'fifty':   // the gun's on the roof: the co-driver just has the remote trigger
+        g('box', M4.TRS(0, 0, .1, 0, .22, .3, .3), '#2a2d33'); g('box', M4.TRS(0, .17, .16, 0, .1, .06, .1), '#ff3b2f', .6); break;
+      case 'flamer':
+        g('cyl', M4.chain(M4.T(0, .02, .45), M4.RX(Math.PI / 2), M4.S(.16, 1.1, .16)), '#3a3f49'); g('cyl', M4.chain(M4.T(0, .02, 1.02), M4.RX(Math.PI / 2), M4.S(.24, .14, .24)), '#15171c');
+        g('cyl', M4.chain(M4.T(0, -.22, .25), M4.RX(Math.PI / 2), M4.S(.36, .55, .36)), '#c4262e'); g('box', M4.TRS(0, -.12, -.02, 0, .14, .3, .16), '#2a2d33');
+        g('sphere', M4.TRS(0, .02, 1.12, 0, .09, .09, .12), '#4fa8ff', 1);   // the pilot light
+        if (fl) g('sphere', M4.TRS(0, .02, 1.3, 0, .35, .35, .45), '#ffb02a', 1); break;
+      case 'rail':
+        g('box', M4.TRS(0, .03, .45, 0, .22, .2, 1.4), '#2a2d33'); for (let k = 0; k < 4; k++) g('cyl', M4.chain(M4.T(0, .03, .2 + k * .28), M4.RX(Math.PI / 2), M4.S(.34, .1, .34)), '#33c8ff', .5 + .5 * Math.sin(G.clock * 8 + k));
+        g('box', M4.TRS(0, -.16, .0, 0, .14, .3, .16), '#2a2d33');
+        if (fl) g('sphere', M4.TRS(0, .03, 1.3, 0, .5, .5, .5), '#bff4ff', 1); break;
+      case 'strike':   // a laser designator with a radio
+        g('box', M4.TRS(0, .03, .2, 0, .26, .22, .55), '#3d4a32'); g('cyl', M4.chain(M4.T(0, .03, .5), M4.RX(Math.PI / 2), M4.S(.16, .12, .16)), '#ff3b2f', 1);
+        g('cyl', M4.TRS(.1, .3, .02, 0, .03, .35, .03), '#15171c'); g('box', M4.TRS(0, -.14, .05, 0, .14, .28, .16), '#2a2d33'); break;
+      case 'nuke':
+        g('cyl', M4.chain(M4.T(0, .08, .35), M4.RX(Math.PI / 2), M4.S(.42, 1.1, .42)), '#5a6a4a'); g('sphere', M4.TRS(0, .08, .95, 0, .32, .32, .3), '#e8c43a');
+        g('box', M4.TRS(0, -.18, .1, 0, .14, .3, .16), '#2a2d33'); if (fl) g('sphere', M4.TRS(0, .08, 1.2, 0, .6, .6, .6), '#d8d8d8', .3); break;
     }
 }
 

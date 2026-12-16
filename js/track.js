@@ -32,6 +32,8 @@ const THEMES = {
   dam: { grass: ['#5fa04a', '#68aa52'], lip: '#4f9040', tree: ['#24603e', '#2b6e46', '#337a4f'], trees: ['pine', 'pine', 'round'], prop: 'rocks', sky: ['#2f74cf', '#d6ebff'] },
   city: { sky: ['#24306a', '#f09a6a'], sun: [1.02, .8, .66], grass: ['#5a5e66', '#52565e'], lip: '#45484f', dirt: ['#4a4d54', '#35373c'], tree: ['#2f5a3a', '#376642', '#2a5034'], trunk: '#3a2e24', trees: ['round'], prop: 'city', rail: '#ffd23a' },
   beach: { grass: ['#ead6a0', '#e2cc90'], lip: '#d3bc80', dirt: ['#c9a874', '#a8885a'], tree: ['#3f9a3a', '#4aa842', '#358a32'], trunk: '#8a6a44', trees: ['palm'], prop: 'beach', sky: ['#1f8ad6', '#c4ecff'], sun: [1.12, 1.04, .92] },
+  haunt: { night: 1, sky: ['#07060f', '#2e1c40'], sun: [.66, .7, 1], grass: ['#2d3527', '#353d2e'], lip: '#232a1f', dirt: ['#3a3236', '#29232a'], tree: ['#2a2530', '#332d38', '#252029'], trunk: '#2b2328', trees: ['dead', 'dead', 'dead', 'pine'], prop: 'haunt', rail: '#9a5cff' },
+  picnic: { grass: ['#6fb84a', '#7cc455'], lip: '#5ea23c', dirt: ['#8a6a48', '#6a4e34'], tree: ['#4f9a3a', '#5aa844', '#3f8a32'], trunk: '#6a4a30', trees: ['blade', 'blade', 'blade', 'round'], prop: 'picnic', sky: ['#4a9ae6', '#e8f4ff'], sun: [1.12, 1.06, .95], rail: '#ff4d5e' },
   sat: { night: 1, sky: ['#000000', '#04050c'], sun: [1.15, 1.08, 1], grass: ['#3e4651', '#454e5a'], lip: '#2a3038', dirt: ['#c9a24a', '#a8862f'], tree: ['#9aa1ab', '#8f96a0', '#868d97'], trunk: '#5a6068', trees: [], prop: 'sat', rail: '#ffb02a' },
   moon: { night: 1, sky: ['#000000', '#0a0a16'], sun: [1, 1, 1.02], grass: ['#9c9ca2', '#909096'], lip: '#7c7c82', dirt: ['#6e6e74', '#56565b'], tree: ['#9c9ca2', '#909096', '#88888e'], trunk: '#6e6e74', trees: [], prop: 'moon', rail: '#33e6ff' },
   jungle: { grass: ['#3d7a33', '#46863a'], lip: '#36682b', dirt: ['#5a4030', '#3e2c20'], tree: ['#1f5a2a', '#2a6b30', '#3a7d36'], trunk: '#6a5040', trees: ['jungle', 'jungle', 'jungle', 'palm', 'round', 'fern'], prop: 'jungle', sky: ['#4f92c4', '#e4f2dc'], sun: [1.08, 1.0, .84], rail: '#d9a441' },
@@ -138,6 +140,19 @@ const TRACKS = [
     jumps: [[.273, -4.5, 1.25], [.454, -4.5, 1.25], [.638, -4.5, 1.25], [.82, -4.5, 1.25], [.955, 16, 1.4]],
     sections: [['panel', .2, .353], ['panel', .37, .538], ['panel', .555, .723], ['panel', .74, .9]],
   },
+  {
+    name: 'Haunted Hollow', theme: 'haunt', desc: 'Midnight in a thunderstorm, down through a haunted graveyard below the old mansion. Twice the road crosses a bottomless chasm on a phantom bridge that fades in and out of this world: be on the far side before it vanishes. Lightning keeps striking the road: watch for the crackling purple circles.',
+    pts: [[0.0,0.0,58.0,16],[-1.4,28.2,61.8,16],[-2.7,56.4,64.1,16],[-2.7,84.6,64.4,16],[0.5,112.6,62.9,16],[7.4,139.9,60.6,16],[17.4,166.3,58.7,16],[31.8,190.5,57.9,16],[51.9,210.1,57.8,16],[76.3,224.3,57.6,16],[102.6,234.3,56.1,16],[130.2,240.0,52.9,16],[158.0,236.3,48.5,16],[184.5,226.6,44.3,16],[211.8,219.8,41.5,16],[239.6,224.0,41.1,16],[265.8,234.2,42.8,16],[289.4,249.6,45.5,16],[307.9,270.8,47.9,16],[320.4,296.0,49.1,16],[328.0,323.1,49.1,16],[329.9,351.2,48.5,16],[324.7,378.9,48.5,16],[314.5,405.2,49.7,16],[299.8,429.2,51.8,16],[278.7,447.5,53.9,16],[251.7,455.4,54.7,16],[224.0,460.7,53.2,16],[198.0,471.3,49.6,16],[174.7,487.1,44.9,16],[153.1,505.3,40.6,16],[135.6,527.3,37.8,16],[127.4,554.1,36.8,16],[128.5,582.2,37.0,16],[135.0,609.6,37.3,16],[146.8,635.2,36.7,16],[165.5,656.1,35.2,16],[188.9,671.9,33.5,16],[214.6,683.4,32.7,16],[241.9,690.2,33.8,16],[269.8,687.5,36.7,16],[296.7,679.0,40.6,16],[323.8,671.3,43.9,16],[351.9,671.0,45.5,16],[379.7,675.8,44.9,16],[406.3,685.0,42.6,16],[430.1,700.1,39.8,16],[449.0,721.0,37.6,16],[463.8,744.9,36.6,16],[475.0,770.8,36.3,16],[480.7,798.3,35.7,16],[477.1,826.2,33.8,16],[469.0,853.3,30.5,16],[460.0,880.0,26.3,16]],
+    bolts: [.08, .17, .25, .4, .5, .58, .76, .85, .93],
+    jumps: [[.5, 5]],
+    sections: [['phantom', .3, 0], ['phantom', .69, 0]],
+  },
+  {
+    name: "Giant's Picnic", theme: 'picnic', desc: "You're the size of an ant at a giant's picnic. Race across the blanket, past the sandwiches and the cake, then up onto the table and right across the barbecue: its grill bars flare up in turns and anything on them gets cooked. Giant oranges and watermelons roll down the hill at you, and it's a long jump off the end of the table.",
+    pts: [[0.0,0.0,30.0,17],[-6.6,27.4,31.3,17],[-13.3,54.7,32.3,17],[-18.6,82.4,32.9,17],[-20.7,110.5,33.0,17],[-16.5,138.2,32.5,17],[-7.6,165.0,31.6,17],[5.2,190.0,30.4,17],[22.2,212.4,29.1,17],[43.9,230.2,28.0,17],[69.0,242.9,27.2,17],[95.7,251.9,27.0,17],[123.2,257.9,27.3,17],[151.2,260.1,28.1,17],[178.8,254.5,29.4,17],[205.6,245.9,34.8,17],[233.0,239.5,43.2,17],[260.7,243.0,51.5,17],[285.7,255.8,56.6,17],[307.5,273.5,56.8,17],[326.1,294.6,56.2,17],[340.9,318.6,55.1,17],[351.6,344.6,53.8,17],[358.2,371.9,52.6,17],[360.0,400.0,51.6,17],[356.0,427.9,51.1,17],[347.7,454.8,51.1,17],[335.4,480.0,51.6,17],[317.8,502.0,52.6,17],[293.6,516.1,53.8,17],[266.8,524.4,55.1,17],[239.7,532.1,56.2,17],[213.7,543.0,56.8,17],[188.1,554.8,57.0,17],[162.8,567.1,56.6,17],[138.7,581.7,55.7,17],[119.0,601.6,54.6,17],[108.0,627.3,53.3,17],[104.0,655.2,52.1,17],[105.9,683.2,51.3,17],[114.1,710.1,51.0,17],[128.7,734.1,51.2,17],[147.3,755.2,52.0,17],[169.0,773.1,53.1,17],[193.7,786.5,54.4,17],[220.6,794.8,55.6,17],[248.4,799.5,56.5,17],[276.5,800.8,57.0,17],[304.3,797.2,56.9,17],[330.6,787.0,56.3,17],[355.4,773.7,55.3,17],[380.0,760.0,54.0,17]],
+    jumps: [[.13, 0], [.66, 24]],
+    sections: [['hay', .04, .11], ['grill', .47, .505], ['hay', .76, .86]],
+  },
 ];
 
 function catmull(a, b, c, d, t) {
@@ -186,7 +201,7 @@ function buildTrack(def) {
   // 3. sections
   const boulders = [], trains = [], portc = [], flows = [], traffic = [], krakens = [], lifts = [];
   // stretches of road (ice, wall rides, bouncy castles) go down first, then the rides find a clear spot that doesn't overlap them
-  const PLACED = ['spin', 'roller', 'drawbridge', 'collapse'];
+  const PLACED = ['spin', 'roller', 'drawbridge', 'collapse', 'phantom'];
   const order = (def.sections || []).slice().sort((a, b) => PLACED.includes(a[0]) - PLACED.includes(b[0]));
   T0: for (const [type, f0, f1, side] of order) {
     if (type === 'boulder') { boulders.push({ s0: f0 * L, s1: f1 * L }); continue; }
@@ -205,9 +220,9 @@ function buildTrack(def) {
       if (best >= 0) { trains.push({ i: best }); for (let k = best - 10; k <= best + 10; k++) if (S[k]) S[k].train = trains.length - 1; }
       continue;
     }
-    if (type === 'spin' || type === 'roller' || type === 'drawbridge' || type === 'collapse') {
-      const key = type === 'drawbridge' || type === 'collapse' ? 'db' : type;
-      const c = idx(f0), len = type === 'drawbridge' ? 18 : type === 'collapse' ? 24 : 34; let best = -1, bt = Infinity;
+    if (type === 'spin' || type === 'roller' || type === 'drawbridge' || type === 'collapse' || type === 'phantom') {
+      const key = type === 'drawbridge' || type === 'collapse' || type === 'phantom' ? 'db' : type;
+      const c = idx(f0), len = type === 'drawbridge' ? 18 : type === 'collapse' || type === 'phantom' ? 24 : 34; let best = -1, bt = Infinity;
       for (let i = Math.max(40, c - 60); i <= Math.min(N - 60, c + 60); i++) {
         if (nearJump(S[i].s, KICK + 50, GAP + 30) || nearJump(S[i + len].s, KICK + 50, GAP + 30)) continue;
         let busy = false;
@@ -216,7 +231,7 @@ function buildTrack(def) {
         const t = turnOver(i, i + len) + Math.abs(i - c) * .001; if (t < bt) { bt = t; best = i; }
       }
       if (best < 0) continue T0;
-      for (let i = best; i <= best + len; i++) { S[i][key] = 0; if (type === 'collapse') S[i].clp = 1; }
+      for (let i = best; i <= best + len; i++) { S[i][key] = 0; if (type === 'collapse' || type === 'phantom') S[i].clp = 1; if (type === 'phantom') S[i].ghost = 1; }
       continue;
     }
     for (let i = idx(f0); i <= idx(f1); i++) {
@@ -240,6 +255,7 @@ function buildTrack(def) {
       if (type === 'ledge') p.ledge = side || 1;
       if (type === 'cave') p.tunnel = 3;
       if (type === 'yard') p.yard = 1;
+      if (type === 'grill') { p.grill = 1; p.rail = false; }
     }
   }
 
@@ -287,7 +303,7 @@ function buildTrack(def) {
       S[k].y = S[k].y * sm + y * (1 - sm); S[k].bank *= sm;
       if (k >= i && k <= e) { S[k].db = DB.length; S[k].rail = false; }
     }
-    DB.push({ i0: i, i1: e, s0: S[i].s, s1: S[e].s, y, clp: !!S[i].clp, n: 8 });
+    DB.push({ i0: i, i1: e, s0: S[i].s, s1: S[e].s, y, clp: !!S[i].clp, ghost: !!S[i].ghost, n: 8 });
   }
   // halfpipe walls grow and shrink smoothly at each end
   const raw01 = S.map(p => p.pipe);
@@ -475,7 +491,13 @@ function buildTrack(def) {
   T.volcano = def.volcano ? { x: def.volcano[0] * MAP_SCALE + M - minX, z: def.volcano[1] * MAP_SCALE + M - minZ, y: S[0].y + 135, base: S[0].y - 75 } : null;
   T.bombs = (def.bombs || []).map((f, k) => ({ i: Math.max(4, Math.min(N - 16, Math.round(f * (N - 1)))), per: 5.6, ph: k * 1.7, kind: 'lava' }))
     .concat((def.meteors || []).map((f, k) => ({ i: Math.max(4, Math.min(N - 16, Math.round(f * (N - 1)))), per: 6.2, ph: k * 1.9, kind: 'meteor' })))
-    .concat((def.shots || []).map((f, k) => ({ i: Math.max(4, Math.min(N - 16, Math.round(f * (N - 1)))), per: 4.6, ph: k * 1.3, kind: 'ship' })));
+    .concat((def.shots || []).map((f, k) => ({ i: Math.max(4, Math.min(N - 16, Math.round(f * (N - 1)))), per: 4.6, ph: k * 1.3, kind: 'ship' })))
+    .concat((def.bolts || []).map((f, k) => ({ i: Math.max(4, Math.min(N - 16, Math.round(f * (N - 1)))), per: 5.4, ph: k * 2.3, kind: 'bolt' })));
+  // the barbecue: the grill is cut into three zones across the road; each flares up in turn (glowing as a warning first)
+  { const gi = []; S.forEach((p, i) => { if (p.grill) gi.push(i); });
+    T.grill = gi.length ? { i0: gi[0], i1: gi[gi.length - 1], s0: S[gi[0]].s, s1: S[gi[gi.length - 1]].s } : null; }
+  T.grillZone = s => T.grill && s >= T.grill.s0 && s <= T.grill.s1 ? Math.min(2, Math.floor((s - T.grill.s0) / ((T.grill.s1 - T.grill.s0) / 3))) : -1;
+  T.grillHeat = (z, t) => { if (t < 0 || z < 0) return 0; const u = ((t + z * 1.6) % 4.8 + 4.8) % 4.8; return u < 1.6 ? 0 : u < 2.6 ? -(u - 1.6) : u < 4.2 ? 1 : 0; };   // -0..-1 heating up (warning), 1 flaming
   T.portAt = (k, t) => { if (t < 0) return 1; const u = (t + portc[k].ph) % 6.5; return u < 4.2 ? 1 : u < 4.42 ? 1 - (u - 4.2) / .22 : u < 5.7 ? 0 : (u - 5.7) / .8; };
   T.catapults = (def.catapults || []).map(([f, side], k) => ({ i: Math.max(4, Math.min(N - 5, Math.round(f * (N - 1)))), side, per: 5.2, ph: k * 1.9 }));
   T.pinGaps = [];
