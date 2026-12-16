@@ -42,7 +42,7 @@ const MODELS = [
     cabin: [[-1.62, null, .7], [-1.1, .3, .66], [-.5, .47, .64], [.05, .48, .64], [.42, .36, .66], [.85, null, .7]], cw: .84, bpillar: -.35,
     head: [-.22, -.08, .42, .9], tail: [-.06, .05, .3, 1.0], grille: [-.5, -.34, .62], doors: [.55, -.95], bonnet: 1.0, deck: -1.95, mir: .55, front: 2.37,
     exhaust: [[-.24, -.5], [.24, -.5]], seat: { x: .4, y: -.42, z: -.35, sc: .58 }, roof: .48 },
-  { name: 'Muscle', r: [.47, .48], w: [.46, .54], track: .9, xin: .6,
+  { name: 'Muscle', bulge: .085, flare: 1.35, r: [.47, .48], w: [.46, .54], track: .9, xin: .6,
     body: [[-2.37, -.5, .02, .96, .86, .3], [-2.27, -.6, .14, 1.1, .84, .28], [-1.4, -.63, .17, 1.15, .84, .28], [0, -.65, .11, 1.12, .85, .28], [1.4, -.64, .12, 1.15, .85, .28],
       [2.2, -.6, .07, 1.1, .85, .3], [2.37, -.54, -.02, 1.0, .84, .34]],
     cabin: [[-1.72, null, .72], [-1.2, .36, .68], [-.45, .54, .66], [.05, .54, .66], [.42, .45, .68], [.78, null, .72]], cw: .84, bpillar: -.4,
@@ -58,19 +58,19 @@ const MODELS = [
     cabin: [[-1.78, null, .72], [-1.32, .44, .68], [-.6, .58, .66], [.1, .58, .66], [.52, .44, .68], [.9, null, .72]], cw: .86, bpillar: -.42,
     head: [-.06, .04, .5, .92], tail: [.0, .1, .35, 1.0], grille: [-.2, -.04, .48], doors: [.6, -.42, -1.32], bonnet: 1.05, deck: -2.02, mir: .6, front: 2.38,
     exhaust: [[-.52, -.5], [-.34, -.5], [.34, -.5], [.52, -.5]], seat: { x: .4, y: -.4, z: -.25, sc: .58 }, roof: .58 },
-  { name: 'Hypercar', r: [.47, .48], w: [.46, .54], track: .92, xin: .62,
+  { name: 'Hypercar', bulge: .015, flare: 1.7, r: [.47, .48], w: [.46, .54], track: .92, xin: .62,
     body: [[-2.42, -.56, .02, .94, .7, .42], [-2.12, -.63, .16, 1.13, .68, .36], [-1.35, -.66, .08, 1.18, .6, .32], [-.6, -.68, -.08, 1.1, .58, .32], [.4, -.68, -.14, 1.08, .58, .32],
       [1.35, -.68, -.1, 1.16, .62, .32], [2.0, -.66, -.27, 1.1, .7, .36], [2.45, -.64, -.4, .96, .8, .45]],
     cabin: [[-1.3, null, .62], [-.85, .2, .56], [-.25, .36, .54], [.25, .35, .54], [.65, .15, .56], [1.02, null, .62]], cw: .64, bpillar: -9,
     head: [-.32, -.26, .5, .98], tail: [-.02, .04, .2, 1.05], grille: [-.6, -.42, .85], doors: [.55, -.6], bonnet: 1.1, deck: -2.0, mir: .75, front: 2.45,
     exhaust: [[0, -.22]], seat: { x: .36, y: -.5, z: -.2, sc: .55 }, roof: .36 },
-  { name: 'Supercar', r: [.46, .49], w: [.46, .56], track: .92, xin: .62,
+  { name: 'Supercar', bulge: .02, flare: 1.5, r: [.46, .49], w: [.46, .56], track: .92, xin: .62,
     body: [[-2.3, -.5, .1, 1.0, .78, .25], [-2.15, -.6, .2, 1.15, .76, .22], [-1.4, -.64, .18, 1.2, .7, .22], [-.6, -.66, .02, 1.12, .76, .22], [.4, -.67, -.04, 1.1, .78, .22],
       [1.35, -.66, -.06, 1.15, .82, .24], [2.0, -.64, -.17, 1.08, .84, .28], [2.42, -.6, -.32, .95, .86, .34]],
     cabin: [[-1.3, null, .6], [-.95, .26, .56], [-.4, .38, .54], [.1, .36, .54], [.75, .08, .58], [1.15, null, .62]], cw: .7, bpillar: -9,
     head: [-.4, -.34, .45, .95], tail: [-.04, .06, .3, 1.02], grille: [-.6, -.47, .75], doors: [.8, -.7], bonnet: 1.2, deck: -1.95, mir: .85, front: 2.42,
     exhaust: [[-.16, -.32], [.16, -.32]], seat: { x: .36, y: -.5, z: -.25, sc: .55 }, roof: .38 },
-  { name: 'Rally', r: [.44, .44], w: [.44, .48], track: .92, xin: .62,
+  { name: 'Rally', bulge: .03, flare: 1.6, r: [.44, .44], w: [.44, .48], track: .92, xin: .62,
     body: [[-2.06, -.54, .12, .98, .84, .3], [-1.96, -.6, .22, 1.12, .84, .28], [-1.35, -.62, .22, 1.2, .82, .28], [-.4, -.62, .16, 1.1, .84, .28], [.8, -.62, .12, 1.12, .84, .28],
       [1.35, -.6, .1, 1.2, .82, .28], [1.9, -.56, -.01, 1.1, .82, .3], [2.17, -.5, -.12, 1.0, .8, .35]],
     cabin: [[-1.98, null, .72], [-1.86, .62, .7], [-.6, .66, .68], [.05, .65, .68], [.5, .42, .7], [.8, null, .72]], cw: .84, bpillar: -.35,
@@ -94,7 +94,7 @@ const MODELS = [
     cabin: [[-2.9, null, .72], [-2.45, .44, .68], [-1.8, .56, .66], [1.2, .56, .66], [1.62, .44, .68], [2.0, null, .72]], cw: .86, bpillar: .3,
     head: [-.06, .04, .5, .92], tail: [.0, .1, .35, 1.0], grille: [-.2, -.04, .48], doors: [1.7, .35, -1.0, -2.45], bonnet: 2.15, deck: -3.1, mir: 1.7, front: 3.5,
     exhaust: [[-.5, -.5], [.5, -.5]], seat: { x: .4, y: -.4, z: .9, sc: .58 }, roof: .56 },
-  { name: 'Battle Wagon', scale: 1.18, r: [.6, .6], w: [.55, .55], track: 1.08, xin: .66,
+  { name: 'Battle Wagon', flare: 1.4, scale: 1.18, r: [.6, .6], w: [.55, .55], track: 1.08, xin: .66,
     body: [[-2.4, -.45, .55, 1.12, .96, .08], [-2.3, -.52, .62, 1.18, .96, .06], [0, -.55, .62, 1.2, .96, .06], [1.6, -.52, .6, 1.2, .95, .06], [2.25, -.45, .42, 1.16, .94, .1], [2.4, -.35, .3, 1.08, .92, .12]],
     cabin: [[-2.2, null, .92], [-2.12, 1.25, .9], [.8, 1.25, .9], [1.22, null, .92]], cw: .9, bpillar: -.6,
     head: [.12, .3, .6, .95], tail: [.2, .45, .85, 1.05], grille: [-.2, .35, .75], doors: [.75, -.6], bonnet: 1.22, deck: -2.2, mir: .75, front: 2.4,
@@ -144,6 +144,16 @@ function bodyRing(M, z) {
       if (s > 0 && wf > 0) { const tgt = aY + .08, d = tgt - y, sm = (y + tgt + Math.sqrt(d * d + .012)) / 2; y += (sm - y) * wf * wf * (3 - 2 * wf); }   // a fender swells over the wheel
       if (s > 0 && ax > M.xin - .05) y = Math.max(y, aY + .06);   // the fender always has real thickness over the tyre: no slit to see through
       else if (ax > M.xin && y < aY) y = aY;                                                                                                     // the arch opening
+    }
+    // shaping that every car gets: muscular haunches over the wheels, a raised power bulge down the bonnet, and a crisp
+    // shoulder line along the flanks that catches the light
+    if (!M.open) {
+      let flare = 0; wheelZ(M).forEach((zw, ax) => { const R = M.r[ax] + .35, dz = (z - zw) / R; if (Math.abs(dz) < 1) flare = Math.max(flare, (1 - dz * dz) ** 2 * (ax ? .055 : .04)); });
+      const side = Math.abs(c), hgt = (y - y0) / Math.max(.01, y1 - y0);
+      if (flare && side > .5 && hgt > .25 && hgt < .9) x += Math.sign(c) * flare * Math.sin((hgt - .25) / .65 * Math.PI) * (M.flare || 1);
+      if (s > .55 && z > M.bonnet + .08 && z < M.front - .35) { const u = (z - M.bonnet - .08) / Math.max(.1, M.front - .43 - M.bonnet), w2 = Math.max(0, 1 - (x / (hw * .55)) ** 2);
+        y += (M.bulge ?? .035) * w2 * w2 * Math.sin(Math.min(1, u * 1.4) * Math.PI / 2) * Math.min(1, (1 - u) * 6); }
+      if (s > 0 && s < .5 && side > .6) { const sl = (y - (y0 + (y1 - y0) * .72)) / .03; if (Math.abs(sl) < 1) x += Math.sign(c) * .012 * (1 - sl * sl); }
     }
     pts.push([x, y]);
   }
@@ -440,6 +450,8 @@ function wheelMeshes(rim, cap, popped) {
   A(R, 'cyl', M4.S(1.5, 1 + .02 / .3, 1.5), popped ? '#7a808a' : '#262a31');                              // sidewall
   A(G2, 'cyl', M4.S(1.24, 1 + .04 / .3, 1.24), rim === 'gold' ? '#ffd86a' : rim === 'black' ? '#3a3f49' : '#dfe5ee');
   A(G2, 'cyl', M4.S(1.08, 1 + .05 / .3, 1.08), '#2a2e35');
+  A(G2, 'cyl', M4.S(.98, .42, .98), '#8d939c'); A(G2, 'cyl', M4.S(.62, .48, .62), '#5a6068');                       // the brake disc and its hat, seen through the spokes
+  for (let k = 0; k < 12; k++) A(G2, 'cyl', M4.chain(M4.RY(k * .5236), M4.T(.38, 0, 0), M4.S(.05, .46, .05)), '#3a3f49');   // cross-drilled holes
   if (rim === 'mesh') for (let k = 0; k < 10; k++) A(G2, 'box', M4.chain(M4.RY(k * .6283), M4.T(.28, 0, 0), M4.RY(.5), M4.S(.6, k3, .06)), metal);
   else if (rim === 'tri') for (let k = 0; k < 3; k++) A(G2, 'box', M4.chain(M4.RY(k * 2.094), M4.T(.3, 0, 0), M4.S(.6, k3, .34)), metal);
   else if (rim === 'dish') { A(G2, 'cyl', M4.S(1.12, 1 + .06 / .3, 1.12), '#e8edf3'); for (let k = 0; k < 8; k++) A(G2, 'box', M4.chain(M4.RY(k * .785), M4.T(.2, 0, 0), M4.S(.4, 1 + .08 / .3, .1)), '#9aa3b2'); }

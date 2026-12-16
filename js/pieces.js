@@ -1181,6 +1181,7 @@ class World {
   // how far the island's rocky underside hangs below the road at sample i, f = -1..1 across: deep in the middle, shallow at the edges
   underDepth(i, f, k) {
     const T = this.track, S = T.S;
+    if (T.theme.key === 'sat') return 2.2;   // the satellite: a thin metal deck on a truss, not a lump of rock
     if (!this.underD) {
       const N = S.length, nz = x => { const i0 = Math.floor(x), u = x - i0, e = u * u * (3 - 2 * u); return hash2(i0, 77) * (1 - e) + hash2(i0 + 1, 77) * e; };
       const D = S.map((p, j) => 9 + 24 * nz(j / 22) + 8 * nz(j / 7 + 30));
@@ -1195,6 +1196,7 @@ class World {
     return 6.5 + D * c * (.75 + .5 * jag);
   }
   rockCol(depth, i, k) {
+    if (this.track.theme.key === 'sat') return (k + (i >> 2)) % 3 ? [.55, .57, .6] : [.78, .62, .28];   // grey panels and gold foil
     const h = hash2(i * .37, k * 1.3) * .12 - .06, band = depth + Math.sin(i * .21 + k) * 1.4;
     const c = band < 9 ? [.42, .3, .2] : band < 14 ? [.48, .36, .25] : band < 19 ? [.43, .38, .34] : band < 26 ? [.5, .45, .4] : [.36, .33, .31];
     return c.map(v => Math.max(0, v + h));
@@ -1220,7 +1222,7 @@ class World {
     const yel = H('#f0b429'), blk = H('#2a2d33'), dash = H('#d9dde2');
     const ice1 = H('#bfe6ff'), ice2 = H('#d8f1ff'), snow = H('#f2f7fb'), sand1 = H('#dcb877'), sand2 = H('#cfa964'), sandG = H('#c79a55');
     const blue = H('#2f8cff'), tube1 = H('#ffd23a'), tube2 = H('#2a2d33');
-    const jung = th.key === 'jungle', je1 = H('#5e4a36'), je2 = H('#6c5640'), je3 = H('#4e3d2c'), jk1 = H('#8f8a76'), jk2 = H('#5e7f3e'), jl1 = H('#c58a2e'), jl2 = H('#4f7a2e');
+    const sat = th.key === 'sat', jung = th.key === 'jungle', je1 = H('#5e4a36'), je2 = H('#6c5640'), je3 = H('#4e3d2c'), jk1 = H('#8f8a76'), jk2 = H('#5e7f3e'), jl1 = H('#c58a2e'), jl2 = H('#4f7a2e');
     for (let i = 0; i < N - 1; i++) {
       const a = S[i], b = S[i + 1];
       if (a.gap || b.gap || (a.roller >= 0 && b.roller >= 0) || (a.db >= 0 && b.db >= 0)) continue;
@@ -1242,6 +1244,13 @@ class World {
         if (al > w) col = a.pipe ? (hk < .5 ? snow : ice2) : mixc(g1, g2, nz, .06);
         else if (s > T.L - 8 && s < T.L - 2) col = ((Math.floor(s / 2) + Math.floor((lat + 100) / 2)) % 2) ? dark : white;
         else if (al > w - 1.4 && a.pin) col = (Math.floor(s / 3) % 2) ? H('#c9d0db') : H('#6b7280');   // chrome kerbs on the tables
+        else if (sat && al > w - 1.4) col = (Math.floor(s / 2.5) % 2) ? yel : blk;   // hazard-striped edges
+        else if (sat && a.spin >= 0) { // a solar panel: dark blue cells in a silver grid
+          const gx = ((al + 40) % 2.2) / 2.2, gz = (s % 2.2) / 2.2, line = gx < .06 || gz < .06;
+          col = line ? H('#aeb6c2') : mixc(H('#16285e'), H('#1d3678'), nz, .05); }
+        else if (sat) { // the deck: brushed metal plates with seams and rivet lines
+          const seam = (s % 6) < .25 || Math.abs(al - w * .5) < .12;
+          col = seam ? H('#5a616b') : mixc(H('#7f8691'), H('#8a919b'), (Math.floor(s / 6) % 2) * .5 + nz * .5, .04); }
         else if (jung && al > w - 1.4) col = (Math.floor(s / 3) + (hk < .3 ? 1 : 0)) % 2 ? mixc(jk1, jk1, 0, .12) : mixc(jk2, jk2, 0, .12);   // old mossy kerb stones
         else if (jung) { // a packed-earth jungle road: patchy, with darker wheel ruts and fallen leaves
           const rut = Math.abs(al - w * .42) < 1.2 || Math.abs(al - w * .1) < .7;
@@ -1431,6 +1440,12 @@ class World {
         if (k % 4 === 0) { const [lx, ly, lz] = edge(p, sg * (p.w + 6)); for (const [i2, j2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add('cyl', M4.TRS(lx + i2 * .8, ly + 1.8, lz + j2 * .8, 0, .15, 3.6, .15), '#f4f4f4');
           add('box', M4.TRS(lx, ly + 3.8, lz, a, 2.4, 1.4, 2.4), '#ff4d5e'); add('wedge', M4.TRS(lx, ly + 4.9, lz, a, 2.8, .8, 2.8), '#f4f4f4'); }
         solid(.4, 3);
+      } else if (TK === 'sat') { // on the satellite's deck: comms masts with blinking beacons, thruster quads, little dishes, radiator fins
+        const m = k % 4;
+        if (m === 0) { add('cyl', M4.TRS(x, y + 4, z, 0, .25, 8, .25), '#c9d0db'); for (let j = 1; j < 4; j++) add('box', M4.TRS(x, y + j * 2, z, a, 1.6 - j * .3, .08, .08), '#c9d0db'); addTo(glow, 'sphere', M4.TRS(x, y + 8.2, z, 0, .45, .45, .45), '#ff2a2a'); solid(.4, 8); }
+        else if (m === 1) { add('box', M4.TRS(x, y + .8, z, a, 2.2, 1.6, 2.2), '#d8b24a'); for (const [ox, oz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) add('cone', M4.chain(M4.T(x + ox * 1.3, y + .8, z + oz * 1.3), M4.RZ(-ox * 1.57), M4.RX(oz * 1.57), M4.S(.6, .8, .6)), '#4a4f58'); solid(1.3, 1.6); }
+        else if (m === 2) { add('cyl', M4.TRS(x, y + 1.5, z, 0, .3, 3, .3), '#9aa1ab'); add('cone', M4.chain(M4.T(x, y + 3.4, z), M4.RY(a + 1), M4.RX(-.9), M4.S(3.6, .9, 3.6)), '#e8edf5'); add('cyl', M4.chain(M4.T(x, y + 3.4, z), M4.RY(a + 1), M4.RX(-.9), M4.T(0, 1.2, 0), M4.S(.12, 2.2, .12)), '#9aa1ab'); solid(1, 4); }
+        else { for (let j = 0; j < 5; j++) add('box', M4.TRS(x + p.tx * (j - 2) * .9, y + 1.6, z + p.tz * (j - 2) * .9, a + Math.PI / 2, 3.2, 3.2, .08), '#e8edf5'); add('box', M4.TRS(x, y + .15, z, a, 1.2, .3, 4.6), '#5a6068'); solid(1.8, 3.2); }
       } else if (TK === 'moon') { // antennas, little habitat domes and solar panels
         if (k % 2) { add('cyl', M4.TRS(x, y + 3, z, 0, .2, 6, .2), '#c9d0db'); add('cone', M4.chain(M4.T(x, y + 6.2, z), M4.RX(.6), M4.S(2.2, .6, 2.2)), '#e8edf5'); addTo(glow, 'sphere', M4.TRS(x, y + 6.6, z, 0, .3, .3, .3), '#ff3b2f'); solid(.4, 6); }
         else { add('sphere', M4.TRS(x, y, z, 0, 5, 4.4, 5), '#e8edf5'); addTo(glow, 'box', M4.TRS(x - p.tz * sg * 2.4, y + 1, z + p.tx * sg * 2.4, a, .05, .6, 1.6), '#9fe7ff');
@@ -1533,7 +1548,7 @@ class World {
         }
         if (!a.tunnel && !a.pipe && !a.bouncy && !a.pin && !a.street && !a.yard && !a.court && !a.wallTop && !a.pc && !a.chute && !a.pier && !a.traffic && a.train < 0 && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && a.s > 20) { // trees, bushes, flowers and rocks on the verges
           const r = hash2(i * 1.7, sg), kinds = th.trees || ['pine'];
-          if (r < (TK === 'jungle' ? .2 : .12)) {
+          if (TK === 'sat') { /* bare metal deck: no plants or rocks */ } else if (r < (TK === 'jungle' ? .2 : .12)) {
             const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .75 + hash2(sg, i) * .65;
             tree(d, x, y, z, s, kinds[Math.floor(hash2(i, sg * 5) * kinds.length)], i);
             this.trees.set(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096, [x, z]);
@@ -1613,7 +1628,7 @@ class World {
           }
         }
       }
-      if (sp >= 0 && (i - T.spins[sp].i0) % 5 === 0) { // the tube's rings: a hoop of panels around the road
+      if (sp >= 0 && TK === 'sat') { /* the solar wings tilt as a whole: no tube */ } else if (sp >= 0 && (i - T.spins[sp].i0) % 5 === 0) { // the tube's rings: a hoop of panels around the road
         const p = a, Rr = T.tubeR(p) + .6, K = 28, seg = 2 * Math.PI * Rr / K + .1, n = [p.tz, 0, -p.tx], t = [p.tx, 0, p.tz];
         for (let k = 0; k < K; k++) {
           const ang = (k + .5) / K * Math.PI * 2, c = Math.cos(ang), sn = Math.sin(ang);
@@ -1659,6 +1674,13 @@ class World {
     });
     // rocking tube: solid plates under each end so you never see sky through the seam, plus heavy collars
     T.spins.forEach(sp => {
+      if (TK === 'sat') { // the solar wing's pivot: a fat bearing drum at each end on a pylon, and a spine running down its axis
+        for (const i of [sp.i0, sp.i1]) { const p = S[i];
+          add('cyl', M4.chain(M4.T(p.x, p.y - 1.4, p.z), M4.RY(p.ang), M4.RX(Math.PI / 2), M4.S(3.4, 2.6, 3.4)), '#c9d0db');
+          addTo(glow, 'cyl', M4.chain(M4.T(p.x, p.y - 1.4, p.z), M4.RY(p.ang), M4.RX(Math.PI / 2), M4.S(3.5, .4, 3.5)), '#ffb02a');
+          add('box', M4.TRS(p.x, p.y - 9, p.z, p.ang, 1.6, 14, 1.6), '#7f8691'); }
+        return;
+      }
       for (const i of [sp.i0, sp.i1]) {
         const p = S[i], Rr = p.E + 1.6;
         add('box', M4.TRS(p.x, p.y - Rr / 2 - .4, p.z, p.ang, Rr * 2, Rr, 1.6), '#4b3626');
@@ -2267,6 +2289,24 @@ class World {
       for (let k = 0; k < 2; k++) { const u = k / 2, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u + .04, z = a.z + (b.z - a.z) * u; add('box', M4.TRS(x, y, z, a.ang, a.E * 2, .08, .85), k % 2 ? '#a07a4a' : '#8f6a3e'); }
       if (i % 3 === 0) for (const sg of [-1, 1]) { const [x, y, z] = edge(a, sg * (a.E - .5)); add('cyl', M4.TRS(x, (y + (T.sea ?? y - 20)) / 2 - 1, z, 0, .9, y - (T.sea ?? y - 20) + 4, .9), '#6a4a2a'); }
     }
+    // ---- the satellite: a truss under the deck, Earth far below, the sun blazing
+    if (TK === 'sat') {
+      for (let i = 2; i < N - 2; i += 4) { const p = S[i], q = S[i + 4]; if (!q || p.gap || q.gap || p.spin >= 0 || q.spin >= 0 || p.db >= 0) continue;
+        for (const sg of [-1, 1]) { const [x0, y0, z0] = edge(p, sg * p.E * .7), [x1, y1, z1] = edge(q, sg * q.E * .7);
+          span(d, [x0, y0 - 6.5, z0], [x1, y1 - 6.5, z1], 0, .5, .5, '#9aa1ab');                       // the bottom chord
+          span(d, [x0, y0 - 2.3, z0], [x1, y1 - 6.5, z1], 0, .3, .3, '#b8bfc9');                       // diagonals
+          add('box', M4.TRS(x0, y0 - 4.3, z0, p.ang, .35, 4.2, .35), '#b8bfc9'); }
+        add('box', M4.TRS(p.x, p.y - 6.5, p.z, p.ang, p.E * 1.4, .4, .4), '#9aa1ab');
+        if (i % 12 === 2) addTo(glow, 'sphere', M4.TRS(p.x, p.y - 6.8, p.z, 0, .35, .35, .35), i % 24 === 2 ? '#ff2a2a' : '#3ddc84'); }
+      const cx = T.w * CELL / 2, cz = T.h * CELL / 2;
+      const ER = 3200, EX = cx + 300, EY = T.midY - 650 - ER, EZ = cz - 200;   // Earth, far below: lit by the sun, so it's a real ball with a day side
+      add('sphere', M4.TRS(EX, EY, EZ, 0, ER * 2, ER * 2, ER * 2), '#1b3f8a');
+      const onEarth = (r, a, up) => [EX + Math.cos(a) * r, EY + Math.sqrt(ER * ER - r * r) + up, EZ + Math.sin(a) * r];
+      for (let k = 0; k < 11; k++) { const r = 200 + k * 130, a = k * 1.9, [x, y, z] = onEarth(r, a, -30), tilt = Math.asin(r / ER);
+        add('lowsphere', M4.chain(M4.T(x, y, z), M4.RY(-a), M4.RZ(tilt), M4.S(520 + k * 40, 70, 330)), k % 3 ? '#3a6b36' : '#b59a62'); }   // continents
+      for (let k = 0; k < 16; k++) { const r = 150 + k * 95, a = k * 2.7, [x, y, z] = onEarth(r, a, 12), tilt = Math.asin(r / ER);
+        add('lowsphere', M4.chain(M4.T(x, y, z), M4.RY(-a), M4.RZ(tilt), M4.S(380, 22, 190)), '#f2f6ff'); }   // cloud swirls
+    }
     // ---- the Moon: Earth hanging in the black sky
     if (TK === 'moon') { const ex = T.w * CELL / 2 + 650, ez = T.h * CELL / 2 - 500;
       addTo(glow, 'sphere', M4.TRS(ex, 260, ez, 0, 150, 150, 150), '#2f6fd8');
@@ -2431,7 +2471,7 @@ class World {
     }
     // rocks hanging under the islands
     for (let i = 6; i < N - 6; i += 5) {
-      const p = S[i]; if (p.gap || p.spin >= 0 || p.db >= 0 || p.roller >= 0 || hash2(i, 41) < .35) continue;
+      const p = S[i]; if (TK === 'sat' || p.gap || p.spin >= 0 || p.db >= 0 || p.roller >= 0 || hash2(i, 41) < .35) continue;
       const f = (hash2(i, 42) - .5) * 1.3, k = Math.round((f + 1) / 2 * 10), yb = p.y - this.underDepth(i, f, k) + 1.5, lat = f * p.E;
       const len = 6 + hash2(i, 43) * 16, w = 3 + hash2(i, 44) * 5, x = p.x + p.tz * lat, z = p.z - p.tx * lat;
       Nature.spike(d, x, yb + 1, z, w * .55, len, i, IOPT.rock);
@@ -2472,6 +2512,16 @@ class World {
       this.bgList.push([x, y, z, sz, i]);
       const rk = k => ROCK[(i + k) % 4];
       let kind = Math.floor(H(i, 0) * 7);
+      if (TK === 'sat') { // out here the 'islands' are other bits of the satellite and passing spacecraft: a foil-wrapped module with solar wings
+        const L2 = sz * 1.2, ya = H(i, 3) * 6.28, M = M4.chain(M4.T(x, y, z), M4.RY(ya), M4.RX((H(i, 4) - .5) * .6));
+        add('cyl', M4.mul(M, M4.chain(M4.RZ(Math.PI / 2), M4.S(sz * .5, L2, sz * .5))), H(i, 5) < .5 ? '#c9a24a' : '#d9dde2');
+        add('cyl', M4.mul(M, M4.chain(M4.T(L2 * .55, 0, 0), M4.RZ(Math.PI / 2), M4.S(sz * .38, L2 * .12, sz * .38))), '#9aa1ab');
+        for (const sg of [-1, 1]) { add('box', M4.mul(M, M4.TRS(0, 0, sg * sz * 1.1, 0, .2, .2, sz * 1.2)), '#c9d0db');
+          for (let j = 0; j < 3; j++) add('box', M4.mul(M, M4.TRS((j - 1) * L2 * .3, 0, sg * sz * (1.1 + .55), .0, L2 * .28, .12, sz * 1.1)), '#1d3678'); }
+        if (H(i, 6) < .5) add('cone', M4.mul(M, M4.chain(M4.T(-L2 * .6, sz * .3, 0), M4.RZ(1.2), M4.S(sz * .7, sz * .2, sz * .7))), '#e8edf5');
+        addTo(glow, 'sphere', M4.mul(M, M4.TRS(L2 * .62, sz * .2, 0, 0, .8, .8, .8)), '#ff2a2a');
+        return;
+      }
       if (TK === 'desert') { // a red-rock mesa instead: banded walls, a flat sandy top and cacti
         Nature.island(d, x, y, z, sz, i + 1, { grass: ['#e0bf78', '#d4a95e'], dirt: ['#c4703c', '#b0602f'], rock: IOPT.rock, depth: 2.4 });
         for (let k = 0; k < 5; k++) { const a = H(i, k + 50) * 6.28, r = sz * Math.sqrt(H(i, k + 51)) * .7; tree(d, x + Math.cos(a) * r, y + .3, z + Math.sin(a) * r, sz * .05, 'cactus', i + k); }
@@ -2575,13 +2625,13 @@ class World {
       const a = i / 26 * Math.PI * 2 + hash2(i, 1) * .5, far = i % 3 === 0, rr = R + (far ? 320 : 70) + hash2(i, 2) * 200;
       bgIsland(i, cx + Math.cos(a) * rr, T.midY - 35 + hash2(i, 3) * (far ? 140 : 80), cz + Math.sin(a) * rr, far ? 40 + hash2(i, 4) * 40 : 16 + hash2(i, 4) * 26);
     }
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < (TK === 'sat' ? 0 : 70); i++) {
       const x = cx + (hash2(i, 11) - .5) * R * 3.2, z = cz + (hash2(i, 12) - .5) * R * 3.2, y = T.minY - 45 + hash2(i, 13) * 30, s = 12 + hash2(i, 14) * 22;
       for (let k = 0; k < 3; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1) * s * .7, y + (k === 1 ? s * .15 : 0), z + hash2(i, k) * 6, 0, s * 1.3, s * .45, s), '#ffffff');
     }
     // ---- waterfalls pouring off the islands (lots on the lush tracks, none on the neon one)
     {
-      const nWF = { falls: 9, desert: 1, neon: 0, snow: 3, air: 0 }[TK] ?? 4, used = [];
+      const nWF = { falls: 9, desert: 1, neon: 0, snow: 3, air: 0, sat: 0, moon: 0 }[TK] ?? 4, used = [];
       const okAt = i => { const q = S[i]; return q && !q.gap && !q.pipe && !q.pin && !q.street && q.train < 0 && q.db < 0 && q.spin < 0 && q.roller < 0 && !q.tunnel && !q.bouncy && !q.updraft && Math.abs(q.bank) < .12; };
       for (let tries = 0; this.falls.length < nWF && tries < 800; tries++) {
         const i = 30 + Math.floor(hash2(tries, 77) * (N - 60)), p = S[i], sg = hash2(tries, 78) < .5 ? -1 : 1;
@@ -2711,7 +2761,7 @@ class World {
         for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI, a1 = (k + 1) / n * Math.PI, P0 = edge(rp, -Math.cos(a0) * rr), P1 = edge(rp, -Math.cos(a1) * rr); P0[1] = cy + Math.sin(a0) * rr; P1[1] = cy + Math.sin(a1) * rr; span(veil, P0, P1, 0, 1.75, .6, c); }
       });
     }
-    for (let i = 0; i < (TK === 'moon' ? 0 : 40); i++) { // puffy clouds at track height (none on the Moon), drifting between the islands
+    for (let i = 0; i < (TK === 'moon' || TK === 'sat' ? 0 : 40); i++) { // puffy clouds at track height (none on the Moon), drifting between the islands
       const x = cx + (hash2(i, 61) - .5) * R * 2.6, z = cz + (hash2(i, 62) - .5) * R * 2.6, y = T.midY - 10 + hash2(i, 63) * 60, s2 = 8 + hash2(i, 64) * 14;
       const inf = T.info(x, z); if ((inf && inf.al < inf.p.E + 30) || nearRail(x, z, 30)) continue;
       for (let k = 0; k < 4; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1.5) * s2 * .6, y + (k % 2 ? s2 * .18 : 0), z + hash2(i, k + 3) * 5, 0, s2 * (1.1 + hash2(i, k) * .4), s2 * .55, s2 * .9), '#ffffff');
@@ -3200,7 +3250,7 @@ class World {
     this.drawFeatures(t);
     GL.draw(m.clouds, I, this.track.theme.night ? [.32, .26, .55] : [1, 1, 1], 1, this.track.theme.night ? .25 : .55, GL.MAT.PLAIN, false);
     if (m.veil && m.veil.count) GL.draw(m.veil, I, [1, 1, 1], .55, .75, GL.MAT.PLAIN, false);
-    { // flocks of birds circling over the track
+    if (this.track.theme.key !== 'sat' && this.track.theme.key !== 'moon') { // flocks of birds circling over the track (not in space)
       const T2 = this.track, cx = T2.w * CELL / 2, cz = T2.h * CELL / 2;
       for (let f = 0; f < 3; f++) {
         const ang = t * (.05 + f * .015) * (f % 2 ? -1 : 1) + f * 2.1, rad = 120 + f * 70, fx0 = cx + Math.cos(ang) * rad, fz0 = cz + Math.sin(ang) * rad, fy = T2.midY + 35 + f * 12;
@@ -3215,6 +3265,15 @@ class World {
       }
     }
     if (m.glass.count && !noRoof) GL.draw(m.glass, I, [1, 1, 1], .42, .25, GL.MAT.GLOSS, false);
+    if (this.track.theme.key === 'sat') { // the satellite's main solar arrays: huge wings either side, slowly turning to follow the sun
+      const T2 = this.track, cx = T2.w * CELL / 2, cz = T2.h * CELL / 2, yy = T2.midY + 30;
+      for (let k = 0; k < 4; k++) { const ox = (k < 2 ? -1 : 1) * 520, oz = (k % 2 ? -1 : 1) * 160, rot = t * .08 + k * .4;
+        const B = M4.chain(M4.T(cx + ox, yy, cz + oz), M4.RX(rot));
+        GL.draw('box', M4.mul(B, M4.S(380, 2, 2)), '#c9d0db', 1, 0, GL.MAT.GLOSS);
+        for (let j = -5; j <= 5; j++) if (j) GL.draw('box', M4.mul(B, M4.TRS(j * 33, 0, 0, 0, 31, .6, 90)), '#1d3678', 1, .05, GL.MAT.GLOSS);
+      }
+      GL.draw('box', M4.TRS(cx, yy, cz, 0, 1100, 4, 4), '#9aa1ab', 1, 0, 0);   // the spine they hang off
+    }
     this.track.spins.forEach((sp, k) => {
       const saved = this.track.time; this.track.time = t;
       this.buildTerrain(k);                       // the floor twists, so it's rebuilt every frame

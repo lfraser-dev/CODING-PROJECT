@@ -1605,7 +1605,7 @@ function render(dt) {
   }
   show('mirror', showMirror); document.body.classList.toggle('mirror', showMirror);
   const th = G.world.track.theme;
-  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? 180 : 600, fogF: racing ? 800 : 2200, hazeY: G.world.track.minY - 25, night: th.night || 0, views, look: G.cam.look });
+  GL.begin(G.VP, G.eye, { focus: G.focus, radius: G.radius, skyTop: hexRGB(th.sky[0]), skyHor: hexRGB(th.sky[1]), sun: th.sun, fogN: racing ? (th.key === 'sat' ? 500 : 180) : 600, fogF: racing ? (th.key === 'sat' ? 1700 : 800) : 2200, hazeY: th.key === 'sat' ? -1e5 : G.world.track.minY - 25, night: th.night || 0, views, look: G.cam.look });
   const sp = racing && G.follow ? speedOf(G.follow) : 0;
   const sl = $('speedlines'); sl.style.opacity = (Math.max(0, Math.min(.6, (sp - 34) / 22)) * (G.fpMode ? .3 : 1) * (G.world.track.theme.night ? .35 : 1)).toFixed(2);   // (subtle, and barely there on the dark night maps)   // much lighter in first person sl.style.transform = `rotate(${(Math.random() * 6) | 0}deg) scale(1.2)`;
   const t = racing || G.phase === 'results' ? G.hz : G.clock;
