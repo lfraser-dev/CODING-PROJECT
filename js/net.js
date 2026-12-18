@@ -108,9 +108,9 @@ const Net = (() => {
     return id;
   }
 
-  async function mqttJoin(code) {
+  async function mqttJoin(code, pid) {
     await loadScript('mqtt', MQTT_LIBS, () => window.mqtt && window.mqtt.connect);
-    const id = 'c' + rid(), base = 'roadworks/v2/' + code + '/';
+    const id = pid || 'c' + rid(), base = 'roadworks/v2/' + code + '/';
     const will = { topic: base + 'h', payload: JSON.stringify({ from: id, m: { t: 'bye', drop: 1 } }), retain: false, qos: 1 };
     // ask every server at once; use the one that has the room
     let reached = 0;
@@ -245,8 +245,8 @@ const Net = (() => {
     };
     return id;
   }
-  function localJoin(code) {
-    const id = 'c' + rid(), bc = new BroadcastChannel('roadworks-' + code);
+  function localJoin(code, pid) {
+    const id = pid || 'c' + rid(), bc = new BroadcastChannel('roadworks-' + code);
     bc.onmessage = e => {
       const { from, to, m, except } = e.data || {};
       if (!from || from === id) return;
@@ -273,12 +273,13 @@ const Net = (() => {
     try { return await mqttHost(code); }
     catch (e) { console.warn('[roadworks] message server failed, trying direct connections', e); return peerHost(code); }
   }
-  async function join(code, handlers) {
+  // pid: the id we had last time in this room (kept for this tab), so a refresh or a dropped connection comes back as the same player
+  async function join(code, handlers, pid) {
     H = handlers;
-    if (want === 'local') return localJoin(code);
+    if (want === 'local') return localJoin(code, pid);
     if (want === 'peer') return peerJoin(code);
     let err;
-    try { return await mqttJoin(code); } catch (e) { err = e; }
+    try { return await mqttJoin(code, pid); } catch (e) { err = e; }
     // maybe the host could only open a direct-connection room
     try { return await peerJoin(code); } catch (e) { throw err; }
   }

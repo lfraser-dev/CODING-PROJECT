@@ -713,7 +713,7 @@ const Weap = (() => {
         if (arr3(e.p) && arr3(e.v) && LIFE[e.kind]) { W.shells.push({ kind: e.kind, p: e.p, v: e.v, life: LIFE[e.kind], real: false, by: typeof e.by === 'number' ? e.by : -1, tg: Array.isArray(e.tg) ? e.tg.filter(arr3).slice(0, 6) : undefined }); (SFX[e.kind === 'rocket' ? 'rpg' : e.kind] || SFX.grenade)(); if (e.kind === 'mortar' && W.shells.length) W.shells[W.shells.length - 1].aimY = Number.isFinite(e.ay) ? e.ay : undefined; }
         break;
       case 'bullet':
-        if (arr3(e.a) && arr3(e.b) && BSPEED[e.type]) { W.bullets.push({ a: e.a, b: e.b, t: 0, T: v3.len(v3.sub(e.b, e.a)) / BSPEED[e.type], type: e.type }); if (Math.hypot(e.a[0] - G.eye[0], e.a[2] - G.eye[2]) < 90) (SFX[e.type] || SFX.pistol)(); }
+        if (arr3(e.a) && arr3(e.b) && BSPEED[e.type]) { W.bullets.push({ a: e.a, b: e.b, t: 0, T: v3.len(v3.sub(e.b, e.a)) / BSPEED[e.type], type: e.type }); if (G.eye && Math.hypot(e.a[0] - G.eye[0], e.a[2] - G.eye[2]) < 90) (SFX[e.type] || SFX.pistol)(); }
         break;
       case 'boom': if (arr3(e.p)) { boom(e.p[0], e.p[1], e.p[2], '#ff8a1f', 30); SFX.boom(); } break;
       case 'shot':
