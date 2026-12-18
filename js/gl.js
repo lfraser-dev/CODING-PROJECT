@@ -130,14 +130,14 @@ const GL = (() => {
         float rays = .45 + .55*vnoise(vec2(wv*18., fi*7. + uTime*.4));
         a += cur*rays*(.7 - fi*.15); }
       float hgt = smoothstep(-.02, .22, d.y)*smoothstep(.95, .4, d.y);
-      vec3 ac = mix(vec3(.1, 1., .5), vec3(.75, .3, 1.), smoothstep(.18, .6, d.y));
+      vec3 ac = mix(vec3(.12, 1., .55), vec3(.55, .35, 1.), smoothstep(.3, .75, d.y));
       c += ac*a*hgt*1.1;
     }
     if (uFx.x == 2.) { // under the sea: light from the surface above, shafts of it slanting down, a shimmering surface overhead
       float up = clamp(d.y*.5 + .5, 0., 1.);
       float az = atan(d.z, d.x);
       float sh = vnoise(vec2(az*9., uTime*.12))*vnoise(vec2(az*23. + 3., uTime*.2));
-      c += vec3(.35, .65, .75)*sh*smoothstep(.1, .8, up)*.55;
+      c += vec3(.3, .6, .7)*sh*smoothstep(.15, .85, up)*.4;
       if (d.y > .45) { vec2 q = d.xz/d.y*6.; float rip = vnoise(q + uTime*.3)*vnoise(q*1.7 - uTime*.25); c += vec3(.6, .85, .9)*smoothstep(.25, .55, rip)*smoothstep(.45, .9, d.y)*.6; }
       return c;
     }
@@ -194,6 +194,8 @@ const GL = (() => {
     float hemi = .5+.5*n.y;
     vec3 amb = mix(vec3(.40,.40,.42), vec3(.50,.60,.78), hemi);   // light bounces up off the sea of clouds below
     amb = mix(amb, mix(vec3(.2,.17,.34), vec3(.34,.32,.62), hemi), uNight);   // at night: a dim violet glow
+    if (uFx.x == 1.) amb = mix(vec3(.12, .19, .26), vec3(.27, .43, .5), hemi);   // polar night: a cold blue fill with a breath of green from the aurora
+    if (uFx.x == 2.) amb = mix(vec3(.08, .2, .26), vec3(.22, .45, .55), hemi);   // deep water: blue-green light from above, dark below
     vec3 c = base*(amb*.85 + uSun*d*1.05);
     if(spec>0.){ vec3 hv = normalize(uLight - V); c += uSun*pow(max(dot(n,hv),0.), 60.)*spec*sh; }
     if(uMat==4){ float fr = pow(1.-max(dot(n,-V),0.), 3.); c += sky(reflect(V,n))*fr*.35; }
@@ -250,7 +252,7 @@ const GL = (() => {
       vec2 q1 = cp + vec2(sin(cp.y*1.7 + T2), cos(cp.x*1.5 - T2*.8))*.6, q2 = cp*1.6 + vec2(cos(cp.y*2.1 - T2*1.2), sin(cp.x*1.9 + T2))*.5;
       float ca = pow(abs(sin(q1.x*3.1) + sin(q1.y*3.4)), 3.)*.12 + pow(abs(sin(q2.x*2.6 + q2.y*2.2)), 6.)*.35;
       c *= vec3(.78, .9, .98);   // the water soaks up the reds
-      c += base*vec3(.55, .8, .85)*ca*.55*max(n.y, 0.)*(.6 + .4*sh)*smoothstep(260., 40., dist);
+      c += base*vec3(.55, .8, .85)*ca*.4*max(n.y, 0.)*(.6 + .4*sh)*smoothstep(220., 30., dist);
     }
     float f = smoothstep(uFogN, uFogF, dist);
     f = max(f, smoothstep(uHazeY, uHazeY-110., vW.y));   // haze in the depths: pillars and towers vanish into it
@@ -333,20 +335,36 @@ const GL = (() => {
   float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
   void main(){
     float fog = smoothstep(uFogN, uFogF, length(vW - uCam));
-    if (uKind == 2) { // a tongue of flame: wide and white-hot at the base, licking up to a flickering orange-red tip
-      float y = q.y*.5 + .5;                                                   // 0 at the base, 1 at the tip
-      float t = uT*3.2 + uSeed*13.;
-      float wob = (vn(vec2(y*3. - t*1.7, uSeed*5.)) - .5)*.5*y + (vn(vec2(y*7. - t*3.1, uSeed*9. + 3.)) - .5)*.18*y;
-      float x = q.x - wob;
-      float wid = .8*pow(max(1. - y, 0.), .55)*(.75 + .25*smoothstep(0., .3, y));   // a teardrop: round base, pointed top
-      float tear = vn(vec2(q.x*3. + uSeed*4., y*4. - t*2.3));                          // ragged, breaking-up edges near the top
-      float e = abs(x)/max(wid, .001) + (tear - .5)*.55*y;
-      float body = smoothstep(1., .55, e)*smoothstep(0., .12, y + .02);
-      if (body <= 0.003) discard;
-      float core = smoothstep(.55, 0., e)*smoothstep(.85, .1, y);                       // the hottest part: low and in the middle
-      vec3 c = mix(uCol.rgb, vec3(1., .93, .7), core*.8);
-      float a = body*uCol.a*(1. - fog);
-      o = vec4(c*a*(.5 + .75*core), a*.6); return; }   // (premultiplied: it adds light AND dims what's behind a little, so it stays orange on a bright sky)
+    if (uKind == 2) { // fire: turbulent flame rising and breaking up, white-yellow where it's hottest, through orange to a dark red edge
+      float y = .5 - q.y*.5, t = uT*2.4 + uSeed*17.;                            // y: 0 at the base, 1 at the top (the quad runs top-down)
+      vec2 p = vec2(q.x*1.15, y);
+      vec2 w = vec2(vn(p*vec2(2.3, 1.8) + vec2(uSeed*3.1, -t*1.3)), vn(p*vec2(2.1, 1.6) + vec2(uSeed*5.7 + 7., -t*1.1))) - .5;
+      p.x += w.x*(.25 + .55*y);                                                 // domain warp: the flame sways and curls more towards the top
+      float n = vn(vec2(p.x*3., p.y*3.4 - t*2.2) + uSeed*2.)*.55 + vn(vec2(p.x*6.5, p.y*7. - t*3.6) + uSeed*4.)*.3 + vn(vec2(p.x*13., p.y*14. - t*5.5))*.15;
+      float shape = 1.05 - y*1.05 - abs(p.x)*(1.25 + y*1.5);                    // broad at the base, narrowing upwards
+      float dens = shape + (n - .5)*(.75 + .5*y);
+      float a = smoothstep(-.06, .42, dens)*smoothstep(-.02, .16, y)*smoothstep(1., .7, abs(q.x))*smoothstep(1., .82, y);
+      if (a <= 0.004) discard;
+      float lum = dot(uCol.rgb, vec3(.3, .5, .2));                                // the particle cools as it ages: its colour says how hot it still is
+      float heat = clamp((dens*1.5 - y*.35)*(.35 + .75*lum), 0., 1.);
+      vec3 c = mix(vec3(.55, .07, .02), vec3(1., .38, .05), smoothstep(.0, .35, heat));
+      c = mix(c, vec3(1., .7, .2), smoothstep(.35, .75, heat)); c = mix(c, vec3(1., .93, .7), smoothstep(.88, 1., heat));
+      c = mix(c, vec3(.18, .1, .08), smoothstep(.55, .15, lum)*smoothstep(.2, .7, y)*.6);   // old flame turning to soot at the top
+      a *= uCol.a*(1. - fog);
+      o = vec4(c*a*(.7 + .6*heat), a*(.55 + .35*(1. - heat))); return; }   // (premultiplied: adds light, and blocks enough of what's behind that it stays fiery against a bright sky)
+    if (uKind == 3) { // a fireball: a billowing ball, white-hot in the middle, orange, then dark and sooty round the rolling edge
+      float r = length(q), t = uT*1.6 + uSeed*11.;
+      vec2 w = vec2(vn(q*2.2 + vec2(uSeed*3., t*.7)), vn(q*2.2 + vec2(uSeed*5. + 4., -t*.6))) - .5;
+      float n = vn((q + w*.6)*3.2 + uSeed*2.)*.6 + vn((q + w*.4)*7. - t*.5)*.4;
+      float e = r + (n - .5)*.55;
+      float a = smoothstep(1., .62, e);
+      if (a <= 0.004) discard;
+      float lum = dot(uCol.rgb, vec3(.3, .5, .2));
+      float heat = clamp((1. - e*1.15 + (n - .5)*.4)*(.3 + .85*lum), 0., 1.);
+      vec3 c = mix(vec3(.16, .09, .07), vec3(.75, .16, .03), smoothstep(.05, .3, heat));
+      c = mix(c, vec3(1., .5, .08), smoothstep(.3, .6, heat)); c = mix(c, vec3(1., .9, .6), smoothstep(.78, 1., heat));
+      a *= uCol.a*(1. - fog);
+      o = vec4(c*a*(.75 + .5*heat), a*(.75 + .2*(1. - heat))); return; }
     float r = length(q); if (r > 1.) discard;
     if (uKind == 1) { // glow: a hot core fading out, added on top
       float a = pow(1. - r, 2.4); vec3 c = uCol.rgb*(.8 + 1.1*pow(1. - r, 5.));

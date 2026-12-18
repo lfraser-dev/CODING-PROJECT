@@ -375,6 +375,12 @@ class World {
           for (let j = -2; j <= 2; j++) { const lat = j * p.E * .38 + cu * ((t * 6) % 3.5), ya = p.ang + (cu > 0 ? Math.PI / 2 : -Math.PI / 2);
             for (const s2 of [-1, 1]) GL.draw('box', M4.chain(M4.T(p.x + p.tz * lat, p.y + .08, p.z - p.tx * lat), M4.RY(ya), M4.RY(s2 * .6), M4.T(s2 * .55, 0, 0), M4.S(1.3, .03, .35)), '#5ffff0', Math.abs(cu) * .7, 1, 0, false); }
           if (Math.random() < .5) { const lat = -cu * p.E; G.particles.push({ x: p.x + p.tz * lat, y: p.y + .5 + Math.random() * 3, z: p.z - p.tx * lat, vx: p.tz * cu * 14, vy: .5, vz: -p.tx * cu * 14, life: 2, max: 2, col: '#d8f4ff', s: .25, g: 0, a: .7 }); } } }
+      for (let i = 8; i < T.S.length - 8; i += 11) { // shafts of sunlight slanting down through the water, shimmering
+        const p = T.S[i], sg = hash2(i, 61) < .5 ? -1 : 1, lat = sg * (p.E + 6 + hash2(i, 62) * 30), x = p.x + p.tz * lat, z = p.z - p.tx * lat;
+        if (Math.hypot(x - eye[0], z - eye[2]) > 320) continue;
+        const sh = .5 + .5 * Math.sin(t * .8 + i), w = 3 + hash2(i, 64) * 5;
+        GL.draw('box', M4.chain(M4.T(x, p.y + 30, z), M4.RY(hash2(i, 63) * 3), M4.RZ(.22), M4.S(w, 110, .2)), '#a8ecff', .05 + .05 * sh, 1, 0, false);
+        GL.draw('box', M4.chain(M4.T(x, p.y + 30, z), M4.RY(hash2(i, 63) * 3 + 1.57), M4.RZ(.22), M4.S(w * .7, 110, .2)), '#a8ecff', .04 + .04 * sh, 1, 0, false); }
       const cx = T.w * CELL / 2, cz = T.h * CELL / 2;
       { const a = t * .045, wx = cx + Math.cos(a) * 300, wz = cz + Math.sin(a) * 300, wy = T.midY + 55 + Math.sin(t * .3) * 8;   // a humpback whale, gliding round in a huge circle
         const R = M4.chain(M4.T(wx, wy, wz), M4.RY(-a), M4.RX(Math.sin(t * .6) * .08)), Wd = (prim, m, c) => GL.draw(prim, M4.mul(R, m), c, 1, 0, 4), fl = Math.sin(t * 1.2) * .35;
@@ -1413,10 +1419,10 @@ class World {
           col = rut ? mixc(je3, je1, .3 + nz * .4, .06) : mixc(je1, je2, nz, .08); }
         else if (th.key === 'aurora' && al > w - 1.4) col = mixc(H('#f2f7fb'), H('#e4eef5'), nz, .05);   // snowbanks at the edges of the ice road
         else if (th.key === 'aurora' && !a.kick && !(s > T.L - 8)) { const tr = Math.abs(Math.abs(lat) - 2.6) < .7;   // ploughed ice: blue-grey, polished in the wheel tracks, cracked here and there
-          col = tr ? mixc(H('#93b0c6'), H('#9ab6cb'), hk, .03) : mixc(H('#b2c9d9'), H('#bcd1e0'), nz, .04); }
+          col = al > w - 2.6 ? mixc(H('#c9d8e4'), H('#b9cbd9'), nz, .08) : tr ? mixc(H('#2c3a47'), H('#323f4c'), hk, .03) : mixc(H('#3a4958'), H('#435262'), nz, .05); }   // a dark ice road, snow blown along its edges
         else if (th.key === 'deep' && al > w - 1.2) col = (Math.floor(s / 2.4) % 2) ? H('#c9a64a') : H('#b8953a');   // a gold kerb
         else if (th.key === 'deep' && !a.kick && !(s > T.L - 8)) { const sl = Math.floor(s / 4.8), cl = Math.floor((lat + 100) / 4), jn = s % 4.8 < .25 || (lat + 100) % 4 < .2;   // marble paving slabs with gold inlay down the middle
-          col = jn ? H('#7d776a') : Math.abs(lat) < .25 ? H('#c9a23a') : mixc(H('#b9b19e'), H('#aba391'), hash2(sl, cl), .05); }
+          col = jn ? H('#16262b') : Math.abs(lat) < .3 ? H('#d9b24a') : mixc(H('#2e464d'), H('#36525a'), hash2(sl, cl), .05); }   // dark sea-green stone slabs, a gold line down the middle
         else if (al > w - 1.4) col = sp >= 0 ? ((Math.floor(s / 4) % 2) ? tube1 : tube2) : a.bankMul > 1 ? ((Math.floor(s / 4) % 2) ? blue : white) : (Math.floor(s / 4) % 2) ? red : white;
         else if (a.pin) { // lacquered playfield: deep navy in long panels, with cyan inlane lines
           if (Math.abs(al - w * .56) < .22) col = H('#33e6ff');
@@ -1606,9 +1612,9 @@ class World {
         const m = k % 4, dx = -p.tz * sg, dz = p.tx * sg;
         if (m === 0) { for (const o of [-1.2, 1.2]) { const X = x + p.tx * o, Z = z + p.tz * o; for (let j = 0; j < 5; j++) add('cyl', M4.TRS(X, y + .4 + j * .8, Z, 0, .16, .8, .16), j % 2 ? '#ffffff' : '#e8323f'); addTo(glow, 'box', M4.TRS(X + dx * .1, y + 3.6, Z + dz * .1, a, .2, .3, .05), '#ffb21f'); }
           add('lowsphere', M4.TRS(x - dx * 1.5, y + .2, z - dz * 1.5, k, 4, 1.2, 2.4), '#eef4f9'); solid(.6, 4); }
-        else if (m === 1) { for (let j = 0; j < 6; j++) { const an = j * 1.05 + k, r = .4 + (j % 3) * .5, h2 = 1.4 + hash2(k, j) * 2.4;
-            addTo(veil, 'cone', M4.chain(M4.T(x + Math.cos(an) * r, y + h2 * .45, z + Math.sin(an) * r), M4.RZ(Math.cos(an) * .35), M4.RX(Math.sin(an) * .35), M4.S(.7, h2, .7)), j % 2 ? '#9fdcff' : '#c9ecff'); }
-          add('lowsphere', M4.TRS(x, y + .15, z, k, 2.8, .7, 2.8), '#e6eef5'); solid(1.4, 3); }
+        else if (m === 1) { for (let j = 0; j < 3; j++) { const X = x + p.tx * (j - 1) * 2, Z = z + p.tz * (j - 1) * 2, r2 = .9 + hash2(k, j) * .8;   // dark boulders with snow caps
+            add('lowsphere', M4.TRS(X, y + r2 * .5, Z, k + j, r2 * 2, r2 * 1.4, r2 * 1.8), '#4a5664'); add('lowsphere', M4.TRS(X, y + r2 * 1.05, Z, k + j, r2 * 1.7, r2 * .55, r2 * 1.5), '#f0f5f9'); }
+          solid(1.8, 2.4); }
         else if (m === 2) { const [hx, hy, hz] = edge(p, sg * (p.w + 6)), M = M4.chain(M4.T(hx, hy, hz), M4.RY(a + (hash2(k, 3) - .5) * .5));
           add('box', M4.mul(M, M4.TRS(0, 1.2, 0, 0, 2.6, 2.4, 3.2)), col(['#9a3a2a', '#2f5a8a', '#3a6a3a'], k)); add('wedge', M4.mul(M, M4.TRS(0, 2.85, 0, 0, 3, 1, 3.6)), '#f2f6fa');
           addTo(glow, 'box', M4.mul(M, M4.TRS(-1.31 * sg, 1.4, 0, 0, .05, .8, .9)), '#ffb84a'); add('box', M4.mul(M, M4.TRS(.8, 3.4, -.8, 0, .3, 1.2, .3)), '#3a3a3a');
@@ -1734,7 +1740,7 @@ class World {
         }
         if (!a.tunnel && !a.pipe && !a.bouncy && !a.pin && !a.street && !a.yard && !a.court && !a.wallTop && !a.pc && !a.chute && !a.pier && !a.traffic && a.train < 0 && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && a.s > 20) { // trees, bushes, flowers and rocks on the verges
           const r = hash2(i * 1.7, sg), kinds = th.trees || ['pine'];
-          if (TK === 'sat') { /* bare metal deck: no plants or rocks */ } else if (r < (TK === 'jungle' ? .2 : .12)) {
+          if (TK === 'sat' || TK === 'deep') { /* bare metal deck / marble causeway: nothing growing on it */ } else if (r < (TK === 'jungle' ? .2 : .12)) {
             const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .75 + hash2(sg, i) * .65;
             tree(d, x, y, z, s, kinds[Math.floor(hash2(i, sg * 5) * kinds.length)], i);
             this.trees.set(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096, [x, z]);
@@ -2595,10 +2601,13 @@ class World {
         add('cyl', M4.TRS(x, y + 45, z, 0, 6.8, 1, 6.8), '#2a2d33'); addTo(glow, 'cyl', M4.TRS(x, y + 47.3, z, 0, 4.6, 3.6, 4.6), '#fff2c0'); add('cone', M4.TRS(x, y + 51, z, 0, 6, 4, 6), '#2a2d33');
         this.addStatic(x, z, 6, y, y + 52);
       }
+      for (let i = 2; i < N - 2; i += 7) { const p = S[i]; if (p.gap || p.db >= 0) continue;   // marker posts down both sides of the ice road, amber lamps on top
+        for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + .6)); add('box', M4.TRS(x, y + .9, z, p.ang, .16, 1.8, .16), '#1b1d22'); add('box', M4.TRS(x, y + 1.5, z, p.ang, .18, .3, .18), '#f2f4f6');
+          addTo(glow, 'sphere', M4.TRS(x, y + 1.95, z, 0, .3, .3, .3), '#ffaa2a'); } }
       for (let i = 4; i < N - 4; i += 3) { const p = S[i]; if (p.y < sy + 20 || p.gap || p.db >= 0) continue;   // the glacier: a jagged wall of blue ice below the road on both sides
-        for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + 2 + hash2(i, sg) * 2)), h2 = y - sy;
+        for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + 5 + hash2(i, sg) * 2)), h2 = y - sy - 1.5;
           add('box', M4.chain(M4.T(x + p.tz * sg * 2, sy + h2 / 2 - 1, z - p.tx * sg * 2), M4.RY(p.ang + (hash2(i, 7) - .5) * .4), M4.RZ(sg * (.08 + hash2(i, 8) * .12)), M4.S(6 + hash2(i, 9) * 4, h2 + 1, 6.5)), ['#cfe4f2', '#b4d4ea', '#9fc7e2', '#dcebf5'][(i / 3 | 0) % 4]);
-          if (hash2(i, sg + 4) < .35) add('cone', M4.TRS(x + p.tz * sg * 3, y + 1.5, z - p.tx * sg * 3, hash2(i, 5) * 3, 4, 5 + hash2(i, 6) * 5, 4), '#e8f2f8'); } }
+        } }
     }
     // ---- Lost Atlantis: the seabed, kelp forests and coral, marble columns under the causeways, temples, a statue, crystal pylons, arches, the glass tunnel
     if (TK === 'deep') {
@@ -2608,12 +2617,17 @@ class World {
         add('lowsphere', M4.TRS(x, by, z, hash2(i, 504) * 6, r * 1.6, 1 + hash2(i, 505) * 3, r), hash2(i, 506) < .5 ? '#cdbd8f' : '#b9a97b'); }
       for (let i = 0; i < 90; i++) { const x = cx + (hash2(i, 511) - .5) * 1400, z = cz + (hash2(i, 512) - .5) * 1400, r = 3 + hash2(i, 513) * 9;
         for (let j = 0; j < 3; j++) add('lowsphere', M4.TRS(x + (j - 1) * r * .5, by + r * (.5 + j * .35) - j * .2, z + hash2(i, j) * r * .4, i + j, r * (1.3 - j * .3), r * (1 + hash2(i, 514) * .8 - j * .2), r * (1.1 - j * .25)), ['#6c7d85', '#58676e', '#7d8e95', '#4f5d63'][(i + j) % 4]); }
-      for (let i = 0; i < 220; i++) { const x = cx + (hash2(i, 521) - .5) * 1300, z = cz + (hash2(i, 522) - .5) * 1300; if (near(x, z, 6)) continue; tree(d, x, by, z, 1 + hash2(i, 523) * 1.2, i % 3 ? 'kelp' : 'coral', i); }
+      for (let i = 0; i < 220; i++) { const x = cx + (hash2(i, 521) - .5) * 1300, z = cz + (hash2(i, 522) - .5) * 1300; if (near(x, z, 34)) continue; tree(d, x, by, z, 1 + hash2(i, 523) * 1.2, i % 3 ? 'kelp' : 'coral', i); }
       for (let i = 2; i < N - 2; i += 9) { const p = S[i]; if (p.gap || p.db >= 0) continue;   // marble columns holding the causeway up off the seabed
         for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E - 1.2)), h2 = y - 2.6 - by; if (h2 < 2) continue;
           add('cyl', M4.TRS(x, by + h2 / 2, z, 0, 2.4, h2, 2.4), '#e6dfcf'); add('box', M4.TRS(x, y - 2.9, z, p.ang, 3.2, .7, 3.2), '#c9a64a'); add('box', M4.TRS(x, by + .5, z, p.ang, 3.4, 1, 3.4), '#d8d0bd');
           for (let j = 0; j < 6; j++) add('box', M4.TRS(x + Math.cos(j) * 1.21, by + h2 / 2, z + Math.sin(j) * 1.21, -j, .14, h2, .14), '#d8d0bd'); } }
       for (let i = 0; i < N; i += 2) { const p = S[i]; for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E + .05)); addTo(glow, 'box', M4.TRS(x, y - .9, z, p.ang, .12, .25, 1.4), '#2fe0d0'); } }   // glowing runes along the causeway's edges
+      for (let i = 0; i < N - 1; i++) { const p = S[i], q = S[i + 1], L2 = Math.hypot(q.x - p.x, q.z - p.z) + .05; if (p.gap || p.db >= 0) continue;   // glowing cyan lines along the road, inside the gold kerbs
+        for (const sg of [-1, 1]) { const lat = sg * (p.w - 1.45), x = (p.x + q.x) / 2 + p.tz * lat, z = (p.z + q.z) / 2 - p.tx * lat; addTo(glow, 'box', M4.TRS(x, (p.y + q.y) / 2 + .04, z, p.ang, .16, .04, L2), '#3ff0e0'); } }
+      for (let i = 6; i < N - 6; i += 14) { const p = S[i]; if (p.gap || p.db >= 0 || p.tube) continue;   // lantern posts: short marble pillars with a glowing orb, both sides
+        for (const sg of [-1, 1]) { const [x, y, z] = edge(p, sg * (p.E - .5)); add('box', M4.TRS(x, y + 1.1, z, p.ang, .7, 2.2, .7), '#d8d0bd'); add('box', M4.TRS(x, y + 2.3, z, p.ang, .9, .25, .9), '#c9a64a');
+          addTo(glow, 'sphere', M4.TRS(x, y + 2.85, z, 0, .7, .7, .7), '#7ffff4'); this.addStatic(x, z, .5, y - 1, y + 3); } }
       const spot = (f2, side, dist) => { const p = S[Math.max(0, Math.min(N - 1, Math.round(f2 * (N - 1))))]; return { p, x: p.x + p.tz * side * (p.E + dist), z: p.z - p.tx * side * (p.E + dist), ya: Math.atan2(p.tx, p.tz) }; };
       { // the great temple: a stepped marble pyramid ringed by columns, with a gold dome and a crystal on top
         const { x, z, ya } = spot(.5, 1, 95), M = M4.chain(M4.T(x, by, z), M4.RY(ya)), P = (prim, m, c) => add(prim, M4.mul(M, m), c);

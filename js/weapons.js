@@ -443,7 +443,7 @@ const Weap = (() => {
     const base = M4.chain(M4.T(...c.pos), M4.fromQuat(c.q, 0, 0, 0), M4.S(k, k, k), M4.T(0, mo.y, mo.z), M4.S(mo.s, mo.s, mo.s));
     return { base, head: M4.chain(base, M4.T(0, .34, 0), M4.RY(yaw), M4.RX(-pit)), mo };
   }
-  const MUZ = { minigun: 1.35, flamer: 1.25, rail: 1.75, strike: .3, nuke: .9 };
+  const MUZ = { minigun: 1.6, flamer: 1.25, rail: 1.8, strike: .5, nuke: .9 };
   function muzzle(c, dir) { const [yw, pt] = mountAim(c, dir), F = mountFrame(c, yw, pt), m = F.head, L = MUZ[c.gun ? c.gun.type : ''] || 1;
     return M4.xform(m, 0, .05, L).slice(0, 3); }
   // the railgun's shot: a white-hot core, a blue spiral wound round it, and a shock ring at the muzzle
@@ -456,8 +456,8 @@ const Weap = (() => {
   }
   // a gout of burning fuel from the nozzle; only the shooter's machine (real) does the damage
   function flameJet(car, from, dir, real) {
-    for (let k = 0; k < 5; k++) { const sp = rnd(20, 32), sd = v3.norm(v3.add(dir, [rnd(-.09, .09), rnd(-.05, .08), rnd(-.09, .09)]));
-      G.particles.push({ x: from[0], y: from[1], z: from[2], vx: sd[0] * sp + car.vel[0], vy: sd[1] * sp + car.vel[1] + 1, vz: sd[2] * sp + car.vel[2], life: rnd(.55, .8), max: .8, col: k % 3 ? '#ff7418' : '#ffd27a', s: rnd(.5, .8), emis: 1, g: -1.5, fire: 1, grow: 2.2, drag: 1.2 }); }
+    for (let k = 0; k < 8; k++) { const sp = rnd(18, 32), sd = v3.norm(v3.add(dir, [rnd(-.1, .1), rnd(-.05, .09), rnd(-.1, .1)]));
+      G.particles.push({ x: from[0], y: from[1], z: from[2], vx: sd[0] * sp + car.vel[0], vy: sd[1] * sp + car.vel[1] + 1, vz: sd[2] * sp + car.vel[2], life: rnd(.55, .85), max: .85, col: k % 3 ? '#ff7418' : '#ffd27a', s: rnd(.7, 1.1), emis: 1, g: -1.5, fire: k % 4 ? 1 : 2, grow: 2.6, drag: 1.2 }); }
     if (Math.random() < .3) G.particles.push({ x: from[0] + dir[0] * 18, y: from[1] + 2, z: from[2] + dir[2] * 18, vx: dir[0] * 8, vy: 3, vz: dir[2] * 8, life: 1.2, max: 1.2, col: '#2e2f33', s: 1, g: -.6, grow: 2, a: .4 });
     if (!real) return;
     for (const c of G.cars) {
@@ -893,60 +893,75 @@ const Weap = (() => {
   function boomNet(P) { boom(P[0], P[1], P[2], '#ff8a1f', 30); SFX.boom(); send({ k: 'boom', p: P.map(r1) }); }
   // the turret mount and whichever heavy weapon is on it
   function drawMount(c) {
-    const type = c.gun.type, fw = qrot(c.q, [0, 0, 1]), want = (c.aiming || c.aimHold > 0) && c.aimPt ? mountAim(c, v3.norm(v3.sub(c.aimPt, c.pos))) : [0, 0];
+    const type = c.gun.type, want = (c.aiming || c.aimHold > 0) && c.aimPt ? mountAim(c, v3.norm(v3.sub(c.aimPt, c.pos))) : [0, 0];
     c.mYaw = (c.mYaw || 0) + (want[0] - (c.mYaw || 0)) * .25; c.mPit = (c.mPit || 0) + (want[1] - (c.mPit || 0)) * .25;
     const { base, head, mo } = mountFrame(c, c.mYaw, c.mPit), Dk = (m, prim, col, e = 0, mat = 4) => GL.draw(prim, m, col, 1, e, mat);
+    const yawM = M4.chain(base, M4.T(0, .16, 0), M4.RY(c.mYaw));
     const B = (x, y, z, sx, sy, sz, col, e, mat) => Dk(M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz)), 'box', col, e, mat);
+    const Y = (m2, prim, col, e, mat) => Dk(M4.mul(yawM, m2), prim, col, e, mat);
     const Hd = (m2, prim, col, e, mat) => Dk(M4.mul(head, m2), prim, col, e, mat);
-    const STEEL = '#3a3f49', DARK = '#1c1e23', GUN = '#2a2d33';
-    if (mo.open) { B(0, -.3, 0, .16, .6, .16, DARK); B(0, -.58, .25, .1, .1, .5, DARK); }   // a post up from the buggy's frame
-    if (mo.roof) for (const sx of [-1, 1]) B(sx * .42, -.02, 0, .08, .06, 1.05, DARK);          // roof-rack rails under it
-    Dk(M4.mul(base, M4.TRS(0, .05, 0, 0, .95, .1, .95)), 'cyl', DARK);                          // the mounting ring
-    Dk(M4.mul(base, M4.TRS(0, .12, 0, 0, .86, .05, .86)), 'cyl', '#e0b020', .05);               // a yellow ring so it reads against any paint
-    Dk(M4.mul(base, M4.chain(M4.T(0, .2, 0), M4.RY(c.mYaw), M4.S(.78, .14, .78))), 'cyl', STEEL);
-    Hd(M4.TRS(0, 0, -.05, 0, .56, .34, .62), 'box', '#454b57');                                  // the gun cradle
-    Hd(M4.TRS(0, .02, .3, 0, .6, .4, .08), 'box', STEEL);                                       // armour plate
-    const fl = c.flashT > 0;
+    const cylZ = (x, y, z, r, len) => M4.chain(M4.T(x, y, z), M4.RX(Math.PI / 2), M4.S(r * 2, len, r * 2));
+    const STEEL = '#4a505c', DARK = '#1c1e23', GUN = '#2b2e35', OLIVE = '#4b5a36', fl = c.flashT > 0;
+    // the mount: a post (buggy) or rack rails (roof), a base ring with a hazard-striped collar, a turntable, and a yoke holding the gun on trunnions
+    if (mo.open) { B(0, -.3, 0, .16, .6, .16, DARK); B(0, -.58, .25, .1, .1, .5, DARK); }
+    if (mo.roof) for (const sx of [-1, 1]) { B(sx * .42, -.02, 0, .08, .06, 1.1, DARK); for (const sz of [-.45, .45]) B(sx * .42, -.04, sz, .14, .05, .14, STEEL); }
+    Dk(M4.mul(base, M4.TRS(0, .04, 0, 0, 1, .08, 1)), 'cyl', DARK);
+    for (let k = 0; k < 16; k++) { const an = k / 16 * Math.PI * 2; Dk(M4.mul(base, M4.chain(M4.T(Math.cos(an) * .46, .1, Math.sin(an) * .46), M4.RY(-an), M4.S(.06, .06, .19))), 'box', k % 2 ? '#e0b020' : '#15171c', .04); }
+    Y(M4.TRS(0, 0, 0, 0, .84, .1, .84), 'cyl', STEEL);
+    Y(M4.TRS(0, .06, -.32, 0, .6, .12, .14), 'box', GUN);
+    for (const sx of [-1, 1]) { Y(M4.TRS(sx * .36, .17, 0, 0, .07, .34, .4), 'box', STEEL); Y(M4.chain(M4.T(sx * .405, .18, 0), M4.RZ(Math.PI / 2), M4.S(.15, .03, .15)), 'cyl', '#8a929e', 0, GL.MAT.GLOSS); }
     if (type === 'minigun') {
-      c.spinA = (c.spinA || 0) + (c.spinV || 0) * .9; c.spinV = Math.max(0, (c.spinV || 0) - .03);
-      Hd(M4.TRS(0, .03, -.25, 0, .4, .3, .35), 'box', GUN);                                    // the motor
-      Hd(M4.chain(M4.T(0, .03, .45), M4.RX(Math.PI / 2), M4.S(.32, .16, .32)), 'cyl', DARK);
-      for (let k = 0; k < 6; k++) { const a = c.spinA + k * 1.047; Hd(M4.chain(M4.T(Math.cos(a) * .085, .03 + Math.sin(a) * .085, .85), M4.RX(Math.PI / 2), M4.S(.05, .95, .05)), 'cyl', '#15171c'); }
-      Hd(M4.chain(M4.T(0, .03, 1.1), M4.RX(Math.PI / 2), M4.RY(c.spinA), M4.S(.27, .07, .27)), 'cyl', GUN);   // barrel clamp
-      Hd(M4.chain(M4.T(0, .03, 1.3), M4.RX(Math.PI / 2), M4.S(.25, .06, .25)), 'cyl', DARK);
-      Hd(M4.chain(M4.T(.38, -.02, -.05), M4.RZ(Math.PI / 2), M4.S(.36, .2, .36)), 'cyl', '#4a5a3a');      // ammo drum
-      Hd(M4.TRS(.25, .05, .15, .3, .06, .04, .35), 'box', '#c9a441', .1);                       // the belt feeding in
-      if (fl) Dk(M4.mul(head, M4.TRS(0, .03, 1.55, Math.random() * 3, .45, .45, .6)), 'sphere', '#ffd27a', 1, 0);
+      c.spinA = (c.spinA || 0) + (c.spinV || 0) * .9; c.heat = Math.max(0, Math.min(1, (c.heat || 0) + ((c.spinV || 0) > .3 ? .012 : -.006)));
+      c.spinV = Math.max(0, (c.spinV || 0) - .03);
+      Hd(M4.TRS(0, 0, .02, 0, .4, .3, .64), 'box', GUN); Hd(M4.TRS(0, .17, .02, 0, .12, .04, .56), 'box', DARK);   // receiver and its top rail
+      Hd(M4.TRS(0, .07, -.32, 0, .3, .2, .1), 'box', STEEL); Hd(cylZ(0, .0, -.4, .13, .16), 'cyl', DARK);           // the motor at the back
+      Hd(M4.TRS(.21, .06, .08, 0, .02, .06, .3), 'box', '#ff3b2f', 1);
+      const hc = [.12 + c.heat * .8, .12 + c.heat * .25, .13];   // barrels glow as they heat up
+      for (let k = 0; k < 6; k++) { const a = c.spinA + k * 1.047; Hd(cylZ(Math.cos(a) * .085, Math.sin(a) * .085, .92, .03, 1.15), 'cyl', hc, c.heat * .8); }
+      for (const z of [.52, .95, 1.42]) Hd(M4.chain(M4.T(0, 0, z), M4.RZ(c.spinA), M4.RX(Math.PI / 2), M4.S(.27, .07, .27)), 'cyl', z > 1.4 ? DARK : STEEL);
+      Hd(M4.TRS(0, 0, .34, 0, .68, .46, .04), 'box', '#3d434d'); Hd(M4.TRS(0, .26, .34, -.2, .68, .08, .04), 'box', '#3d434d');   // the gun shield
+      Hd(M4.TRS(-.34, -.04, -.02, 0, .24, .3, .4), 'box', OLIVE); Hd(M4.TRS(-.34, .02, .19, 0, .25, .05, .02), 'box', '#d9d2c0');   // ammo can
+      for (let k = 0; k < 5; k++) Hd(M4.TRS(-.25 + k * .05, .12 + Math.sin(k / 4 * Math.PI) * .06, .02, 0, .04, .05, .14), 'box', '#c9a441', .1, GL.MAT.GLOSS);   // the belt feeding across
+      if (fl) { const P = M4.xform(head, 0, 0, 1.62).slice(0, 3); GL.puff(P[0], P[1], P[2], .7, .7, '#ffd27a', 1, 1, Math.random() * 6, 3); Dk(M4.mul(head, M4.TRS(0, 0, 1.75, Math.random() * 3, .38, .38, .7)), 'sphere', '#ffe8a8', 1, 0); }
     } else if (type === 'flamer') {
-      for (const sx of [-1, 1]) { Dk(M4.mul(base, M4.chain(M4.T(sx * .3, .42, -.55), M4.RX(Math.PI / 2), M4.S(.26, .62, .26))), 'cyl', '#c4262e', .05);   // fuel tanks behind
-        Dk(M4.mul(base, M4.chain(M4.T(sx * .3, .42, -.24), M4.RX(Math.PI / 2), M4.S(.14, .06, .14))), 'cyl', DARK); }
-      Hd(M4.chain(M4.T(0, .05, .55), M4.RX(Math.PI / 2), M4.S(.16, .8, .16)), 'cyl', GUN);
-      Hd(M4.chain(M4.T(0, .05, .55), M4.RX(Math.PI / 2), M4.S(.24, .5, .24)), 'cyl', DARK);     // heat shroud
-      for (let k = 0; k < 5; k++) Hd(M4.chain(M4.T(0, .05, .36 + k * .1), M4.RX(Math.PI / 2), M4.S(.26, .025, .26)), 'cyl', '#5b6270');
-      Hd(M4.chain(M4.T(0, .05, 1.05), M4.RX(-Math.PI / 2), M4.S(.2, .2, .2)), 'cone', '#15171c');
-      Hd(M4.TRS(0, -.05, 1.18, 0, .07, .07, .07), 'sphere', '#4fa8ff', 1, 0);                  // pilot light
-      Hd(M4.TRS(.18, .05, -.25, .5, .04, .04, .5), 'box', '#15171c');                           // fuel hose
+      for (const sx of [-1, 1]) { const tz = -.42; Y(M4.TRS(sx * .2, .38, tz, 0, .26, .62, .26), 'cyl', '#c4262e', .04, GL.MAT.GLOSS);   // twin pressure tanks standing behind the gun
+        Y(M4.TRS(sx * .2, .7, tz, 0, .26, .26, .26), 'sphere', '#c4262e', .04, GL.MAT.GLOSS); Y(M4.TRS(sx * .2, .52, tz, 0, .27, .04, .27), 'cyl', '#e8e8e8');
+        Y(M4.TRS(sx * .2, .84, tz, 0, .06, .06, .06), 'cyl', STEEL); }
+      Y(M4.TRS(0, .5, -.3, 0, .12, .12, .03), 'cyl', '#e8e8e8', .2); Y(M4.TRS(0, .5, -.28, 0, .1, .1, .02), 'cyl', '#15171c');   // pressure gauge
+      Hd(M4.TRS(0, 0, -.02, 0, .34, .28, .5), 'box', GUN); Hd(M4.TRS(0, -.17, -.1, 0, .1, .14, .12), 'box', DARK);
+      Hd(cylZ(0, .02, .62, .07, .9), 'cyl', DARK);
+      for (let k = 0; k < 7; k++) Hd(cylZ(0, .02, .3 + k * .1, .12, .03), 'cyl', '#5b6270');   // the perforated heat shield
+      Hd(cylZ(0, .02, .62, .11, .7), 'cyl', '#2f343c');
+      Hd(M4.chain(M4.T(0, .02, 1.14), M4.RX(-Math.PI / 2), M4.S(.22, .16, .22)), 'cone', '#15171c');
+      Hd(M4.TRS(0, -.1, 1.12, 0, .05, .05, .05), 'sphere', '#4fa8ff', 1, 0);
+      for (let k = 0; k < 5; k++) Y(M4.TRS(0, .32 - k * .02, -.22 + k * .06, 0, .05, .05, .07), 'box', '#15171c');   // fuel hose
+      const P = M4.xform(head, 0, -.04, 1.2).slice(0, 3); GL.puff(P[0], P[1] + .06, P[2], .07, .14, '#4fa8ff', .9, 2, 0, 5);   // the pilot flame
     } else if (type === 'rail') {
-      const ch = .55 + .45 * Math.sin(G.clock * 6);
-      for (const sx of [-1, 1]) Hd(M4.TRS(sx * .12, .05, .75, 0, .07, .16, 1.75), 'box', '#2a2d33', 0, GL.MAT.GLOSS);
-      for (let k = 0; k < 5; k++) Hd(M4.chain(M4.T(0, .05, .1 + k * .33), M4.RX(Math.PI / 2), M4.S(.42, .06, .42)), 'cyl', '#33c8ff', ch, 0);
-      Hd(M4.TRS(0, .05, .75, 0, .05, .05, 1.7), 'box', '#bff4ff', ch, 0);
-      Hd(M4.TRS(0, .06, -.3, 0, .5, .36, .45), 'box', GUN); for (const sx of [-1, 1]) Hd(M4.TRS(sx * .26, .06, -.3, 0, .02, .2, .3), 'box', '#33c8ff', .8, 0);
-      if (fl) Dk(M4.mul(head, M4.TRS(0, .05, 1.8, 0, .7, .7, .7)), 'sphere', '#bff4ff', 1, 0);
+      const ch = .5 + .5 * Math.sin(G.clock * 6), glow = fl ? 1 : .35 + ch * .5;
+      Hd(M4.TRS(0, 0, -.1, 0, .44, .32, .7), 'box', GUN); Hd(M4.TRS(0, .17, -.1, 0, .36, .04, .6), 'box', DARK);
+      for (const sx of [-1, 1]) { Hd(M4.TRS(sx * .13, 0, .95, 0, .08, .2, 1.6), 'box', '#3d434d', 0, GL.MAT.GLOSS); Hd(M4.TRS(sx * .085, 0, .95, 0, .015, .12, 1.55), 'box', '#5ffff0', glow); }
+      for (let k = 0; k < 5; k++) Hd(M4.chain(M4.T(0, 0, .3 + k * .3), M4.RX(Math.PI / 2), M4.S(.42, .06, .42)), 'cyl', k % 2 ? STEEL : '#2a2d33');
+      for (let k = 0; k < 5; k++) Hd(M4.chain(M4.T(0, 0, .3 + k * .3), M4.RX(Math.PI / 2), M4.S(.32, .07, .32)), 'cyl', '#33c8ff', glow * (.6 + .4 * Math.sin(G.clock * 8 - k)));
+      for (let k = 0; k < 3; k++) { Hd(cylZ(-.12 + k * .12, -.2, -.25, .05, .4), 'cyl', '#2f343c'); Hd(cylZ(-.12 + k * .12, -.2, -.47, .04, .02), 'cyl', '#5ffff0', glow); }   // capacitors
+      if (fl) { const P = M4.xform(head, 0, 0, 1.8).slice(0, 3); GL.puff(P[0], P[1], P[2], 1.4, 1.4, '#9ff4ff', 1, 1, 0, 2); }
     } else if (type === 'strike') {
-      Hd(M4.TRS(0, .3, 0, 0, .06, .5, .06), 'box', DARK);
-      Dk(M4.mul(head, M4.chain(M4.T(0, .6, 0), M4.RY(G.clock * 2.5), M4.RX(1.15), M4.S(.75, .18, .75))), 'sphere', '#d9dde2', 0, GL.MAT.GLOSS);   // the radar dish
-      Dk(M4.mul(head, M4.chain(M4.T(0, .6, 0), M4.RY(G.clock * 2.5), M4.RX(1.15), M4.T(0, .2, 0), M4.S(.05, .3, .05))), 'cyl', DARK);
-      Hd(M4.TRS(.22, .45, -.15, 0, .03, .8, .03), 'box', DARK); Hd(M4.TRS(.22, .86, -.15, 0, .07, .07, .07), 'sphere', '#ff3b2f', (G.clock * 3 | 0) % 2, 0);
-      Hd(M4.chain(M4.T(-.15, .1, .3), M4.RX(Math.PI / 2), M4.S(.14, .2, .14)), 'cyl', DARK); Hd(M4.TRS(-.15, .1, .41, 0, .06, .06, .02), 'box', '#ff3b2f', 1, 0);   // the laser designator
-      if (c.aiming && c.aimPt) { const p0 = M4.xform(head, -.15, .1, .45).slice(0, 3), d0 = v3.sub(c.aimPt, p0), l0 = v3.len(d0); if (l0 > 1) GL.draw('box', M4.chain(M4.T(...v3.add(p0, v3.mul(d0, .5))), M4.RY(Math.atan2(d0[0], d0[2])), M4.RX(-Math.asin(d0[1] / l0)), M4.S(.04, .04, l0)), '#ff2a2a', .7, 1, 0, false); }
+      Hd(M4.TRS(0, 0, 0, 0, .36, .26, .36), 'box', GUN);
+      Hd(M4.TRS(0, .3, 0, 0, .05, .36, .05), 'box', DARK);
+      const dish = M4.chain(head, M4.T(0, .55, 0), M4.RY(G.clock * 2.2), M4.RX(1.05));
+      Dk(M4.mul(dish, M4.S(.9, .16, .9)), 'sphere', '#d9dde2', 0, GL.MAT.GLOSS); Dk(M4.mul(dish, M4.TRS(0, .03, 0, 0, .7, .1, .7)), 'sphere', '#aab2bc', 0, GL.MAT.GLOSS);
+      Dk(M4.mul(dish, M4.TRS(0, .22, 0, 0, .03, .4, .03)), 'cyl', DARK); Dk(M4.mul(dish, M4.TRS(0, .42, 0, 0, .07, .07, .07)), 'sphere', '#ff3b2f', (G.clock * 3 | 0) % 2, 0);
+      Hd(M4.TRS(.2, .5, -.12, 0, .025, .9, .025), 'box', DARK); Hd(M4.TRS(.2, .96, -.12, 0, .06, .06, .06), 'sphere', '#ff3b2f', (G.clock * 2 | 0) % 2, 0);
+      Hd(cylZ(-.12, .06, .32, .07, .32), 'cyl', DARK); Hd(M4.TRS(-.12, .06, .49, 0, .07, .07, .02), 'box', '#ff3b2f', 1, 0);
+      if (c.aiming && c.aimPt) { const p0 = M4.xform(head, -.12, .06, .5).slice(0, 3), d0 = v3.sub(c.aimPt, p0), l0 = v3.len(d0); if (l0 > 1) GL.draw('box', M4.chain(M4.T(...v3.add(p0, v3.mul(d0, .5))), M4.RY(Math.atan2(d0[0], d0[2])), M4.RX(-Math.asin(d0[1] / l0)), M4.S(.04, .04, l0)), '#ff2a2a', .7, 1, 0, false); }
     } else if (type === 'nuke') {
-      for (const sx of [-1, 1]) Hd(M4.TRS(sx * .3, .14, .3, 0, .06, .26, 1.3), 'box', GUN);   // the launch tray
-      Hd(M4.TRS(0, .04, .3, 0, .62, .05, 1.3), 'box', DARK);
-      if (c.gun.ammo > 0) { Hd(M4.chain(M4.T(0, .3, .35), M4.RX(Math.PI / 2), M4.S(.42, .8, .42)), 'sphere', '#e8c43a', .05);
-        Hd(M4.chain(M4.T(0, .3, -.12), M4.RX(Math.PI / 2), M4.S(.38, .14, .38)), 'cyl', DARK);
-        for (let k = 0; k < 4; k++) Hd(M4.chain(M4.T(0, .3, -.18), M4.RZ(k * Math.PI / 2 + .785), M4.T(.22, 0, 0), M4.S(.2, .03, .2)), 'box', '#2a2d33');
-        Hd(M4.TRS(0, .52, .35, 0, .2, .02, .2), 'box', '#15171c'); }   // (the trefoil plate)
+      Hd(M4.TRS(0, -.02, .2, 0, .5, .06, 1.3), 'box', DARK);
+      for (const sx of [-1, 1]) { Hd(M4.TRS(sx * .27, .1, .2, 0, .05, .22, 1.3), 'box', GUN); Hd(M4.TRS(sx * .27, .23, .2, 0, .07, .03, 1.32), 'box', '#e0b020'); }
+      if (c.gun.ammo > 0) { const BM = M4.chain(head, M4.T(0, .28, .3));
+        Dk(M4.mul(BM, M4.chain(M4.RX(Math.PI / 2), M4.S(.5, 1.05, .5))), 'sphere', '#e8c43a', .04, GL.MAT.GLOSS);
+        for (const z of [-.18, .18]) Dk(M4.mul(BM, cylZ(0, 0, z, .255, .05)), 'cyl', '#15171c');
+        Dk(M4.mul(BM, cylZ(0, 0, -.56, .17, .18)), 'cyl', DARK);
+        for (let k = 0; k < 4; k++) Dk(M4.mul(BM, M4.chain(M4.T(0, 0, -.62), M4.RZ(k * Math.PI / 2 + .785), M4.T(.2, 0, 0), M4.S(.22, .025, .2))), 'box', '#2a2d33');
+        Dk(M4.mul(BM, M4.TRS(0, .25, .05, 0, .16, .01, .16)), 'cyl', '#15171c'); for (let k = 0; k < 3; k++) Dk(M4.mul(BM, M4.chain(M4.T(0, .26, .05), M4.RY(k * 2.094), M4.T(0, 0, .05), M4.S(.05, .01, .06))), 'box', '#e8c43a'); }
     }
   }
   return { W, muzzle, partDebris, loseWheel, PART_OK, arm, give, step, frame, draw, ai, onEvent, hit, applyHit, damage, reset, flush, fire, ray, gunPos, boomNet };

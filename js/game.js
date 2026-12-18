@@ -1649,7 +1649,7 @@ function render(dt) {
       GL.puff(p.x, p.y, p.z, r, r, p.col, a, 0, seed * 6 + (1 - u) * .6, seed);
     } else if (p.fire) {   // flame: born white-yellow, cooling through orange to a deep red as it rises and shrinks away
       const age = 1 - u, w = p.s * (.6 + .6 * Math.min(1, age * 5)) * (1 - age * .45), h = w * (p.fire === 2 ? .95 : 1.15);   // fireballs are round, flames a little taller than wide
-      GL.puff(p.x, p.y + h * .4, p.z, w, h, fireCol(age * (p.fire === 2 ? .8 : 1)), Math.min(1, u * 3) * .9, 2, 0, seed);
+      GL.puff(p.x, p.y + h * .4, p.z, w, h, fireCol(age * (p.fire === 2 ? .8 : 1)), Math.min(1, u * 3) * .9, p.fire === 2 ? 3 : 2, 0, seed);
     } else if ((p.emis || 0) >= .5) {   // fire, sparks, muzzle and impact flashes: a glow, stretched a little along fast motion
       const sp = Math.hypot(p.vx, p.vy, p.vz), st = Math.min(3, 1 + sp * .06), r = Math.min(4, p.s * 1.2 * (.55 + u * .6));
       GL.puff(p.x, p.y, p.z, r, r * st, p.col, Math.min(1, u * 2.2), 1, Math.atan2(-p.vx, p.vy) * (sp > 6 ? 1 : 0), seed);

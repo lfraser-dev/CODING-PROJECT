@@ -30,15 +30,13 @@ const MODS = {
   roof: { none: ['None', 0], fin: ['Shark Fin', 40], scoop: ['Roof Scoop', 70], lights: ['Light Pod', 90], rack: ['Roof Rack', 50] },
   exhaust: { std: ['Standard', 0], twin: ['Big Twins', 50], quad: ['Quad Tips', 80], flames: ['Flame Pops', 90] },
   bull: { none: ['None', 0], bar: ['Bull Bar', 60], plow: ['Ram Plough', 110], spikes: ['Spiked Bumper', 130] },
-  glow: { none: ['None', 0], cyan: ['Ice Blue', 80], white: ['Cool White', 80], pink: ['Hot Pink', 80], green: ['Toxic Green', 80], red: ['Red', 80], purple: ['Ultraviolet', 80], gold: ['Amber', 100] },
   tint: { stock: ['Light Tint', 0], dark: ['Dark', 30], limo: ['Limo Black', 60], blue: ['Ice Blue', 60], mirror: ['Mirror Chrome', 90], gold: ['Gold Mirror', 120] },
   smoke: { white: ['White', 0], black: ['Black', 40], red: ['Red', 60], pink: ['Pink', 60], blue: ['Blue', 60], green: ['Green', 60], yellow: ['Yellow', 60] },
   flame: { orange: ['Orange', 0], blue: ['Blue', 60], green: ['Green', 70], purple: ['Purple', 70], white: ['White Hot', 90] },
 };
 const MOD_CATS = Object.keys(MODS), MOD_DEF = Object.fromEntries(MOD_CATS.map(k => [k, Object.keys(MODS[k])[0]]));
-const MOD_LABEL = { rim: 'RIMS', livery: 'LIVERY', spoiler: 'SPOILER', aero: 'AERO', hood: 'BONNET', roof: 'ROOF', exhaust: 'EXHAUST', bull: 'FRONT BUMPER', glow: 'UNDERGLOW', tint: 'WINDOW TINT', smoke: 'TYRE SMOKE', flame: 'BOOST FLAME' };
+const MOD_LABEL = { rim: 'RIMS', livery: 'LIVERY', spoiler: 'SPOILER', aero: 'AERO', hood: 'BONNET', roof: 'ROOF', exhaust: 'EXHAUST', bull: 'FRONT BUMPER', tint: 'WINDOW TINT', smoke: 'TYRE SMOKE', flame: 'BOOST FLAME' };
 // colours for the looks that are just a colour
-const GLOW_COL = { cyan: '#33c8ff', white: '#dff4ff', pink: '#ff3ca8', green: '#62ff4a', red: '#ff2a3d', purple: '#8a4bff', gold: '#ffa526' };
 const TINT_COL = { stock: ['#8796ab', 0], dark: ['#3e4552', 0], limo: ['#101216', 0], blue: ['#5fb8ff', .05], mirror: ['#d4dce8', .08], gold: ['#d9ab45', .1] };
 const SMOKE_COL = { white: '#cfd3d8', black: '#25272c', red: '#e8505a', pink: '#ff8ad8', blue: '#7ab8ff', green: '#8dff8a', yellow: '#ffe36a' };
 const FLAME_COL = { orange: ['#ff8a1f', '#ffd23a'], blue: ['#2f7dff', '#9fe7ff'], green: ['#2fdc4a', '#c8ff7a'], purple: ['#a14bff', '#ff8af0'], white: ['#dfe9ff', '#ffffff'] };
@@ -592,17 +590,6 @@ function drawCar(car, world) {
   if (mesh.tail) GL.draw(mesh.tail, base, '#ff2a2a', 1, brake ? 1 : .45, 4);
   const tn = TINT_COL[car.tint] || TINT_COL.stock;
   if (mesh.glass && !fpIn) GL.draw(mesh.glass, base, tn[0], .92, tn[1], GL.MAT.GLASS, false);   // a nice dark tint. Totally legal tint.
-  if (car.glow && GLOW_COL[car.glow] && world) { // neon underglow: tubes round the underside of the body, and a soft pool of light on the road shaped to the car
-    const gc = GLOW_COL[car.glow], Mg = MODELS[style] || MODELS[0], zb = Mg.body[0][0], zf2 = Mg.front, mid = (zb + zf2) / 2, len = zf2 - zb;
-    const hw = keyAt(Mg.body, mid)[3], yb = Math.min(...Mg.body.map(r => r[1])) + .04;
-    for (const sg of [-1, 1]) GL.draw('box', M4.mul(base, M4.TRS(sg * (hw - .2), yb, mid, 0, .07, .05, len * .72)), gc, 1, 1, 0, false);
-    for (const zz of [zb + .35, zf2 - .4]) GL.draw('box', M4.mul(base, M4.TRS(0, yb, zz, 0, hw * 1.4, .05, .07)), gc, 1, 1, 0, false);
-    const g = world.groundAt(car.pos[0], car.pos[2], car.pos[1]), hgt = car.pos[1] - g;
-    if (isFinite(g) && hgt < 3.5) { const fw = qrot(car.q, [0, 0, 1]), k = Math.max(0, 1 - Math.max(0, hgt - 1) / 2.4), ya = Math.atan2(fw[0], fw[2]);
-      const cx = car.pos[0] + fw[0] * mid * ks, cz = car.pos[2] + fw[2] * mid * ks;
-      for (let j = 0; j < 6; j++) { const f = j / 5, w2 = 2 * hw + 2.6 - f * 2.8, l2 = len + 2.6 - f * 2.4;   // a soft glow: many faint layers, brightest under the middle
-        GL.draw('cyl', M4.chain(M4.T(cx, g + .05 + j * .004, cz), M4.RY(ya), M4.S(w2 * ks, .01, l2 * ks)), gc, (.035 + f * .045) * k, 1, 0, false); } }
-  }
   drawCrew(car, base);
   // damage: scorch marks, missing bumpers, the bonnet or doors gone
   const parts = car.parts || 0, dmg = car.dmg || 0, B = (m, col, mat = 4) => GL.draw('box', m, col, 1, 0, mat), P = (x, y, z, sx, sy, sz) => M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz));

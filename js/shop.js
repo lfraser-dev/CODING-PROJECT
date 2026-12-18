@@ -48,10 +48,10 @@ const Shop = (() => {
         h += `<div class="gi ${data.car === i ? 'sel' : ''}" data-act="car" data-v="${i}"><div class="gn">${n} ${tag(id, data.car === i)}</div><div class="gd">${s.desc}</div></div>`;
       });
     } else if (tab === 'mods') {
-      h += `<div class="gd" style="margin-bottom:6px">Make it yours: rims, wings, bull bars, neon underglow, window tint, tyre smoke and boost flame colours. Looks only: nothing here changes how the car drives.</div>`;
+      h += `<div class="gd" style="margin-bottom:6px">Make it yours: rims, wings, bull bars, window tint, tyre smoke and boost flame colours. Looks only: nothing here changes how the car drives.</div>`;
       h += `<div class="gh">ACCENT COLOUR</div><div class="sw">` + ACCENTS.map(c => `<span class="${data.accent === c ? 'sel' : ''}" data-act="accent" data-v="${c}" style="background:${c}"></span>`).join('') + `</div>`;
       for (const cat of MOD_CATS) {
-        const dot = k => { const c = cat === 'glow' ? GLOW_COL[k] : cat === 'tint' ? TINT_COL[k][0] : cat === 'smoke' ? SMOKE_COL[k] : cat === 'flame' ? `linear-gradient(${FLAME_COL[k][1]},${FLAME_COL[k][0]})` : null; return c ? `<i class="mdot" style="background:${c}"></i>` : ''; };
+        const dot = k => { const c = cat === 'tint' ? TINT_COL[k][0] : cat === 'smoke' ? SMOKE_COL[k] : cat === 'flame' ? `linear-gradient(${FLAME_COL[k][1]},${FLAME_COL[k][0]})` : null; return c ? `<i class="mdot" style="background:${c}"></i>` : ''; };
         h += `<div class="gh">${MOD_LABEL[cat] || cat.toUpperCase()}</div><div class="hats">` + Object.entries(MODS[cat]).map(([k, [nm]]) => `<div class="gi ${data[cat] === k ? 'sel' : ''}" data-act="mod" data-v="${cat}:${k}"><div class="gn"><span>${dot(k)}${nm}</span> ${tag(cat + ':' + k, data[cat] === k)}</div></div>`).join('') + `</div>`;
       }
     } else {
