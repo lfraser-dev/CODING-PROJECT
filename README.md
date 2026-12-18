@@ -10,9 +10,13 @@ The main menu shows the selected track flying past behind it. Pick a track from 
 
 Press **ONLINE** on the menu. One player presses **HOST A ROOM** and gets a 4-letter code. Friends type the code and press **JOIN**. The host picks the track and the points to win, then presses **START RACE**. Up to 4 players can join, and empty seats get AI drivers. Other players' cars are played back from a small buffer of timestamped updates, so they move smoothly even when the connection is uneven. The race waits until everyone has loaded the track, and the countdown is synced to the host's clock, so GO! happens at the same moment on every screen. If someone leaves mid-game, a bot takes over their car. Everyone brings their own car, paint and hat from their garage.
 
+**Dropping out and coming back:** if your wifi blips or your tab freezes, a bot keeps your car going and you get it straight back when you reconnect. A player who goes completely quiet for 9 seconds gets a bot so their car isn't left parked on the road. If you refresh the page mid-game, it rejoins the room by itself. You watch the rest of that race and take your car back when the next round starts.
+
+**Joining late:** friends can join a game that's already going with the room code. They get the whole match so far (track, scores, traps, weapons), watch the current race, and take over a bot's seat when the next round starts. A room is only full when all four cars have real drivers.
+
 Players connect through a free public message server over a secure websocket (MQTT: HiveMQ, EMQX or Mosquitto, whichever answers), so it works across different home networks and on GitHub Pages with no server of your own. If none of those can be reached, it falls back to direct browser-to-browser connections (PeerJS). The host's browser runs the game. Each player drives their own car and shares its position about 15 times a second. Each machine only damages its own cars, so a hit on a friend's car is sent to their machine. Keep the host's tab in front, because browsers slow down background tabs.
 
-For testing on one computer without internet, add `?net=local` to the address and open two tabs.
+For testing on one computer without internet, add `?net=local` to the address and open two tabs. Other test flags: `?hitbox` shows every collider near the camera as a red ghost, `?botme` lets a bot drive your car, and `?norender` runs the game without drawing (for headless online tests).
 
 ## How a round works
 
@@ -70,6 +74,10 @@ Weapons come from the draft, not the shop. You keep yours until the mag is empty
 **First person:** press **V** to switch to the cockpit camera: you sit in the driver's seat looking over your car's own bonnet, with a rounded dash, a speedo and rev counter with moving needles, a gear readout, a thick wheel that turns with your gloved hands, and the co-driver beside you. The view is steadied so bumps don't shake it, and the speed and health move to the side so the road stays clear. Aim from the cockpit and you look down the co-driver's gun: the mouse is locked and turns your view like a normal shooter (Esc frees it), and the shot goes exactly where the crosshair is. The sniper rifle zooms through a proper round scope with slower mouse turning.
 
 Shots hit what they hit: tyres pop, a shot to the driver's head knocks them out, a shot to the co-driver stops them shooting for a few seconds, and anything else just does damage.
+
+## Replays and slow motion
+
+Every wreck, big jump and close finish in a race is scored, and the best one is played back before the round's results: a slow-motion film camera circles the moment, with letterbox bars and a **● REPLAY** caption. Press **Space** or click to skip it. Against the AI, the game also drops into slow motion for a beat when you get wrecked or wreck someone. When you take damage, the edges of the screen flash red, and they pulse while you're nearly wrecked.
 
 ## Damage and lasting effects
 

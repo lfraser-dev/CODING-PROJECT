@@ -399,6 +399,17 @@ const GL = (() => {
     return p;
   }
 
+  // a big merged mesh cut into square tiles (by where each triangle sits), each its own mesh: the scenery behind you,
+  // or far down the track, then gets skipped as a block instead of the whole map being drawn every frame
+  function uploadTiles(d, size = 140) {
+    const P = d.p, N = d.n, C = d.c, nt = P.length / 9, key = new Int32Array(nt), cnt = new Map();
+    for (let t = 0; t < nt; t++) { const i = t * 9, cx = (P[i] + P[i + 3] + P[i + 6]) / 3, cz = (P[i + 2] + P[i + 5] + P[i + 8]) / 3;
+      const k = (Math.floor(cx / size) + 2048) * 4096 + Math.floor(cz / size) + 2048; key[t] = k; cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const tiles = new Map(); for (const [k, n] of cnt) tiles.set(k, { p: new Float32Array(n * 9), n: new Float32Array(n * 9), c: new Float32Array(n * 9), o: 0 });
+    for (let t = 0; t < nt; t++) { const T = tiles.get(key[t]), i = t * 9, o = T.o;
+      for (let j = 0; j < 9; j++) { T.p[o + j] = P[i + j]; T.n[o + j] = N[i + j]; T.c[o + j] = C[i + j]; } T.o += 9; }
+    return [...tiles.values()].map(T => upload(T));
+  }
   function upload(d, old) {
     if (old) { gl.deleteVertexArray(old.vao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -818,5 +829,5 @@ const GL = (() => {
   const toFree = [];
   function free(m) { if (m && m.vao) toFree.push(m); }   // (done after the next frame, in case it's still queued to draw)
   function freeNow() { for (const m of toFree.splice(0)) { if (!m.vao) continue; gl.deleteVertexArray(m.vao); m.bufs.forEach(b => gl.deleteBuffer(b)); m.vao = null; m.count = 0; } }
-  return { init, resize, begin, draw, end, upload, free, addPrim, loft, prims, MAT, LIGHT, sprite, puff, setAtlas, frameTime, setQuality, get quality() { return Q; }, get culled() { return culled; }, get post() { return P.on; }, get canvas() { return canvas; } };
+  return { init, resize, begin, draw, end, upload, uploadTiles, free, addPrim, loft, prims, MAT, LIGHT, sprite, puff, setAtlas, frameTime, setQuality, get quality() { return Q; }, get culled() { return culled; }, get post() { return P.on; }, get canvas() { return canvas; } };
 })();

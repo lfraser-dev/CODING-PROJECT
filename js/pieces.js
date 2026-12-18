@@ -1511,20 +1511,20 @@ class World {
       const at = h => [x + Math.sin(rot) * lean * h, y + h, z + Math.cos(rot) * lean * h];   // a slight lean, each tree its own
       if (!kind) return;
       if (kind === 'palm') { // a tall ringed trunk curving up, a crown of long arching fronds with leaflets, coconuts and a few dead fronds
-        const H2 = (7.5 + hash2(k, 76) * 3.5) * s, lean = .16 + hash2(k, 75) * .24, segs = 11, pts = [];
+        const H2 = (7.5 + hash2(k, 76) * 3.5) * s, lean = .16 + hash2(k, 75) * .24, segs = 8, pts = [];
         for (let j = 0; j <= segs; j++) { const f = j / segs, bend = lean * H2 * f * f; pts.push([x + Math.sin(rot) * bend, y - .2 + H2 * f, z + Math.cos(rot) * bend]); }
         for (let j = 0; j < segs; j++) { const f = j / segs, r = (.46 - .2 * f) * s * (j === 0 ? 1.35 : 1);
-          span(dst, pts[j], pts[j + 1], 0, r * 2, r * 2, j % 2 ? '#8f7a5c' : '#86704f');
-          addTo(dst, 'cyl', M4.TRS(...pts[j + 1], 0, r * 2.06, .06 * s, r * 2.06), '#74604a'); }   // faint growth rings
+          span(dst, pts[j], pts[j + 1], 0, r * 2, r * 2, j % 2 ? '#8f7a5c' : '#86704f'); }   // ringed by the alternating bands (the old ring cylinders cost more than the rest of the tree)
         const top = pts[segs], greens = ['#2f7a2a', '#3a8a30', '#4a9a36', '#5aa83c', '#6ab442'];
-        for (let fr = 0; fr < 13; fr++) { const az = fr / 13 * Math.PI * 2 + rot * .7 + hash2(k, fr) * .35, old = fr % 6 === 5, ca = Math.cos(az), sa = Math.sin(az);   // long arching fronds
+        const inf = T.info(x, z), stp = !inf || inf.al > inf.p.E + 40 ? 2 : 1;   // well away from the road: half as many, longer frond pieces and no leaflets
+        for (let fr = 0; fr < 11; fr++) { const az = fr / 11 * Math.PI * 2 + rot * .7 + hash2(k, fr) * .35, old = fr % 6 === 5, ca = Math.cos(az), sa = Math.sin(az);   // long arching fronds
           let p = [top[0], top[1] + .15 * s, top[2]], el = old ? -.1 : .75 - hash2(k, fr + 20) * .35 - (fr % 2) * .25;
-          for (let i = 0; i < 7; i++) { const L3 = (1.25 - i * .06) * s, q = [p[0] + ca * Math.cos(el) * L3, p[1] + Math.sin(el) * L3, p[2] + sa * Math.cos(el) * L3], w = (i === 0 ? .7 : 1.9 - i * .22) * s, cc = old ? ['#a8963e', '#97853a', '#867434'][i % 3] : greens[Math.min(4, Math.floor(i * .75))];
+          for (let i = 0; i < 7; i += stp) { const L3 = (1.25 - i * .06) * s * stp, q = [p[0] + ca * Math.cos(el) * L3, p[1] + Math.sin(el) * L3, p[2] + sa * Math.cos(el) * L3], w = (i === 0 ? .7 : 1.9 - i * .22) * s, cc = old ? ['#a8963e', '#97853a', '#867434'][i % 3] : greens[Math.min(4, Math.floor(i * .75))];
             span(dst, p, q, 0, .05 * s, w, cc);   // a broad leaf blade, narrowing to the tip
-            if (i > 0 && i < 6) for (const sd of [-1, 1]) { const m = v3.mul(v3.add(p, q), .5), o = [m[0] - sa * sd * w * .62, m[1] - .32 * s, m[2] + ca * sd * w * .62]; span(dst, m, o, 0, .04 * s, .5 * s, cc); }   // the leaflets fanning down off each side
-            p = q; el -= old ? .42 : .24 + i * .02; } }
+            if (stp === 1 && i % 2 === 1) for (const sd of [-1, 1]) { const m = v3.mul(v3.add(p, q), .5), o = [m[0] - sa * sd * w * .62, m[1] - .32 * s, m[2] + ca * sd * w * .62]; span(dst, m, o, 0, .04 * s, .5 * s, cc); }   // the leaflets fanning down off each side
+            p = q; el -= (old ? .42 : .24 + i * .02) * stp; } }
         for (let j = 0; j < 3; j++) { const az = j * 2.1 + rot; span(dst, [top[0], top[1] - .2 * s, top[2]], [top[0] + Math.cos(az) * .9 * s, top[1] - 2.6 * s, top[2] + Math.sin(az) * .9 * s], 0, .05 * s, .7 * s, '#7a5a32'); }   // dead fronds hanging down the trunk
-        for (let j = 0; j < 4; j++) addTo(dst, 'sphere', M4.TRS(top[0] + Math.cos(j * 1.6 + rot) * .38 * s, top[1] - .35 * s, top[2] + Math.sin(j * 1.6 + rot) * .38 * s, 0, .42 * s, .46 * s, .42 * s), j % 2 ? '#5a3a1e' : '#4a3018');
+        for (let j = 0; j < 4; j++) addTo(dst, 'lowsphere', M4.TRS(top[0] + Math.cos(j * 1.6 + rot) * .38 * s, top[1] - .35 * s, top[2] + Math.sin(j * 1.6 + rot) * .38 * s, 0, .42 * s, .46 * s, .42 * s), j % 2 ? '#5a3a1e' : '#4a3018');
         return;
       }
       if (kind !== 'cactus') { Nature.tree(dst, x, y, z, s, kind, k, th.tree, th.trunk); return; }
@@ -3140,7 +3140,7 @@ class World {
       const inf = T.info(x, z); if ((inf && inf.al < inf.p.E + 30) || nearRail(x, z, 30)) continue;
       for (let k = 0; k < 4; k++) GL.addPrim(cl, 'lowsphere', M4.TRS(x + (k - 1.5) * s2 * .6, y + (k % 2 ? s2 * .18 : 0), z + hash2(i, k + 3) * 5, 0, s2 * (1.1 + hash2(i, k) * .4), s2 * .55, s2 * .9), TK === 'haunt' ? '#4a4458' : '#ffffff');
     }
-    this.meshes.decor = GL.upload(d);
+    this.meshes.decor = GL.uploadTiles(d);   // in tiles, so what's off screen is skipped
     this.meshes.wat = GL.upload(wat); this.meshes.sea = GL.upload(sea);
     this.meshes.glow = GL.upload(glow);
     this.meshes.glass = GL.upload(glass);
@@ -3557,7 +3557,7 @@ class World {
     if (!noRoof && m.roof.count) GL.draw(m.roof, I, [1, 1, 1], 1, 0, GL.MAT.PLAIN);
     GL.draw(m.road, I, [1, 1, 1], 1, 0, GL.MAT.ROAD);
     GL.draw(m.ground, I, [1, 1, 1], 1, 0, GL.MAT.GROUND);
-    GL.draw(m.decor, I, [1, 1, 1], 1, 0, GL.MAT.PLAIN);
+    for (const tile of m.decor) GL.draw(tile, I, [1, 1, 1], 1, 0, GL.MAT.PLAIN);
     if (m.wat && m.wat.count) GL.draw(m.wat, I, [1, 1, 1], .9, 0, GL.MAT.WATER, false);   // water: waves, reflections, glitter, foam
     if (m.sea && m.sea.count) GL.draw(m.sea, I, [1, 1, 1], .94, 0, this.track.theme.key === 'aurora' ? GL.MAT.WATER : GL.MAT.SEA, false);   // (no swell on a frozen sea)   // open water, with a rolling swell
     if (m.glow.count) GL.draw(m.glow, I, [1, 1, 1], 1, .85, GL.MAT.PLAIN);

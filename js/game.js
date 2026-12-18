@@ -511,6 +511,7 @@ function goCountdown(round, order, at) {
   order.forEach((id, i) => { const car = G.cars[id], g = T.grid[i]; resetCar(car, g.x, g.z, g.h, G.world); Weap.arm(car); car.aimHold = 0; car.aiming = false; if (car.ai) car.ai.shootT = 3 + Math.random() * 3; car.lastMark = [null, null, null, null]; car.net = null; car.netInit = false; });
   G.world.resetForRace(); Weap.reset(); Rags.list = [];
   G.finishers = []; G.skids = [];
+  G.rec = { f: [] }; G.recT = 0; G.hl = null; endReplay(true);   // a fresh recording for this race's best-moment replay
   G.follow = human() || G.cars[0];
   G.cam.yaw = heading(G.follow);
   G.lastBeep = 4; G.raceT = 0; G.botT = 0;
@@ -660,8 +661,11 @@ function updateRace(dt) {
   if (G.phase === 'race') for (const c of G.cars) if (c.st && c.alive && !c.finished) {
     const sp = speedOf(c); if (sp > c.st.top && sp < 90) c.st.top = sp;
     const air = c.local ? !c.contacts : !(c.comp && c.comp.some(x => x > .05));
+    if (!air && c.airT > 1.6 && c.airT < 12) highlight(c.airT * 3, `🦅 ${c.name} flew ${c.airT.toFixed(1)} s`, c, G.raceT - c.airT * .5, 'air');
     c.airT = air ? (c.airT || 0) + dt : 0; if (c.airT > c.st.air && c.airT < 12) c.st.air = c.airT;
   }
+  if (G.phase === 'race' && G.rec) { G.recT += dt; if (G.recT >= .05 && G.rec.f.length < 3000) { G.recT -= .05;   // 20 snapshots a second of every car, for the replay
+    G.rec.f.push({ t: G.raceT, c: G.cars.map(c => [c.pos[0], c.pos[1], c.pos[2], c.q[0], c.q[1], c.q[2], c.q[3], c.alive ? 1 : 0, c.steer || 0]) }); } }
   // the crowd: louder near a grandstand, and cheering when cars go past it
   if (f && G.world.stands && G.world.stands.length) {
     let near = 0, hype = 0;
@@ -1039,6 +1043,11 @@ function kill(car, why, by) {
   if (why === 'FELL OFF') SFX.fall();
   else if (why !== 'OUT OF TIME') { boom(car.x, car.y + 1, car.z, car.color, 50); SFX.boom(); G.shake = Math.max(G.shake, car === G.follow ? .8 : .25); throwCrew(car); }
   if (car.st) car.st.deaths++;
+  if (G.phase === 'race' && why !== 'OUT OF TIME') {
+    highlight((killer ? 7 : why === 'FELL OFF' ? 3 : 5) + (car.human || (killer && killer.human) ? 2 : 0) + Math.random(),
+      killer ? `💥 ${killer.name} wrecked ${car.name}` : `💀 ${car.name}: ${why.toLowerCase()}`, car, G.raceT, why === 'FELL OFF' ? 'fall' : 'boom');
+    if (G.mode === 'solo' && (car.human || (killer && killer.human))) G.slowT = car.human ? 1.1 : .7;   // a beat of slow motion on your big moments
+  }
   if (killer) {
     if (killer.st) killer.st.kills++;
     const me = human(), rev = killer === me && G.nemesis === car.id;
@@ -1056,6 +1065,7 @@ function finish(car, time) {
   car.finished = true; car.finishT = time;
   G.finishers.push(car);
   G.finishers.sort((a, b) => a.finishT - b.finishT);   // ordered by race time, not by when the message got here: every screen agrees on who won
+  { const k = G.finishers.indexOf(car), o = G.finishers[k - 1] || G.finishers[k + 1]; if (o && Math.abs(o.finishT - time) < .6) highlight(9, `📸 Photo finish! ${car.name} vs ${o.name}`, car, time - 1.2, 'finish'); }
   fireworks(G.finishers.length === 1 ? 7 : 3);   // a salvo over the finish line (a big one for the winner)
   if (car.human) { SFX.cheer(); big(`FINISHED!<small>${ordinal(G.finishers.length)} place · ${time.toFixed(1)}s</small>`); G.msgT = 2.5; SFX.finish(); earn(25 + [20, 10, 5, 0][G.finishers.length - 1], 'finished'); }
   else SFX.tick();
@@ -1106,10 +1116,58 @@ function goResults(finIds) {
       <div class="bar"><i data-w="${Math.min(100, c.score / G.target * 100)}" style="width:${Math.min(100, before.get(c) / G.target * 100)}%;background:${c.color}"></i>
       <b>${status}${g.length ? ' · ' + g.map(x => x[0] + ' +' + x[1]).join(' ') : ''}</b></div><div class="pts">${c.score}</div></div>`;
   }).join('');
-  show('results', true);
+  G.replayHold = 0;
+  if (!startReplay()) show('results', true);
+  else G.replayHold = (G.replay.t1 - G.replay.t0) / REPLAY_SPEED;
   setTimeout(() => document.querySelectorAll('#resRows i').forEach(i => i.style.width = i.dataset.w + '%'), 120);
 }
+// ---------------- the best-moment replay ----------------
+// during the race every wreck, big jump and close finish is scored; the best one is played back in slow motion
+// from a film camera before the round's results come up (Space or a click skips it)
+function highlight(score, label, car, t, kind) {
+  if (G.phase !== 'race' || !G.rec) return;
+  if (!G.hl || score > G.hl.score) G.hl = { score, label, car: car.id, t, kind };
+}
+const REPLAY_LEN = 3.6, REPLAY_SPEED = .65;
+function startReplay() {
+  const h = G.hl, F = G.rec && G.rec.f;
+  if (!h || !F || F.length < 20) return false;
+  const t0 = Math.max(F[0].t, h.t - 2.2), t1 = Math.min(F[F.length - 1].t, t0 + REPLAY_LEN);
+  if (t1 - t0 < 1.5) return false;
+  G.replay = { t: t0, t0, t1, h, save: G.cars.map(c => ({ pos: c.pos.slice(), q: c.q.slice(), alive: c.alive, steer: c.steer })), boomed: false, yaw: Math.random() * 6.28 };
+  let el = $('replayTag');
+  if (!el) { el = document.createElement('div'); el.id = 'replayTag'; el.style.cssText = 'position:fixed;top:calc(9vh + 12px);left:50%;transform:translateX(-50%);z-index:55;padding:10px 20px;border-radius:14px;background:rgba(10,14,30,.78);color:#fff;font:800 20px Rubik,sans-serif;text-align:center;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.35)'; document.body.appendChild(el); }
+  let lb = $('letterbox');
+  if (!lb) { lb = document.createElement('div'); lb.id = 'letterbox'; lb.style.cssText = 'position:fixed;inset:0;z-index:54;pointer-events:none;box-shadow:inset 0 9vh 0 #000,inset 0 -9vh 0 #000;transition:opacity .4s'; document.body.appendChild(lb); }
+  lb.style.display = 'block';
+  el.innerHTML = `<span style="color:#ff4d5e">● REPLAY</span> &nbsp;${esc(h.label)}<div style="font:600 12px Rubik,sans-serif;opacity:.7;margin-top:3px">Space or click to skip</div>`;
+  el.style.display = 'block';
+  return true;
+}
+function stepReplay(dt) {
+  const R = G.replay; if (!R) return;
+  R.t += dt * REPLAY_SPEED;
+  if (R.t >= R.t1) { endReplay(); return; }
+  const F = G.rec.f; let i = 0, lo = 0, hi = F.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (F[mid].t <= R.t) lo = mid; else hi = mid - 1; } i = lo;
+  const A = F[i], B = F[Math.min(F.length - 1, i + 1)], k = B.t > A.t ? Math.max(0, Math.min(1, (R.t - A.t) / (B.t - A.t))) : 0;
+  G.cars.forEach((c, j) => { const a = A.c[j], b = B.c[j]; if (!a || !b) return;
+    c.pos = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; c.x = c.pos[0]; c.y = c.pos[1]; c.z = c.pos[2];
+    const d = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6], s = d < 0 ? -1 : 1, q = [0, 1, 2, 3].map(n => a[3 + n] + (b[3 + n] * s - a[3 + n]) * k), l = Math.hypot(...q) || 1;
+    c.q = q.map(v => v / l); c.alive = !!a[7]; c.steer = a[8]; });
+  const fc = G.cars[R.h.car];
+  if (!R.boomed && R.t >= R.h.t && R.h.kind === 'boom' && fc) { R.boomed = true; const r = G.rec.f[i].c[R.h.car]; boom(r[0], r[1] + 1, r[2], fc.color, 50); SFX.boom(); G.shake = .5; }
+}
+function endReplay(silent) {
+  const R = G.replay; G.replay = null;
+  const el = $('replayTag'); if (el) el.style.display = 'none';
+  const lb = $('letterbox'); if (lb) lb.style.display = 'none';
+  if (!R) return;
+  G.cars.forEach((c, j) => { const s = R.save[j]; if (!s) return; c.pos = s.pos; c.q = s.q; c.alive = s.alive; c.steer = s.steer; c.x = c.pos[0]; c.y = c.pos[1]; c.z = c.pos[2]; });
+  if (!silent && G.phase === 'results') show('results', true);
+}
 function continueFromResults() {
+  if (G.replay) { endReplay(); G.phaseT = Math.max(G.phaseT, .6); return; }   // first press: skip the replay
   if (G.phase !== 'results' || G.phaseT < .6 || !authority() || G.contSent) return;
   G.contSent = true; setTimeout(() => G.contSent = false, 500);
   const top = G.cars.slice().sort((a, b) => b.score - a.score);
@@ -1169,7 +1227,7 @@ function onEmote(m) {
 function toMenu() {
   if (G.mode === 'client') try { sessionStorage.removeItem('rw-pid'); } catch (e) { /* ignore */ }   // left on purpose: no auto-rejoin
   if (G.mode !== 'solo') { Net.close(); G.mode = 'solo'; G.myId = 'me'; }
-  G.phase = 'menu'; netWarn('');
+  endReplay(true); G.phase = 'menu'; netWarn('');
   ['draft', 'results', 'win', 'placebar', 'tip', 'online', 'garage'].forEach(id => show(id, false));
   G.ts = 1;
   Weap.reset(); Rags.list = []; updateHud(); Shop.updateCoins();
@@ -1465,6 +1523,13 @@ function updateCamera(dt, aspect) {
     want = { eye: [p.x + p.tz * sw, p.y + h, p.z - p.tx * sw], look: [(q.x + q2.x) / 2, (q.y + q2.y) / 2 + 1, (q.z + q2.z) / 2], fov: 58 };
     if (G.menuT !== T) { G.menuT = T; G.cam.eye = want.eye.slice(); G.cam.look = want.look.slice(); }   // a new map: cut straight to it
     focus = [p.x, p.y, p.z]; radius = 90;
+  } else if (G.phase === 'results' && G.replay && G.cars[G.replay.h.car]) {
+    // the replay's film camera: low and close, swinging slowly round the car the moment's about (a wider shot for big air)
+    const R = G.replay, c = G.cars[R.h.car], air = R.h.kind === 'air', a = R.yaw + (R.t - R.t0) * .35;
+    const Rr = air ? 16 : 10, hgt = air ? 4 : 2.4;
+    want = { eye: [c.x + Math.sin(a) * Rr, c.y + hgt, c.z + Math.cos(a) * Rr], look: [c.x, c.y + .8, c.z], fov: air ? 55 : 48 };
+    if (!R.cut) { R.cut = true; G.cam.eye = want.eye.slice(); G.cam.look = want.look.slice(); }   // cut straight in
+    focus = [c.x, c.y, c.z]; radius = 60;
   } else if (G.phase === 'menu' || G.phase === 'win' || G.phase === 'draft' || G.phase === 'results') {
     const a = G.clock * .05, R = Math.max(T.w, T.h) * CELL * .62;
     want = { eye: [cx + Math.sin(a) * R, midY + R * .62, cz + Math.cos(a) * R], look: [cx, midY - 10, cz], fov: 50 };
@@ -1642,10 +1707,22 @@ function frame(nowMs) {
 function tick(dt) {
   const me = human();
   G.btE = G.btE ?? 1;
+  if (G.slowT > 0) G.slowT -= dt;
+  { // getting hurt: a red flash round the edge of the screen, and a slow pulse when you're nearly wrecked
+    const me2 = human(), racing = G.phase === 'race' && me2 && me2.alive && !me2.finished;
+    if (racing && me2.hpLast != null && me2.hp < me2.hpLast - .5) G.hurt = Math.min(1, (G.hurt || 0) + (me2.hpLast - me2.hp) / 35);
+    if (me2) me2.hpLast = racing ? me2.hp : null;
+    G.hurt = Math.max(0, (G.hurt || 0) - dt * 1.5);
+    const o = Math.min(.9, G.hurt * .85 + (racing && me2.hp < 30 ? .16 + .1 * Math.sin(G.clock * 7) : 0));
+    let el = $('hurtFx'); if (!el && o > 0) { el = document.createElement('div'); el.id = 'hurtFx'; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 52%,rgba(200,0,20,.55) 85%,rgba(140,0,10,.85) 100%)'; document.body.appendChild(el); }
+    if (el) el.style.opacity = o.toFixed(3);
+  }
+  if (G.replay && G.phase !== 'results') endReplay(true);   // the game moved on (the host started the next round): stop the replay
+  const drama = G.mode === 'solo' && G.phase === 'race' && G.slowT > 0;
   let slow = G.mode === 'solo' && G.phase === 'race' && me && me.alive && me.aiming && G.aimHeld && G.btE > (G.btOn ? 0 : .2);
   G.btE = Math.max(0, Math.min(1, G.btE + (slow ? -dt / 5 : dt / 9)));
   if (slow !== !!G.btOn) { G.btOn = slow; if (slow) SFX.btIn(); else if (G.phase === 'race') SFX.btOut(); }
-  G.ts = (G.ts ?? 1) + ((slow ? .28 : 1) - (G.ts ?? 1)) * Math.min(1, dt * 8);
+  G.ts = (G.ts ?? 1) + ((slow ? .28 : drama ? .3 : 1) - (G.ts ?? 1)) * Math.min(1, dt * (drama ? 14 : 8));
   if (G.ts > .995) G.ts = 1;
   dt *= G.ts;
   G.clock += dt;
@@ -1654,7 +1731,8 @@ function tick(dt) {
   else if (G.phase === 'countdown' || G.phase === 'race') updateRace(dt);
   else if (G.phase === 'results') {
     G.phaseT += dt;
-    if ((QS.has('auto') && G.phaseT > 3) || (G.mode === 'host' && G.phaseT > 7)) continueFromResults();
+    if (G.replay) stepReplay(dt);
+    if ((QS.has('auto') && G.phaseT > 3 + (G.replayHold || 0)) || (G.mode === 'host' && G.phaseT > (G.replayHold ? 6 : 7) + (G.replayHold || 0))) continueFromResults();
   }
   if (G.phase !== 'race' && G.phase !== 'countdown') { G.world.track.time = G.clock; SFX.crowd(0, 0); }
   SFX.music(G.phase === 'race' || G.phase === 'countdown' ? 'race' : 'menu');
