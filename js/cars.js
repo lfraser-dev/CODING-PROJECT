@@ -21,6 +21,10 @@ const HANDLING = [
   { acc: .99, top: .94, grip: .96, rear: .98, turn: .93, rough: .9 },       // Monster Truck: heavy, bouncy, goes over anything
   { acc: .96, top: 1.02, grip: 1.02, rear: 1.02, turn: .86, rough: 0 },     // Stretch Limo: fast and smooth, turns like a boat
   { acc: .97, top: .95, grip: 1.0, rear: 1.0, turn: .94, rough: .6 },       // Battle Wagon: heavy and tough
+  { acc: 1.05, top: 1.02, grip: 1.03, rear: 1.04, turn: .97, rough: .1 },   // Police Interceptor: quick off the line, stable at speed
+  { acc: .97, top: .96, grip: .97, rear: 1.02, turn: .96, rough: .3 },      // Ice Cream Van: tippy, but nobody minds
+  { acc: 1.08, top: .93, grip: 1.05, rear: 1.0, turn: 1.12, rough: .1 },    // Bubble Car: darts round corners, runs out of puff
+  { acc: 1.03, top: .99, grip: 1.0, rear: 1.0, turn: .93, rough: .5 },      // Wedge Truck: strong, wide in the corners
 ];
 
 const SKILL = {

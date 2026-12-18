@@ -473,7 +473,7 @@ const GL = (() => {
     for (let i = 0; i < d.p.length; i += 3) { const l = Math.hypot(d.p[i], d.p[i+1], d.p[i+2]) || 1; d.n[i] = d.p[i]/l; d.n[i+1] = d.p[i+1]/l; d.n[i+2] = d.p[i+2]/l; }
     return d;
   }
-  const prims = { box: box(), cyl: cyl(18), cone: cyl(12, 0), sphere: sphere(), wedge: wedge(), lowsphere: sphere(8, 6), blade: cyl(3, 0), stem: cyl(4), disc: cyl(6), pebble: sphere(6, 4) };
+  const prims = { box: box(), cyl: cyl(18), cone: cyl(12, 0), sphere: sphere(), wedge: wedge(), lowsphere: sphere(8, 6), blade: cyl(3, 0), stem: cyl(4), disc: cyl(6), pebble: sphere(6, 4), flame: cyl(5, 0) };   // flame: a faceted five-sided tongue of fire
 
   // append a primitive into a merged geometry, transformed by m and tinted
   function addPrim(dst, name, m, col) {

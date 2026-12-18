@@ -6,7 +6,7 @@
 // Car space: x right, y up, z forward. The road is at y = -0.87 under a car at rest.
 
 const GROUND_Y = -.87;
-const CAR_STYLES = ['GT Coupe', 'Muscle', 'Buggy', 'Saloon', 'Hypercar', 'Supercar', 'Rally', 'Touring', 'Monster Truck', 'Stretch Limo', 'Battle Wagon'];
+const CAR_STYLES = ['GT Coupe', 'Muscle', 'Buggy', 'Saloon', 'Hypercar', 'Supercar', 'Rally', 'Touring', 'Monster Truck', 'Stretch Limo', 'Battle Wagon', 'Police Interceptor', 'Ice Cream Van', 'Bubble Car', 'Wedge Truck'];
 const CAR_STATS = [
   { price: 0, desc: 'Low, wide fastback GT with big hips over the rear wheels. Drives: the all-rounder.' },
   { price: 0, desc: 'Long bonnet, fastback roof and a scoop. Pure American muscle. Drives: huge shove, lazy nose, loves to slide.' },
@@ -19,6 +19,10 @@ const CAR_STATS = [
   { price: 500, desc: 'A lifted pickup on giant tyres, 20% bigger than everything else. Drives: heavy, bouncy, shrugs off grass and bumps, and shoves smaller cars out of the way.' },
   { price: 400, desc: 'A stretch limo, nearly twice as long as a normal car. Plenty of room for the whole crew. Drives: smooth and fast in a straight line, turns like a boat.' },
   { price: 450, desc: 'A huge boxy armoured 4x4 with a bull bar. Drives: heavy and tough: takes more damage and barely notices bumps from other cars.' },
+  { price: 350, desc: 'A pursuit saloon with a flashing light bar and a push bar. (Not a real police car. Totally legal.) Drives: quick off the line and stable at speed.' },
+  { price: 350, desc: 'A tall ice cream van with a giant cone on the roof and a stripy awning over the serving hatch. Drives: tippy in the corners, but nobody minds.' },
+  { price: 200, desc: 'A tiny bubble car: two seats, a big glass dome and wheels at the corners. Drives: darts round corners, but runs out of puff at the top.' },
+  { price: 500, desc: 'A flat-panelled stainless wedge of a truck with a light bar right across the nose. Drives: strong and tough, a bit wide in the corners.' },
 ];
 // garage mods: [name, price]. Mods are looks only: they don't change how a car drives (the car itself does, see HANDLING in cars.js)
 const MODS = {
@@ -108,7 +112,28 @@ const MODELS = [
     body: [[-2.4, -.45, .55, 1.12, .96, .08], [-2.3, -.52, .62, 1.18, .96, .06], [0, -.55, .62, 1.2, .96, .06], [1.6, -.52, .6, 1.2, .95, .06], [2.25, -.45, .42, 1.16, .94, .1], [2.4, -.35, .3, 1.08, .92, .12]],
     cabin: [[-2.2, null, .92], [-2.12, 1.25, .9], [.8, 1.25, .9], [1.22, null, .92]], cw: .9, bpillar: -.6,
     head: [.12, .3, .6, .95], tail: [.2, .45, .85, 1.05], grille: [-.2, .35, .75], doors: [.75, -.6], bonnet: 1.22, deck: -2.2, mir: .75, front: 2.4,
-    exhaust: [[.7, -.4]], seat: { x: .45, y: -.15, z: -.2, sc: .62 }, roof: 1.25 }
+    exhaust: [[.7, -.4]], seat: { x: .45, y: -.15, z: -.2, sc: .62 }, roof: 1.25 },
+  { name: 'Police Interceptor', police: true, bulge: .05, flare: 1.2, r: [.46, .48], w: [.44, .52], track: .91, xin: .6,
+    body: [[-2.4, -.5, .04, .98, .84, .3], [-2.3, -.6, .15, 1.1, .84, .28], [-1.5, -.63, .14, 1.14, .84, .28], [0, -.65, .09, 1.12, .85, .28], [1.4, -.64, .07, 1.14, .84, .28],
+      [2.15, -.6, -.02, 1.09, .84, .3], [2.4, -.54, -.12, .99, .82, .34]],
+    cabin: [[-1.8, null, .72], [-1.3, .42, .68], [-.6, .56, .66], [.1, .56, .66], [.52, .42, .68], [.92, null, .72]], cw: .86, bpillar: -.42,
+    head: [-.08, .03, .46, .94], tail: [-.02, .1, .3, 1.0], grille: [-.24, -.06, .5], doors: [.62, -.42, -1.32], bonnet: 1.05, deck: -2.02, mir: .62, front: 2.4,
+    exhaust: [[-.48, -.5], [.48, -.5]], seat: { x: .4, y: -.4, z: -.25, sc: .58 }, roof: .56 },
+  { name: 'Ice Cream Van', van: { win: .45, hatch: [-1.35, -.05] }, scale: 1.08, flare: .5, bulge: 0, r: [.48, .5], w: [.44, .5], track: .92, xin: .62,
+    body: [[-2.3, -.5, .2, 1.0, .95, .12], [-2.22, -.58, .28, 1.08, .95, .1], [0, -.6, .3, 1.1, .95, .1], [1.3, -.58, .3, 1.1, .94, .12], [1.9, -.55, .22, 1.06, .9, .2], [2.25, -.5, .08, .98, .86, .3]],
+    cabin: [[-2.2, null, .97], [-2.14, 1.6, .96], [.9, 1.6, .96], [1.38, .78, .95], [1.46, null, .96]], cw: .95, bpillar: -9, rearGlass: false,
+    head: [.0, .13, .55, .92], tail: [-.1, .12, .78, 1.0], grille: [-.22, .06, .6], doors: [.95], bonnet: 1.46, deck: -2.1, mir: 1.05, front: 2.25,
+    exhaust: [[.6, -.45]], seat: { x: .42, y: -.2, z: .7, sc: .62 }, roof: 1.6 },
+  { name: 'Bubble Car', bulge: 0, flare: .8, r: [.37, .38], w: [.34, .38], track: .74, xin: .5,
+    body: [[-1.55, -.48, -.06, .76, .8, .45], [-1.42, -.55, .02, .86, .8, .4], [-.6, -.58, .04, .9, .8, .38], [.5, -.58, .02, .9, .8, .38], [1.25, -.55, -.06, .86, .8, .42], [1.6, -.48, -.16, .72, .78, .5]],
+    cabin: [[-1.25, null, .84], [-1.0, .45, .8], [-.3, .72, .74], [.35, .7, .74], [.85, .42, .8], [1.15, null, .84]], cw: .92, bpillar: -9,
+    head: [-.16, .02, .34, .72], tail: [-.12, .02, .32, .74], grille: [-.4, -.3, .28], doors: [.55, -.75], bonnet: .95, deck: -1.25, mir: .5, front: 1.6,
+    exhaust: [[.4, -.45]], seat: { x: .3, y: -.44, z: -.15, sc: .55 }, roof: .72 },
+  { name: 'Wedge Truck', wedge: true, scale: 1.12, flare: .3, bulge: 0, r: [.56, .56], w: [.52, .52], track: 1.06, xin: .66,
+    body: [[-2.45, -.45, .42, 1.12, .96, .05], [-2.38, -.52, .48, 1.18, .96, .04], [0, -.55, .5, 1.2, .96, .04], [1.8, -.52, .44, 1.2, .96, .04], [2.35, -.45, .3, 1.16, .95, .05], [2.45, -.38, .2, 1.1, .94, .06]],
+    cabin: [[-2.4, null, .9], [-2.3, .72, .88], [-1.0, .98, .82], [.25, 1.24, .74], [1.3, .86, .8], [2.1, .54, .86], [2.25, null, .9]], cw: .9, bpillar: -.4, rearGlass: false,
+    head: [.17, .24, .08, 1.0], tail: [.26, .33, .08, 1.04], grille: [0, 0, 0], doors: [.95, -.45], bonnet: 1.75, deck: -1.95, mir: .95, front: 2.45,
+    exhaust: [], seat: { x: .45, y: -.1, z: -.15, sc: .62 }, roof: 1.22 }
 ];
 const WHEEL_Z = [1.35, -1.35];
 const wheelZ = M => M.wz ? [M.wz, -M.wz] : WHEEL_Z;
@@ -256,7 +281,9 @@ function carModel(car) {
     if (inArch(C, N)) return ['misc', COL.wheelwell];
     if (N[1] < -.72) return ['misc', COL.under];
     if (N[2] > .12 && z > M.front - .55) {
-      if (y > M.grille[0] && y < M.grille[1] && ax < M.grille[2]) return ['misc', ax > M.grille[2] - .04 || y > M.grille[1] - .03 ? '#3a3f49' : (Math.floor((y + 5) * 26) % 2 ? '#1d2026' : '#07080a')];   // slatted grille with a surround
+      if (y > M.grille[0] && y < M.grille[1] && ax < M.grille[2]) return ax > M.grille[2] - .04 || y > M.grille[1] - .03 ? ['chrome', '#b9c2ce'] : ['misc', Math.floor((y + 5) * 26) % 2 ? '#1d2026' : '#07080a'];   // slatted grille in a bright surround
+      // a lower air intake across the bumper (vertical slats), so every nose has a proper face, not a plain painted slab
+      if (!M.open && y > yb + .07 && y < Math.min(M.grille[1] > M.grille[0] ? M.grille[0] - .05 : yb + .3, yb + .26) && ax < key[3] * .6 && z > M.front - .3) return ['misc', ax > key[3] * .6 - .035 || y > Math.min(M.grille[1] > M.grille[0] ? M.grille[0] - .05 : yb + .3, yb + .26) - .025 ? '#2b2f37' : (Math.floor((x + 5) * 16) % 2 ? '#15171b' : '#08090b')];
     }
     if (N[2] < -.12 && z < z0 + .55) {
       if (y < yb + .16) return ['misc', COL.trim];
@@ -280,6 +307,15 @@ function carModel(car) {
       const r = rings[i], [x, y, z] = C, ax = Math.abs(x);
       if (y < r.by + .07) return ['paint'];
       if (N[1] > .8 || y > r.ry - .035) return lv === 'stripes' && ax > .1 && ax < .32 ? [acc] : ['paint'];
+      if (y < r.by + .1 && !M.van) return ['misc', COL.black];                                          // a black seal along the bottom of the glass
+      if (M.van) { // the van: painted sides with the cab windows up front and the serving hatch, a painted back
+        if (N[2] > .3) return ax > r.wB * .82 ? ['paint'] : ['glass', '#1a2633'];
+        if (N[2] < -.3) return ['paint'];
+        if (z > M.van.win && y > r.by + .3 && y < r.ry - .12) return ['glass', '#1a2633'];
+        if (z > M.van.hatch[0] && z < M.van.hatch[1] && y > r.by + .5 && y < r.by + 1.05) return Math.abs(z - M.van.hatch[0]) < .05 || Math.abs(z - M.van.hatch[1]) < .05 || y < r.by + .55 ? ['chrome', '#c9d0db'] : ['glass', '#2a3a48'];
+        return ['paint'];
+      }
+      if (N[2] < -.3 && M.rearGlass === false) return ['paint'];
       if (N[2] > .3) return ax > r.wB * .78 ? ['paint'] : ['glass', '#1a2633'];                         // windscreen and A-pillars
       if (N[2] < -.3) return ax > r.wB * .74 ? ['paint'] : ['glass', '#1a2633'];                         // rear window and C-pillars
       if (Math.abs(z - M.bpillar) < .06) return ['misc', COL.black];                                    // B-pillar
@@ -323,11 +359,41 @@ function carModel(car) {
   if (closed && M.doors.length) for (const sg of [-1, 1]) { // door handles, flush in the door skin
     const z = M.doors[0] - .32, y = bodyTopC(M, z) - .14, xs = sideX(M, y, z); box('misc', sg * (xs - .004), y, z, .03, .045, .2, COL.black);
   }
+  if (M.van) { // a giant ice cream cone on the roof, and stripy awnings over the serving hatches
+    const zc = -1.55, yr = M.roof;
+    GL.addPrim(get('misc'), 'cone', M4.chain(M4.T(0, yr + .6, zc), M4.RX(Math.PI), M4.S(1.2, 1.2, 1.2)), '#dba560');   // the wafer cone, point down
+    for (let k = 1; k < 4; k++) { const f = k / 4; GL.addPrim(get('misc'), 'cyl', M4.TRS(0, yr + f * 1.2 + .0, zc, 0, 1.2 * f + .03, .045, 1.2 * f + .03), '#b07a3a'); }   // waffle bands
+    GL.addPrim(get('misc'), 'sphere', M4.TRS(0, yr + 1.32, zc, 0, 1.3, .9, 1.3), '#ff9ad5');
+    GL.addPrim(get('misc'), 'sphere', M4.TRS(0, yr + 1.86, zc, 0, 1.0, .74, 1.0), '#fff3e0');
+    GL.addPrim(get('misc'), 'sphere', M4.TRS(.05, yr + 2.3, zc, 0, .26, .26, .26), '#e21b3c');
+    for (let k = 0; k < 10; k++) { const a = k * 2.4, rr = .32 + (k % 3) * .08; GL.addPrim(get('misc'), 'cyl', M4.chain(M4.T(Math.cos(a) * rr, yr + 2.08 + (k % 2) * .06, zc + Math.sin(a) * rr), M4.RZ(1.2), M4.RY(a), M4.S(.06, .16, .06)), ['#ff4d5e', '#3ddc84', '#ffd23a', '#2f8cff'][k % 4]); }   // sprinkles
+    for (const sg of [-1, 1]) { const cr = cabinRing(M, -.7), x = sg * (cr ? cr.wB + .02 : 1.05), y = (cr ? cr.by : .25) + 1.16;
+      for (let k = 0; k < 6; k++) { const z = M.van.hatch[0] + (M.van.hatch[1] - M.van.hatch[0]) * (k + .5) / 6;
+        GL.addPrim(get(k % 2 ? 'misc' : 'acc'), 'box', M4.chain(M4.T(x + sg * .2, y, z), M4.RZ(-sg * .5), M4.S(.5, .04, (M.van.hatch[1] - M.van.hatch[0]) / 6 + .005)), k % 2 ? '#ffffff' : '#ffffff'); } }
+  }
+  if (M.police) { // the light bar's base across the roof, and a black push bar on the nose
+    const zr = -.25, y = M.roof + .02;
+    box('misc', 0, y + .05, zr, 1.15, .1, .3, '#16181c'); box('misc', 0, y + .02, zr - .4, .1, .04, .5, '#16181c');
+    const yf = keyAt(M.body, M.front - .1)[1] + .28, zf = frontZ(M, 0, yf) + .14;
+    for (const sg of [-1, 1]) { rod('misc', [sg * .42, yf - .2, zf], [sg * .42, yf + .16, zf], .07, '#14161a'); rod('misc', [sg * .42, yf - .1, zf - .2], [sg * .42, yf - .1, zf], .06, '#14161a'); }
+    box('misc', 0, yf + .08, zf, .95, .07, .07, '#14161a'); box('misc', 0, yf - .1, zf, .95, .07, .07, '#14161a');
+  }
+  if (M.wedge) { // one light bar right across the nose and another across the tail
+    const kf = keyAt(M.body, M.front - .02), yh = (M.head[0] + M.head[1]) / 2, zf = frontZ(M, 0, yh);
+    box('head', 0, yh, zf + .005, kf[3] * 1.9, .05, .03, '#ffffff');
+    const yt = (M.tail[0] + M.tail[1]) / 2, zt = rearZ(M, 0, yt); box('tail', 0, yt, zt - .005, keyAt(M.body, z0 + .02)[3] * 1.95, .05, .03, '#ffffff');
+  }
+  if (closed && !M.wedge && !M.van) { // fog lights low in the bumper corners
+    const kf = keyAt(M.body, M.front - .06), yf = kf[1] + .15;
+    if (kf[2] - kf[1] > .4) for (const sg of [-1, 1]) { const xc = sg * kf[3] * .7, zc = frontZ(M, xc, yf);
+      GL.addPrim(get('misc'), 'cyl', M4.chain(M4.T(xc, yf, zc - .02), M4.RX(Math.PI / 2), M4.S(.16, .06, .16)), '#0d0f13');
+      GL.addPrim(get('head'), 'cyl', M4.chain(M4.T(xc, yf, zc + .01), M4.RX(Math.PI / 2), M4.S(.11, .04, .11)), '#ffffff'); }
+  }
   if (M.cabin) { // wipers lying on the windscreen's base
     const zc = M.cabin[M.cabin.length - 1][0] - .2, y = bodyTopC(M, zc) + .02;
     for (const x of [-.32, .22]) rod('misc', [x - .3, y, zc + .02], [x + .25, y + .02, zc - .03], .025, COL.black);
   }
-  if (M.head[0] < 5) for (const sg of [-1, 1]) { // headlights: a smoked lens set into the nose at the surface's own angle, a lamp glowing inside
+  if (M.head[0] < 5 && !M.wedge) for (const sg of [-1, 1]) { // headlights: a smoked lens set into the nose at the surface's own angle, a lamp glowing inside
     const hc = (M.head[0] + M.head[1]) / 2, hr = (M.head[1] - M.head[0]) / 2, xc = sg * (M.head[2] + M.head[3]) / 2, xr = (M.head[3] - M.head[2]) / 2;
     const zc = frontZ(M, xc, hc), lean = Math.atan2(frontZ(M, xc, hc - .05) - frontZ(M, xc, hc + .05), .1), side = Math.atan2(frontZ(M, xc - sg * .05, hc) - frontZ(M, xc + sg * .05, hc), .1) * sg;
     const L = M4.chain(M4.T(xc, hc, zc - .03), M4.RY(-side * .8), M4.RX(-lean));
@@ -339,7 +405,7 @@ function carModel(car) {
     GL.addPrim(get('head'), 'sphere', M4.mul(Q, M4.TRS(-sg * xr * .1, .015, .055, 0, xr * 1.6, Math.max(hr * .9, .06), .07)), '#ffffff');   // one wide projector lamp
     GL.addPrim(get('chrome'), 'sphere', M4.mul(Q, M4.TRS(sg * xr * .55, .015, .07, 0, xr * .42, Math.max(hr * .8, .055), .06)), '#9aa6b6');   // its chrome reflector
   }
-  for (const sg of [-1, 1]) { // tail lights: red lenses set into the tail on a dark surround
+  if (!M.wedge) for (const sg of [-1, 1]) { // tail lights: red lenses set into the tail on a dark surround
     const yc = (M.tail[0] + M.tail[1]) / 2, yr = (M.tail[1] - M.tail[0]) / 2, xc = sg * (M.tail[2] + M.tail[3]) / 2, xr = (M.tail[3] - M.tail[2]) / 2;
     const zc = rearZ(M, xc * .96, yc), lean = Math.atan2(rearZ(M, xc, yc + .04) - rearZ(M, xc, yc - .04), .08), side = Math.atan2(rearZ(M, xc + sg * .05, yc) - rearZ(M, xc - sg * .05, yc), .1) * sg;
     const L = M4.chain(M4.T(xc * .96, yc, zc + .03), M4.RY(side * .8), M4.RX(lean));
@@ -590,6 +656,10 @@ function drawCar(car, world) {
   if (mesh.tail) GL.draw(mesh.tail, base, '#ff2a2a', 1, brake ? 1 : .45, 4);
   const tn = TINT_COL[car.tint] || TINT_COL.stock;
   if (mesh.glass && !fpIn) GL.draw(mesh.glass, base, tn[0], .92, tn[1], GL.MAT.GLASS, false);   // a nice dark tint. Totally legal tint.
+  if (M.police && !fpIn) { // the light bar flashing red and blue
+    const on = Math.floor(G.clock * 7) % 2, P2 = (x, c, lit) => GL.draw('box', M4.mul(base, M4.TRS(x, M.roof + .13, -.25, 0, .5, .14, .26)), c, 1, lit ? 1 : .12, 4);
+    P2(-.29, '#ff2030', on); P2(.29, '#2a6bff', !on);
+  }
   drawCrew(car, base);
   // damage: scorch marks, missing bumpers, the bonnet or doors gone
   const parts = car.parts || 0, dmg = car.dmg || 0, B = (m, col, mat = 4) => GL.draw('box', m, col, 1, 0, mat), P = (x, y, z, sx, sy, sz) => M4.mul(base, M4.TRS(x, y, z, 0, sx, sy, sz));

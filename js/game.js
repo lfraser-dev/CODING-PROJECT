@@ -1790,12 +1790,19 @@ function render(dt) {
   // spray is soft droplets; only real debris (chips of paint, wood, rock) stays solid and tumbles
   for (const p of G.particles) {
     const u = p.life / p.max, seed = p.seed ?? (p.seed = Math.random() * 10);
-    if (p.grow) {   // smoke / steam / dust
+    if (p.grow && !p.fire) {   // smoke / steam / dust (burning fuel grows too, but it's drawn as fire below)
       const a = Math.min(1, u * 1.6) * Math.min(1, (1 - u) * 6 + .25) * (p.a ?? .5), r = Math.min(4.5, p.s * .8);
       GL.puff(p.x, p.y, p.z, r, r, p.col, a, 0, seed * 6 + (1 - u) * .6, seed);
-    } else if (p.fire) {   // flame: born white-yellow, cooling through orange to a deep red as it rises and shrinks away
-      const age = 1 - u, w = p.s * (.6 + .6 * Math.min(1, age * 5)) * (1 - age * .45), h = w * (p.fire === 2 ? .95 : 1.15);   // fireballs are round, flames a little taller than wide
-      GL.puff(p.x, p.y + h * .4, p.z, w, h, fireCol(age * (p.fire === 2 ? .8 : 1)), Math.min(1, u * 3) * .9, p.fire === 2 ? 3 : 2, 0, seed);
+    } else if (p.fire === 2) {   // a fireball: a chunky faceted ball, white-hot, swelling and cooling to orange, then a dark smoke lump
+      const age = 1 - u, w = p.s * (.55 + Math.min(1, age * 4) * .6) * (age > .6 ? 1 + (age - .6) * .8 : 1), hot = age < .55;
+      GL.draw('pebble', M4.TRS(p.x, p.y, p.z, seed * 6 + age * 1.5, w, w * .9, w), hot ? fireCol(age * 1.2) : [.17 + .2 * (1 - age), .14 + .1 * (1 - age), .13], 1, hot ? 1 : .15, 0, false);
+      if (hot) GL.draw('pebble', M4.TRS(p.x, p.y, p.z, seed * 3 - age, w * .62, w * .58, w * .62), fireCol(age * .5), 1, 1, 0, false);   // its hotter heart showing through
+    } else if (p.fire) {   // a flame: faceted tongues of fire in the game's own blocky style, yellow at the heart, orange to red at the edges,
+      // flickering and twisting as they rise, then shrinking away (no soft blur, so it matches everything else)
+      const age = 1 - u, w = Math.min(1.8, p.s * (.55 + .5 * Math.min(1, age * 5)) * (1 - age * .55)), fl = 1 + .18 * Math.sin(G.clock * 23 + seed * 9), h = w * 1.45 * fl;
+      const tw = seed * 6 + G.clock * 2.5 + age * 3, lean = Math.sin(G.clock * 7 + seed * 4) * .18;
+      GL.draw('flame', M4.chain(M4.T(p.x, p.y + h * .45, p.z), M4.RY(tw), M4.RZ(lean), M4.S(w * 1.1, h, w * 1.1)), fireCol(Math.min(.97, .42 + age * .6)), 1, .78, 0, false);
+      if (age < .6) GL.draw('flame', M4.chain(M4.T(p.x, p.y + h * .32, p.z), M4.RY(-tw * 1.3), M4.RZ(-lean), M4.S(w * .6, h * .72, w * .6)), fireCol(.08 + age * .35), 1, .92, 0, false);
     } else if ((p.emis || 0) >= .5) {   // fire, sparks, muzzle and impact flashes: a glow, stretched a little along fast motion
       const sp = Math.hypot(p.vx, p.vy, p.vz), st = Math.min(3, 1 + sp * .06), r = Math.min(4, p.s * 1.2 * (.55 + u * .6));
       GL.puff(p.x, p.y, p.z, r, r * st, p.col, Math.min(1, u * 2.2), 1, Math.atan2(-p.vx, p.vy) * (sp > 6 ? 1 : 0), seed);

@@ -108,7 +108,7 @@ const Weap = (() => {
     car.maxHp = 100; car.hp = 100; car.pop = [0, 0, 0, 0]; car.parts = 0; car.dmg = 0; car.wOff = -1;
     car.fireT = 0; car.dazeT = 0; car.coatT = 0; car.coat = null; car.koT = 0; car.cokoT = 0;
     car.stunT = 0; car.netT = 0; car.frzT = 0; car.splatT = 0; car.grab = null; car.twist = null; car.gunCd = 0; car.lean = 0; car.aiming = false; car.aimPt = null; car.tether = null; car.flashT = 0; car.aimHold = 0;
-    const kz = carScale(car.style || 0); car.maxHp = Math.round(100 * Math.pow(kz, 1.6)) + (car.style === 10 ? 25 : 0); car.hp = car.maxHp;   // big cars are tougher and heavier
+    const kz = carScale(car.style || 0); car.maxHp = Math.round(100 * Math.pow(kz, 1.6)) + (car.style === 10 || car.style === 14 ? 25 : 0); car.hp = car.maxHp;   // big cars are tougher and heavier
     car.lastBy = -1; car.lastWhy = ''; car.kb = 1 / Math.pow(kz, 1.5); car.im = 1 / Math.pow(kz, 2.5); car.pairCd = {};
   }
   function give(car, type) { car.gun = GUNS[type] ? { type, ammo: GUNS[type].ammo } : null; }
@@ -235,16 +235,19 @@ const Weap = (() => {
       const WH = c.wh || WHEELS, rest = c.rest || PH.REST;
       // the body first; a wheel or a head just behind its surface still counts (they poke out of it)
       const kz = c.size || 1, tb = rayBox(v3.sub(lo, [0, -.05 + (kz - 1) * .6, 0]), ld, [1.0 * kz, .45 + (kz - 1) * 1.1, (c.cpz && c.cpz.length > 3 ? 3.45 : 2.25) * kz]);   // the lower body: heads stick up out of it
-      let mine = tb < best.t ? { t: tb, car: c, zone: 'body' } : null;
+      // and the cabin on top (it was missing, so shots aimed at the windows went straight through the car)
+      const tc = rayBox(v3.sub(lo, [0, .78 + (kz - 1) * 1.6, 0]), ld, [.82 * kz, .42 * kz, (c.cpz && c.cpz.length > 3 ? 2.6 : 1.35) * kz]);
+      const tbody = Math.min(tb, tc);
+      let mine = tbody < best.t ? { t: tbody, car: c, zone: 'body' } : null;
       const near = t => t < best.t && t < (mine ? mine.t + 1.1 : Infinity) + (mine ? 0 : 1e9);
       for (let i = 0; i < 4; i++) {
         const wh = WH[i], t = raySphere(lo, ld, [wh[0] * 1.02, wh[1] - (rest - c.comp[i]) + .45, wh[2]], .62);
-        if (near(t) && (!mine || mine.zone === 'body' || t < mine.t)) mine = { t: Math.min(t, tb), car: c, zone: 'wheel', wheel: i };
+        if (near(t) && (!mine || mine.zone === 'body' || t < mine.t)) mine = { t: Math.min(t, tbody), car: c, zone: 'wheel', wheel: i };
       }
       const [dh, gh] = crewHeads(c), hr = .42 * (SEATS[c.style] || SEATS[0]).sc / .6;
       for (const [hp, zone] of [[dh, 'driver'], [gh, 'gunner']]) {
         const t = raySphere(lo, ld, hp, hr);
-        if (near(t) && (!mine || mine.zone === 'body' || t < mine.t)) mine = { t: Math.min(t, tb), car: c, zone };
+        if (near(t) && (!mine || mine.zone === 'body' || t < mine.t)) mine = { t: Math.min(t, tbody), car: c, zone };
       }
       if (mine && mine.t < best.t) best = mine;
     }
@@ -347,6 +350,12 @@ const Weap = (() => {
       smoke(from, f, 5);
     } else if (g.type === 'chain') { // the bolt hits one car and leaps to the two nearest
       const r = ray(o, d, G0.range, car), hitList = [];
+      if (!r.car) { // lightning finds its way: a near miss still arcs onto the closest car in the line of fire
+        let bc = null, bs = .965;
+        for (const c of G.cars) { if (c === car || !c.alive || c.finished) continue; const v = v3.sub(v3.add(c.pos, [0, .5, 0]), o), l = v3.len(v); if (l > G0.range || l < 1) continue;
+          const s = v3.dot(v, d) / l; if (s > bs) { bs = s; bc = c; } }
+        if (bc) { r.car = bc; r.point = v3.add(bc.pos, [0, .6, 0]); }
+      }
       zap(from, r.point);
       if (r.car) {
         hitList.push(r.car); hit(r.car, { d: 12, stun: 2.2, daze: .4, why: 'ELECTROCUTED', by: car.id });
@@ -468,10 +477,20 @@ const Weap = (() => {
     }
   }
   // a jagged lightning bolt from a to b, made of short tracers
-  function zap(a, b) {
-    let p = a; const n = 7;
-    for (let k = 1; k <= n; k++) { const f = k / n, q = k === n ? b : v3.add(v3.add(a, v3.mul(v3.sub(b, a), f)), [rnd(-1.2, 1.2), rnd(-1, 1), rnd(-1.2, 1.2)]);
-      tracer(p, q, k % 2 ? '#bff4ff' : '#7fd6ff', .14, .3); p = q; }
+  // a lightning bolt from a to b: jagged in proportion to its length, a white-hot core inside a blue glow, a couple of
+  // forks crackling off it and sparks where it lands. Sent as ONE message (it used to be one per segment, each with a gunshot sound)
+  function zap(a, b, pts) {
+    if (!pts) { const L = v3.len(v3.sub(b, a)), n = Math.max(5, Math.min(14, Math.round(L / 2.2))), j = Math.min(1.5, .1 * L + .25);
+      pts = [a]; for (let k = 1; k < n; k++) { const f = k / n, e = j * (1 - Math.abs(2 * f - 1) * .5); pts.push(v3.add(v3.add(a, v3.mul(v3.sub(b, a), f)), [rnd(-e, e), rnd(-e, e) * .8, rnd(-e, e)])); }
+      pts.push(b); send({ k: 'zap', p: pts.map(q => q.map(r1)) }); }
+    const life = .3;
+    for (let k = 1; k < pts.length; k++) { const p = pts[k - 1], q = pts[k];
+      W.tracers.push({ a: p, b: q, col: '#ffffff', w: .07, life }, { a: p, b: q, col: '#4fc3ff', w: .26, life, al: .35 }); }
+    for (let f = 0; f < 2 && pts.length > 4; f++) { let p = pts[1 + Math.floor(Math.random() * (pts.length - 3))];   // forks
+      for (let k = 0; k < 2; k++) { const q = v3.add(p, [rnd(-1.4, 1.4), rnd(-1.2, .6), rnd(-1.4, 1.4)]); W.tracers.push({ a: p, b: q, col: '#bfeaff', w: .05, life: life * .8 }); p = q; } }
+    const e = pts[pts.length - 1];
+    for (let k = 0; k < 10; k++) G.particles.push({ x: e[0], y: e[1], z: e[2], vx: rnd(-6, 6), vy: rnd(1, 7), vz: rnd(-6, 6), life: .3, max: .3, col: k % 2 ? '#bff4ff' : '#ffffff', s: .14, emis: 1, g: 14 });
+    G.particles.push({ x: e[0], y: e[1], z: e[2], vx: 0, vy: 0, vz: 0, life: .15, max: .15, col: '#9fe7ff', s: 2.2, g: 0, emis: 1 });   // the flash where it strikes
   }
   function tracer(a, b, col, w, life) { W.tracers.push({ a, b, col, w, life }); send({ k: 'shot', a: a.map(r1), b: b.map(r1), col, w, life }); }
   const LIFE = { grenade: 1.7, rocket: 2.6, flare: 3, net: 3, sticky: 6, mortar: 6, bomblet: 3, mine: 30, oil: 25, smoke: 12, grav: 2.2, bowl: 6, jet: 5, abomb: 4, nuke: 5, case: .8 };
@@ -719,6 +738,7 @@ const Weap = (() => {
       case 'shot':
         if (arr3(e.a) && arr3(e.b)) { W.tracers.push({ a: e.a, b: e.b, col: String(e.col || '#fff').slice(0, 9), w: Math.min(.2, +e.w || .07), life: Math.min(.5, +e.life || .1) }); if (Math.hypot(e.a[0] - G.eye[0], e.a[2] - G.eye[2]) < 90) SFX.pistol(); }
         break;
+      case 'zap': if (Array.isArray(e.p) && e.p.length >= 2 && e.p.length <= 20 && e.p.every(arr3)) { zap(null, null, e.p); if (G.eye && Math.hypot(e.p[0][0] - G.eye[0], e.p[0][2] - G.eye[2]) < 90) SFX.zap(); } break;
       case 'railfx': if (arr3(e.a) && arr3(e.d)) railFx(e.a, v3.norm(e.d), 220); break;
       case 'flame': { const c = G.cars[e.car]; if (c && c.alive && arr3(e.d)) { flameJet(c, gunPos(c), e.d, false); c.flashT = .1; if (Math.hypot(c.x - G.eye[0], c.z - G.eye[2]) < 90 && Math.random() < .3) SFX.flamer(); } break; }
       case 'rope': if (G.cars[e.a]) W.ropes.push(arr3(e.bp) ? { a: e.a, bp: e.bp, life: .4 } : { a: e.a, b: e.b, life: 1.4 }); break;
@@ -767,7 +787,7 @@ const Weap = (() => {
   function draw() {
     for (const tr of W.tracers) {
       const d = v3.sub(tr.b, tr.a), l = v3.len(d), m = v3.mul(v3.add(tr.a, tr.b), .5);
-      GL.draw('box', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(tr.w, tr.w, l)), tr.col, .9, 1, 0, false);
+      GL.draw('box', M4.chain(M4.T(...m), M4.RY(Math.atan2(d[0], d[2])), M4.RX(-Math.atan2(d[1], Math.hypot(d[0], d[2]))), M4.S(tr.w, tr.w, l)), tr.col, tr.al || .9, 1, 0, false);
     }
     for (const b of W.bullets) {
       const f = Math.min(1, b.t / b.T), d = v3.sub(b.b, b.a), l = v3.len(d), P = v3.add(b.a, v3.mul(d, f));
@@ -807,7 +827,13 @@ const Weap = (() => {
       if (s.kind === 'smoke') {
         if (!s.cloud) { GL.draw('cyl', M4.TRS(...s.p, G.clock * 7, .35, .7, .35), '#5a6270', 1, 0, 4); continue; }
         const a = Math.min(1, (7 - s.cloud) * 2, s.cloud / 1.5);
-        for (let k = 0; k < 9; k++) { const r = 5 + (k % 3) * 1.6; GL.draw('lowsphere', M4.TRS(s.p[0] + Math.sin(k * 2.4 + G.clock * .3) * 5, s.p[1] + 1.5 + (k % 3) * 1.4, s.p[2] + Math.cos(k * 1.7 + G.clock * .2) * 5, k, r, r * .75, r), k % 2 ? '#c9ccd2' : '#aeb3bb', .55 * a, 0, 0, false); }
+        // a dome of chunky grey puffs rolling over each other (the game's faceted style, not a white blur). Puffs right by the
+        // camera fade right down, so driving through it is a grey haze you can still see out of, never a flat white wall
+        const E = G.eye || s.p, SC = ['#b3b9c3', '#c4c9d1', '#a2a9b4', '#bcc1ca'];
+        for (let k = 0; k < 20; k++) { const ring = k < 9 ? 0 : k < 16 ? 1 : 2, an = k * 2.39996 + G.clock * (.25 + ring * .1) * (k % 2 ? 1 : -1), rr = [4.6, 2.7, .8][ring];
+          const x = s.p[0] + Math.cos(an) * rr, y = s.p[1] + 1.2 + ring * 1.6 + Math.sin(G.clock * 1.3 + k) * .25, z = s.p[2] + Math.sin(an) * rr, r = (3.1 - ring * .3) * (1 + .12 * Math.sin(G.clock * .9 + k * 1.7));
+          const dc = Math.hypot(x - E[0], y - E[1], z - E[2]), near = Math.max(.08, Math.min(1, (dc - r - .5) / 7));
+          GL.draw('lowsphere', M4.TRS(x, y, z, k + G.clock * .15, r * 1.3, r, r * 1.3), SC[k % 4], .62 * a * near, 0, 0, false); }
         continue;
       }
       if (s.kind === 'case') { GL.draw('cyl', M4.chain(M4.T(...s.p), M4.RX(s.spin), M4.S(.08, .2, .08)), '#d9a441', 1, .2, GL.MAT.GLOSS, false); continue; }
