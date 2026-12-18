@@ -464,7 +464,7 @@
   <div id="online" class="layer hide">
     <div class="panel doc" data-doc="STREET MEET · 100% LEGAL*">
       <h1 class="title" style="font-size:40px">PLAY ONLINE</h1>
-      <div class="sub">Race up to 3 mates. Empty seats get AI drivers. Nobody asks any questions.</div>
+      <div class="sub">Up to 4 players. AI drivers in the empty seats are optional. Nobody asks any questions.</div>
       <div class="lbl">Your name <span class="reg">(any name will do)</span></div>
       <div class="row"><input id="nameIn" maxlength="14" placeholder="Your name"></div>
       <div class="lbl">Your ride</div>
@@ -482,6 +482,7 @@
         <div id="hostOpts" class="hide">
           <div class="lbl">Track</div><div class="row" id="mapBtns2"></div>
           <div class="lbl">Points to win</div><div class="row" id="ptsBtns2"></div>
+          <div class="lbl">AI drivers in empty seats</div><div class="row" id="botBtns"></div>
         </div>
         <div class="row" style="margin-top:14px"><button class="big hide" id="startOnline">START RACE</button></div>
       </div>
@@ -568,7 +569,7 @@
   <script>
     // Every file is loaded with the build number on the end, so a new version never mixes with old cached files.
     // When you update the game, change BUILD here AND in version.json.
-    window.BUILD = '2026-12-18-e';
+    window.BUILD = '2026-12-18-f';
     for (const f of ['gl', 'ads', 'track', 'nature', 'pieces', 'cars', 'carmodel', 'people', 'weapons', 'audio', 'net', 'shop', 'game'])
       document.write('<script src="js/' + f + '.js?v=' + window.BUILD + '" onerror="(window.__loadFail = window.__loadFail || []).push(\'' + f + '\')"><\/script>');
   </script>

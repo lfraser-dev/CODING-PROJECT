@@ -155,6 +155,8 @@ function buildMenu() {
   mk('skillBtns', [['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']], () => G.skill, v => G.skill = v);
   mk('ptsBtns', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
   mk('ptsBtns2', [['5', 5], ['10', 10], ['15', 15]], () => G.target, v => G.target = v);
+  if (G.bots === undefined) { try { G.bots = localStorage.getItem('rw-bots') === '1'; } catch (e) { G.bots = false; } }
+  mk('botBtns', [['No AI: just us', false], ['Fill with AI', true]], () => G.bots, v => { G.bots = v; try { localStorage.setItem('rw-bots', v ? '1' : '0'); } catch (e) { /* ignore */ } });
   const def = TRACKS[G.mapIdx];
   $('mapDesc').textContent = def.desc;
   $('tNum').textContent = `TRACK ${G.mapIdx + 1} OF ${TRACKS.length} · A TOTALLY PUBLIC ROAD*`;
@@ -229,7 +231,7 @@ function act(cmd) {
     return;
   }
   if ((cmd.c === 'countdown' || cmd.c === 'draft') && G.mode === 'host') flushSeats();   // anyone waiting to join takes their seat now
-  if (cmd.c === 'countdown' && G.mode === 'host') { cmd.at = performance.now(); G.lastCd = cmd; }   // the host's clock when the countdown began, so everyone says GO together
+  if (cmd.c === 'countdown' && G.mode === 'host') { for (const c of G.cars) if (!cmd.order.includes(c.id)) cmd.order.push(c.id); cmd.at = performance.now(); cmd.log = (G.worldLog || []).slice(); G.lastCd = cmd; }   // the host's clock when the countdown began, so everyone says GO together
   apply(cmd);
   if (G.mode === 'host') Net.broadcast({ t: 'cmd', cmd });
 }
@@ -244,7 +246,13 @@ function onPong(m) {
 function apply(c) {
   const car = c.car !== undefined ? G.cars[c.car] : null;
   switch (c.c) {
-    case 'countdown': return goCountdown(c.round, c.order, c.at);
+    case 'countdown':
+      if (G.mode === 'client' && Array.isArray(c.log)) { // the host's list of every trap placed: if a message got lost or out of order, rebuild ours to match
+        const key = L => L.map(e => e.k + (e.k === 'p' ? e.id : (e.ids || []).join('.'))).join(',');
+        if (key(c.log) !== key(G.worldLog || [])) { G.world.removePieces(G.world.pieces.filter(p => !p.perm)); G.worldLog = [];
+          for (const e of c.log) { if (e.k === 'p' && PIECES[e.type]) G.world.place(e.type, e.x, e.z, e.yaw, G.cars[e.car] || null, { id: e.id, ph: e.ph, spin: e.spin }); else if (e.k === 'r') G.world.removePieces(G.world.pieces.filter(p => (e.ids || []).includes(p.id))); G.worldLog.push(e); } }
+      }
+      return goCountdown(c.round, c.order, c.at);
     case 'draft': return goDraft(c);
     case 'pick': {
       if (G.phase !== 'draft' || G.pickers[G.pickIdx] !== car || !G.deck[c.idx] || G.deck[c.idx].taken) return;
@@ -274,6 +282,12 @@ function apply(c) {
       if (res.removed && res.removed.length) feed(`🚧 Road crew took away the oldest ${res.removed.map(p => PIECES[p.type].name).join(', ')}`);
       return;
     }
+    case 'addcar': { const s = c.spec; if (!s || G.cars.length >= 4) return;
+      const i = G.cars.length, cc = cleanCos(s), nc = makeCar(i, String(s.name || 'Player').slice(0, 14), String(s.color || COLORS[i]), s.owner === G.myId, G.skill);
+      nc.cos = cc; nc.style = cc.style; nc.owner = s.owner === 'ai' ? 'ai' : String(s.owner); nc.paint = cc.paint; nc.hat = cc.hat; nc.skin = SKINS[cc.skin]; nc.gun = null;
+      for (const k of MOD_CATS) nc[k] = cc[k]; nc.accent = cc.accent; nc.hat2 = ['cap', 'none', 'party', 'cowboy', 'helmet'][(i * 7 + cc.skin) % 5];
+      nc.ai = null; setLocality(nc); nc.st = { kills: 0, deaths: 0, air: 0, dmg: 0, traps: 0, top: 0, revenge: 0 }; nc.score = 0;
+      G.cars.push(nc); return; }
     case 'seat': if (car) { const c2 = cleanCos(c.cos || {}); car.name = String(c.name || car.name).slice(0, 14); car.cos = c2; car.style = c2.style; car.paint = c2.paint; car.hat = c2.hat; car.skin = SKINS[c2.skin];
       for (const k of MOD_CATS) car[k] = c2[k]; car.accent = c2.accent; car.was = null; car.owner = c.owner; car.ai = null; setLocality(car);
       if (c.owner === G.myId) { netWarn(''); big(''); feed(`${dot(car.color)} You're in! You're driving ${esc(car.name)}'s car`); } else feed(`${dot(car.color)} ${esc(car.name)} joined the game`); } return;
@@ -311,6 +325,7 @@ function dealDeck() {
 // everyone picks every round: whoever didn't finish first, the winner last. Six traps and three guns;
 // take a gun and you don't build anything that round
 function nextDraft() {
+  if (G.mode === 'host') flushSeats();   // newcomers take their seats first, so they get a card too
   const fin = G.finishers, rest = shuffle(G.cars.filter(c => !fin.includes(c)));
   const pickers = [...rest, ...fin.slice().reverse()].map(c => c.id);
   const note = !fin.length ? 'Nobody finished!' : fin.length === G.cars.length ? 'Too easy! Make it nastier' : 'Everyone builds · slowest picks first';
@@ -322,7 +337,7 @@ function goDraft(c) {
   G.phase = 'draft'; G.phaseT = 0; G.round = c.round;
   G.deck = c.deck.map(type => ({ type, taken: null }));
   G.wdeck = (Array.isArray(c.guns) ? c.guns : []).filter(t => GUNS[t]).map(type => ({ type, taken: null }));
-  G.pickers = c.pickers.map(id => G.cars[id]); G.pickIdx = 0; G.pickT = 0;
+  G.pickers = c.pickers.map(id => G.cars[id]).filter(Boolean); G.pickIdx = 0; G.pickT = 0;   // (a car we haven't heard about yet just misses this draft)
   G.picks = new Map(); G.draftNote = c.note;
   G.pickers.forEach(car => car.pickDelay = .7 + Math.random() * .9);
   $('draftTitle').textContent = 'ROUND ' + G.round + ' · PICK A CARD';
@@ -508,7 +523,7 @@ function goCountdown(round, order, at) {
   G.fireQ = false; G.shot = null; G.rmb = false; G.aimHeld = false;   // nothing queued from before fires at the start
   ['placebar', 'tip', 'draft', 'results'].forEach(id => show(id, false));
   const T = G.world.track;
-  order.forEach((id, i) => { const car = G.cars[id], g = T.grid[i]; resetCar(car, g.x, g.z, g.h, G.world); Weap.arm(car); car.aimHold = 0; car.aiming = false; if (car.ai) car.ai.shootT = 3 + Math.random() * 3; car.lastMark = [null, null, null, null]; car.net = null; car.netInit = false; });
+  order.forEach((id, i) => { const car = G.cars[id], g = T.grid[i]; if (!car || !g) return; resetCar(car, g.x, g.z, g.h, G.world); Weap.arm(car); car.aimHold = 0; car.aiming = false; if (car.ai) car.ai.shootT = 3 + Math.random() * 3; car.lastMark = [null, null, null, null]; car.net = null; car.netInit = false; });
   G.world.resetForRace(); Weap.reset(); Rags.list = [];
   G.finishers = []; G.skids = [];
   G.rec = { f: [] }; G.recT = 0; G.hl = null; endReplay(true);   // a fresh recording for this race's best-moment replay
@@ -1171,7 +1186,7 @@ function continueFromResults() {
   if (G.phase !== 'results' || G.phaseT < .6 || !authority() || G.contSent) return;
   G.contSent = true; setTimeout(() => G.contSent = false, 500);
   const top = G.cars.slice().sort((a, b) => b.score - a.score);
-  if (top[0].score >= G.target && top[1].score < top[0].score) return act({ c: 'win', car: top[0].id });
+  if (top[0].score >= G.target && (!top[1] || top[1].score < top[0].score)) return act({ c: 'win', car: top[0].id });
   nextDraft();
 }
 function goWin(car) {
@@ -1275,16 +1290,16 @@ async function joinRoom() {
     onlineStatus('Joined! Waiting for the host to start…');
   } catch (e) { try { sessionStorage.removeItem('rw-pid'); } catch (x) { /* ignore */ } G.mode = 'solo'; G.myId = 'me'; Net.close(); onlineStatus(e.message || 'Could not join.', true); }
 }
-function lobbyMsg() { return { t: 'lobby', players: G.lobby, map: G.mapIdx, target: G.target, skill: G.skill }; }
+function lobbyMsg() { return { t: 'lobby', players: G.lobby, map: G.mapIdx, target: G.target, skill: G.skill, bots: !!G.bots }; }
 function hostLobbyChanged() { if (G.mode === 'host' && G.phase === 'menu') { renderLobby(); Net.broadcast(lobbyMsg()); } }
 function renderLobby(info) {
-  const L = info ? info.players : G.lobby, map = info ? info.map : G.mapIdx, tgt = info ? info.target : G.target;
+  const L = info ? info.players : G.lobby, map = info ? info.map : G.mapIdx, tgt = info ? info.target : G.target, bots = info ? !!info.bots : !!G.bots;
   $('lobbyList').innerHTML = [0, 1, 2, 3].map(i => {
     const p = L[i];
     const c = p ? cleanCos(p.cos) : null;
-    return `<div class="lp">${dot(COLORS[i])} ${p ? esc(p.name) + (p.id === G.myId ? ' (you)' : '') + ` <span>· ${CAR_STYLES[c.style]} ${HATS[c.hat].icon}</span>` : '<span>AI driver</span>'}</div>`;
+    return `<div class="lp">${dot(COLORS[i])} ${p ? esc(p.name) + (p.id === G.myId ? ' (you)' : '') + ` <span>· ${CAR_STYLES[c.style]} ${HATS[c.hat].icon}</span>` : bots ? '<span>AI driver</span>' : '<span>Empty seat: waiting for a friend…</span>'}</div>`;
   }).join('');
-  $('lobbyInfo').textContent = `${(TRACKS[map] || TRACKS[0]).name} · first to ${tgt}`;
+  $('lobbyInfo').textContent = `${(TRACKS[map] || TRACKS[0]).name} · first to ${tgt} · ${bots ? 'AI fills empty seats' : 'no AI drivers'}`;
 }
 function hostOnMsg(from, m) {
   if (!m || typeof m !== 'object') return;
@@ -1343,6 +1358,14 @@ function lateJoin(from, m) {
   let car = G.cars.find(c => c.owner === from) || G.cars.find(c => c.was === from)   // their own car (still waiting for them, or a bot keeping it warm)
     || G.cars.find(c => c.owner === 'ai' && c.name === name && ![...G.pendSeat.values()].includes(c.id))   // the car they had before
     || G.cars.find(c => c.owner === 'ai' && !c.was && ![...G.pendSeat.values()].includes(c.id));         // a bot's seat
+  const newSeats = [...G.pendSeat.values()].filter(v => v < 0).length;
+  if (!car && G.cars.length + newSeats < 4) {   // no bot to take over (a no-AI room): they get a brand new car from the next round
+    G.pendSeat.set(from, -1 - newSeats); G.pendInfo = G.pendInfo || new Map(); G.pendInfo.set(from, { name, cos: cleanCos(m.cos) }); clearTimeout(dropT.get(from)); dropT.delete(from);
+    Net.sendTo(from, { t: 'snap', cars: G.cars.map(c => ({ ...(c.cos || {}), name: c.name, color: c.color, owner: c.owner })), map: G.mapIdx, target: G.target, skill: G.skill,
+      round: G.round, scores: G.cars.map(c => c.score || 0), guns: G.cars.map(c => c.gun ? [c.gun.type, c.gun.ammo] : null), log: G.worldLog || [], cd: G.lastCd || null, seat: -1, now: performance.now() });
+    feed(`👋 ${esc(name)} is joining: they'll get their own car next round`);
+    return;
+  }
   if (!car) { Net.sendTo(from, { t: 'busy', full: 1 }); return; }
   if (car.owner === from) { car.was = from; act({ c: 'owner', car: car.id, owner: 'ai' }); }   // a bot keeps it going until the round's over
   clearTimeout(dropT.get(from)); dropT.delete(from);
@@ -1354,8 +1377,10 @@ function lateJoin(from, m) {
 // hand out the saved seats (between rounds, just before the cards are dealt or the countdown starts)
 function flushSeats() {
   if (!G.pendSeat || !G.pendSeat.size) return;
-  for (const [id, ci] of G.pendSeat) { if (performance.now() - ((G.heard && G.heard.get(id)) || 0) > 8000) continue;   // they've gone again
-    const inf = G.pendInfo.get(id) || {}, car = G.cars[ci]; if (car) act({ c: 'seat', car: ci, owner: id, name: inf.name, cos: inf.cos }); }
+  for (const [id, ci0] of G.pendSeat) { if (performance.now() - ((G.heard && G.heard.get(id)) || 0) > 8000) continue;   // they've gone again
+    const inf = G.pendInfo.get(id) || {}; let ci = ci0;
+    if (ci < 0) { if (G.cars.length >= 4) continue; ci = G.cars.length; act({ c: 'addcar', spec: { ...(inf.cos || {}), name: inf.name || 'Player', color: COLORS[ci], owner: 'ai' } }); }   // a new car joins the grid
+    const car = G.cars[ci]; if (car) act({ c: 'seat', car: ci, owner: id, name: inf.name, cos: inf.cos }); }
   G.pendSeat.clear();
 }
 function seen(id) {
@@ -1374,7 +1399,7 @@ function clientOnMsg(from, m) {
   if (m.t === 'start') { startMatch(m.cars, m.map, m.target, m.skill); Net.send({ t: 'ready' }); return; }
   if (m.t === 'snap') { if (G.phase === 'menu') loadSnap(m); return; }   // the map's built: tell the host we're good to go
   if (m.t === 'cmd') { apply(m.cmd); return; }
-  if (m.t === 'own' && Array.isArray(m.o)) { syncOwners(m.o); return; }
+  if (m.t === 'own' && Array.isArray(m.o)) { if (Array.isArray(m.sp) && G.phase !== 'menu') for (let i = G.cars.length; i < Math.min(4, m.sp.length); i++) apply({ c: 'addcar', spec: m.sp[i] }); syncOwners(m.o); return; }   // (and any car that joined while we weren't listening)
   if (m.t === 'emo') { onEmote(m); return; }
   if (m.t === 'sts') onStates(m);
   if (m.t === 'w' && Array.isArray(m.e)) m.e.forEach(Weap.onEvent);
@@ -1392,7 +1417,7 @@ function loadSnap(m) {
   if (G.clockOff == null && m.now) G.clockOff = m.now - performance.now() + (G.rtt || 100) / 2;   // (no ping answered yet: near enough)
   if (m.cd) goCountdown(m.cd.round, m.cd.order, m.cd.at);   // catch the race up to where everyone else is
   const seat = G.cars[m.seat];
-  feed(`👀 You're watching this race. You'll take over ${seat ? dot(seat.color) + ' ' + esc(seat.name) : 'a car'} when the next round starts!`);
+  feed(`👀 You're watching this race. ${seat ? `You'll take over ${dot(seat.color)} ${esc(seat.name)}` : `You'll get your own car`} when the next round starts!`);
   if (!m.cd) big('Joining… you\'re in from the next round');
 }
 // the host's list of who drives which car: put right anything we missed
@@ -1420,13 +1445,14 @@ function onCosChanged() {
 function startOnline() {
   if (G.mode !== 'host') return;
   const names = BOTS.slice().sort(() => Math.random() - .5);
-  const spec = [0, 1, 2, 3].map(i => {
+  // with "No AI", only the real players race (1 to 4 cars); otherwise bots fill the empty seats up to 4
+  const spec = (G.bots ? [0, 1, 2, 3] : G.lobby.map((_, i) => i)).map(i => {
     const p = G.lobby[i];
     return p ? { name: p.name, color: COLORS[i], owner: p.id, ...cleanCos(p.cos) } : { name: names[i] + ' (AI)', color: COLORS[i], owner: 'ai', ...botCos() };
   });
   Net.broadcast({ t: 'start', cars: spec, map: G.mapIdx, target: G.target, skill: G.skill });
   // every 2 s remind everyone who's driving which car: a message lost in a wifi blip can't leave someone stuck watching a bot drive their car
-  clearInterval(G.ownIv); G.ownIv = setInterval(() => { if (G.mode !== 'host') { clearInterval(G.ownIv); return; } if (G.phase === 'menu') return; Net.broadcast({ t: 'own', o: G.cars.map(c => c.owner) });
+  clearInterval(G.ownIv); G.ownIv = setInterval(() => { if (G.mode !== 'host') { clearInterval(G.ownIv); return; } if (G.phase === 'menu') return; Net.broadcast({ t: 'own', o: G.cars.map(c => c.owner), sp: G.cars.map(c => ({ ...(c.cos || {}), name: c.name, color: c.color, owner: c.owner })) });
     // a player who's gone completely quiet (no positions, no pings) for 9 s has gone, even if the server never told us: a bot takes their car
     // so it isn't left parked on the road, and they get it straight back the moment they're heard from again
     const now = performance.now();
@@ -1436,7 +1462,7 @@ function startOnline() {
   G.readyWait = new Set(G.lobby.filter(p => p.id !== G.myId).map(p => p.id));
   startMatch(spec, G.mapIdx, G.target, G.skill);
   // don't start the clock until everyone has finished building the map (or 25 s, so one very slow laptop can't hold everyone up for ever)
-  const t0 = performance.now(), order = shuffle([0, 1, 2, 3]);
+  const t0 = performance.now(), order = shuffle(spec.map((_, i) => i));
   big('Waiting for the getaway drivers…');
   const iv = setInterval(() => {
     if (G.mode !== 'host') { clearInterval(iv); return; }
