@@ -241,7 +241,7 @@ function stepCar(car, inp, world, dt, now) {
   // body vs rails, the boom gate and the spinning tube's wall
   for (const c of SIDEPTS.concat(CORNERS)) {
     const P = v3.add(car.pos, qrot(car.q, c)), s = world.pointSolid(P[0], P[1], P[2]);
-    if (s) { touches.push([P, [s.nx, s.ny || 0, s.nz], Math.max(0, s.pen), .25, .25]); car.touchRail = .12; }
+    if (s) { touches.push([P, [s.nx, s.ny || 0, s.nz], Math.max(0, s.pen), .25, .25]); car.touchRail = .12; car.rub = .3; if (typeof G !== 'undefined' && G.dbgHit) G.dbgHit(car, 'edge', P, s); }
   }
   if (touches.length) {
     let deep = touches[0]; for (const t of touches) if (t[2] > deep[2]) deep = t;
@@ -275,9 +275,10 @@ function bodyVsSolids(car, world) {
   const fx = f3[0] / fl, fz = f3[2] / fl, rx = fz, rz = -fx, HX = HALF[0] + .05, HZ = HALF[2] + .05;
   const yLo = car.pos[1] - .55, yHi = car.pos[1] + .8;
   const { circ, boxes } = world.solidsNear(car.pos[0], car.pos[2], fx, fz);
-  const hitAt = (lx, lz, nx, nz, pen, bump) => {
+  const hitAt = (lx, lz, nx, nz, pen, bump, src) => {
     const P = [car.pos[0] + rx * lx + fx * lz, car.pos[1], car.pos[2] + rz * lx + fz * lz];
-    car.hit = Math.max(car.hit, contact(car, P, [nx, 0, nz], Math.min(pen, 1.2), .25, .25)); car.touchRail = .12;
+    if (typeof G !== 'undefined' && G.dbgHit) G.dbgHit(car, 'solid', P, src);
+    car.hit = Math.max(car.hit, contact(car, P, [nx, 0, nz], Math.min(pen, 1.2), .25, .25)); car.touchRail = .12; car.rub = .3;
     if (bump) { const k = bump.perm ? 16 : 34; car.vel = v3.add(car.vel, [nx * k, 7, nz * k]); bump.hitT = gameClock(); car.bumped = true; }
   };
   for (const [cx, cz, r, y0, y1, bump] of circ) {
@@ -292,7 +293,7 @@ function bodyVsSolids(car, world) {
       const px = HX - Math.abs(lx), pz = HZ - Math.abs(lz);
       if (px < pz) { nlx = -Math.sign(lx) || 1; nlz = 0; pen = px + r; } else { nlz = -Math.sign(lz) || 1; nlx = 0; pen = pz + r; }
     }
-    hitAt(qx, qz, nlx * rx + nlz * fx, nlx * rz + nlz * fz, pen, bump);
+    hitAt(qx, qz, nlx * rx + nlz * fx, nlx * rz + nlz * fz, pen, bump, [cx, cz, r, y0, y1]);
   }
   for (const b of boxes) {
     if (yHi < b.y0 || yLo > b.y1 - .25) continue;            // above the top: you're driving on it
@@ -314,7 +315,7 @@ function bodyVsSolids(car, world) {
       const lx = sx * HX, lz = sz * HZ, wx = rx * lx + fx * lz, wz = rz * lx + fz * lz, k = wx * best.n[0] + wz * best.n[1];
       if (k < bd) { bd = k; bl = [lx, lz]; }
     }
-    hitAt(bl[0], bl[1], best.n[0], best.n[1], best.ov);
+    hitAt(bl[0], bl[1], best.n[0], best.n[1], best.ov, undefined, b);
   }
 }
 
@@ -526,6 +527,12 @@ function aiDrive(car, world, t, dt) {
   else if (ai.brakeT > 0) { throttle = sp > 2 ? -1 : 0; waiting = true; }
   if (!waiting && sp < 2.5) ai.stuck += dt; else ai.stuck = 0;
   if (ai.stuck > 1.0) { ai.reverse = 1.1 + Math.random() * .5; ai.stuck = 0; }
+  // grinding against something at speed without getting anywhere (wheels spinning against a tree, scraping a post): back off too
+  if (here && !waiting && ai.reverse <= 0) {
+    if (ai.gs === undefined || here.s > ai.gs + 4 || here.s < ai.gs - 60) { ai.gs = here.s; ai.gt = 0; } else ai.gt += dt;
+    car.rub = Math.max(0, (car.rub || 0) - dt);
+    if (ai.gt > 1.6 && car.rub > 0) { ai.reverse = .9 + Math.random() * .4; ai.gt = 0; ai.gs = undefined; }
+  }
   if (ai.reverse > 0) { ai.reverse -= dt; throttle = -1; steer = -steer; }
   // properly wedged (reversing hasn't helped for 5 s): hop back towards the middle of the road
   ai.wedged = sp < 1.2 ? (ai.wedged || 0) + dt : 0;

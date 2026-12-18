@@ -505,7 +505,7 @@ class World {
     for (const [qx, qz] of [[x, z], [x + fx * 2.2, z + fz * 2.2], [x - fx * 2.2, z - fz * 2.2]]) for (const p of this.near(qx, qz)) {
       if (seen.has(p)) continue; seen.add(p);
       // a box in the piece's own frame, matching what's drawn
-      const lbox = (lx, lz, hx, hz, top) => { const [bx, bz] = toWorld(p, lx, lz); boxes.push({ x: bx, z: bz, cos: p.cos, sin: p.sin, hx, hz, y0: p.by - 1, y1: p.by + top }); };
+      const lbox = (lx, lz, hx, hz, top) => { const [bx, bz] = toWorld(p, lx, lz); boxes.push({ x: bx, z: bz, cos: p.cos, sin: p.sin, hx, hz, y0: p.by - 1, y1: p.by + top, type: p.type }); };
       if (p.type === 'wall' || p.type === 'wall2') { lbox(0, 0, p.lw / 2, p.ld / 2, 3.3); continue; }
       if (p.type === 'fan') { lbox(0, -p.ld / 2 + 1.6, 2.75, .75, 5.2); continue; }
       if (p.type === 'sideram') { lbox(0, -p.ld / 2 + 1.2, 1.9, 1.3, 3.4); continue; }
@@ -523,8 +523,8 @@ class World {
       if (p.type === 'bumper') circ.push([p.x, p.z, 1.8, 2, p]);
       else if (p.type === 'cannon') circ.push([p.x, p.z, 1.6, 2.6]);
       else if (p.type === 'turret') circ.push([p.x, p.z, 1.6, 3.4]);
-      else if (p.type === 'tesla') circ.push([p.x, p.z, 1.5, 9]);
-      if (p.type === 'windmill') circ.push([p.x, p.z, 1.1, 9]);
+      else if (p.type === 'tesla') circ.push([p.x, p.z, 1.05, 6.2]);
+      if (p.type === 'windmill') circ.push([p.x, p.z, 1.1, 3.6]);   // just the hub: it was an invisible 9 m pillar above it
       else if (p.type === 'crusher') for (const [i, j] of [[-1,-1],[1,-1],[-1,1],[1,1]]) { const [a, b] = toWorld(p, i * (p.lw / 2 - .3), j * (p.ld / 2 - .3)); circ.push([a, b, .45, 9]); }
       else if (p.type === 'claw') for (const [i, j] of [[-1,-1],[1,-1],[-1,1],[1,1]]) { const [a, b] = toWorld(p, i * (p.lw / 2 - .4), j * (p.ld / 2 - .4)); circ.push([a, b, .5, 12]); }
       else if (p.type === 'paint') circ.push([p.x, p.z, 1.6, 3]);
@@ -1685,7 +1685,7 @@ class World {
         add('cyl', M4.TRS(x, top + .04, z, 0, .3, .08, .3), col);
         const yaw = Math.atan2(a.tx, a.tz), fx = -a.tz * sg * .72, fz = a.tx * sg * .72;               // flag hangs off the pole towards the middle
         add('box', M4.TRS(x + fx, top - .5, z + fz, yaw, 1.3, .9, .05), col);
-        this.addStatic(x, z, .32, yLow - 1, top);
+        // no collider: these are spring-loaded slalom poles you clip through, not posts that stop you dead mid-pipe
       }
       for (const sg of [-1, 1]) {
         const A = edge(a, sg * (a.E - .15)), B = edge(b, sg * (b.E - .15));
@@ -1741,10 +1741,11 @@ class World {
         if (!a.tunnel && !a.pipe && !a.bouncy && !a.pin && !a.street && !a.yard && !a.court && !a.wallTop && !a.pc && !a.chute && !a.pier && !a.traffic && a.train < 0 && a.db < 0 && sp < 0 && Math.abs(a.bank) < .1 && a.s > 20) { // trees, bushes, flowers and rocks on the verges
           const r = hash2(i * 1.7, sg), kinds = th.trees || ['pine'];
           if (TK === 'sat' || TK === 'deep') { /* bare metal deck / marble causeway: nothing growing on it */ } else if (r < (TK === 'jungle' ? .2 : .12)) {
-            const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .75 + hash2(sg, i) * .65;
-            tree(d, x, y, z, s, kinds[Math.floor(hash2(i, sg * 5) * kinds.length)], i);
-            this.trees.set(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096, [x, z]);
-            this.addStatic(x, z, .75 * s, y - 2, y + 8);
+            const tl = sg * (a.w + 2.6 + hash2(i, sg * 3) * 1.6), [x, y, z] = edge(a, tl), s = .75 + hash2(sg, i) * .65, kind = kinds[Math.floor(hash2(i, sg * 5) * kinds.length)];
+            if (kind) {   // a theme with no trees (the moon) gets no tree here, so no collider either - those were invisible walls
+              tree(d, x, y, z, s, kind, i);
+              this.trees.set(Math.floor(x / CELL) + Math.floor(z / CELL) * 4096, [x, z]);
+              this.addStatic(x, z, .46 * s, y - 2, y + 8); }   // the trunk, not the canopy: no invisible wall beside every tree
           } else if (r < (TK === 'jungle' ? .42 : .22) && TK !== 'desert') { // a bush
             const [x, y, z] = edge(a, sg * (a.w + 2.2 + hash2(i, 31) * 2.6)), s = .6 + hash2(i, 32) * .6, c = TK === 'snow' ? '#f4f8fc' : th.tree[i % 3];
             const cT = hexRGB(c).map(v => Math.min(1, v * 1.12)), cB = hexRGB(c).map(v => v * .45);

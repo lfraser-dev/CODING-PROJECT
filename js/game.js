@@ -1506,6 +1506,10 @@ function screenToWorld(mx, my) {
 // ---------------- drawing ----------------
 function drawWorld(t) {
   G.world.draw(t, G.phase === 'place');
+  if (QS.has('hitbox') || G.showHit) { // debug: show every collider near the camera as a red ghost, so invisible walls can't hide
+    const e = G.camOverride ? G.camOverride.look : G.cam && G.cam.look; if (e) { const { circ, boxes } = G.world.solidsNear(e[0], e[2]);
+      for (const k of circ) GL.draw('cyl', M4.TRS(k[0], (k[3] + k[4]) / 2, k[1], 0, k[2] * 2, k[4] - k[3], k[2] * 2), '#ff2030', .45, .6, 0, false);
+      for (const b of boxes) GL.draw('box', M4.TRS(b.x, (b.y0 + b.y1) / 2, b.z, Math.atan2(b.sin, b.cos), b.hx * 2, b.y1 - b.y0, b.hz * 2), '#ff2030', .45, .6, 0, false); } }
   for (const p of G.world.pieces) drawPiece(p, t, 1, G.clock);
   for (const b of G.world.balls) GL.draw('sphere', M4.TRS(b.x, b.y, b.z, 0, 1.6, 1.6, 1.6), '#15171c', 1, 0, 4);
   for (const m of G.world.missiles || []) { // silo missiles: a white body, red nose, fins and a flame
